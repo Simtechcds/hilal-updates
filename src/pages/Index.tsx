@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
-import masjidBackground from "@/assets/masjid-background.png";
+import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { StatsCard } from "@/components/dashboard/StatsCard";
