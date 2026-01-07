@@ -150,6 +150,19 @@
       inset 0 1px 0 0 hsl(0 0% 100% / 0.15);
   }
 
+  /* Sidebar glass style */
+  .sidebar-glass {
+    @apply bg-white/80 backdrop-blur-2xl;
+    box-shadow: 
+      4px 0 24px -1px hsl(var(--glass-shadow)),
+      inset -1px 0 0 0 hsl(0 0% 100% / 0.1);
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent;
+  }
+
   /* Status pill styles */
   .status-pending {
     @apply bg-warning/10 text-warning border-warning/20;
@@ -177,6 +190,14 @@
       radial-gradient(ellipse at 20% 20%, hsl(142 55% 45% / 0.15) 0%, transparent 50%),
       radial-gradient(ellipse at 80% 80%, hsl(142 55% 45% / 0.1) 0%, transparent 50%),
       radial-gradient(ellipse at 50% 50%, hsl(140 20% 96%) 0%, hsl(140 15% 94%) 100%);
+  }
+
+  /* Pattern background for sidebar layout */
+  .pattern-bg {
+    background-color: hsl(var(--background));
+    background-image: 
+      radial-gradient(ellipse at 0% 0%, hsl(142 55% 45% / 0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 100% 100%, hsl(142 55% 45% / 0.05) 0%, transparent 50%);
   }
 }
 

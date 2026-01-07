@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle } from "lucide-react";
-import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { Sidebar } from "@/components/dashboard/Sidebar";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
-import { AudioQueueTabs } from "@/components/dashboard/AudioQueueTabs";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
@@ -57,78 +56,117 @@ const Index = () => {
   const pendingItems = mockAudioItems.filter(item => item.status === "pending");
   const processingItems = mockAudioItems.filter(item => item.status === "processing");
 
+  const counts = {
+    pending: 3,
+    processing: 2,
+    review: 5,
+    published: 127,
+  };
+
+  // Filter items based on active tab
+  const showDashboard = activeTab === "all" || activeTab === "dashboard";
+  const showPending = activeTab === "all" || activeTab === "pending";
+  const showProcessing = activeTab === "all" || activeTab === "processing";
+  const showReview = activeTab === "all" || activeTab === "review";
+
   return (
-    <div className="min-h-screen gradient-mesh">
-      <div className="container max-w-7xl mx-auto px-4 py-6">
-        <DashboardHeader />
-        
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-          <StatsCard title="Pending" value={3} icon={Clock} status="pending" />
-          <StatsCard title="Processing" value={2} icon={Loader2} status="processing" />
-          <StatsCard title="Review" value={5} icon={Eye} status="review" />
-          <StatsCard title="Published" value={127} icon={CheckCircle} status="published" />
-          <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
-        </div>
+    <div className="min-h-screen pattern-bg">
+      {/* Sidebar */}
+      <Sidebar 
+        activeTab={activeTab} 
+        onTabChange={setActiveTab} 
+        counts={counts}
+      />
 
-        {/* Source Monitor */}
-        <div className="mb-6">
-          <SourceMonitor />
-        </div>
+      {/* Main Content */}
+      <main className="ml-64 min-h-screen">
+        <div className="p-6 lg:p-8 max-w-6xl">
+          {/* Page Header */}
+          <header className="mb-8">
+            <h1 className="text-2xl font-bold text-foreground">
+              {activeTab === "all" ? "Dashboard" : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+            </h1>
+            <p className="text-muted-foreground text-sm mt-1">
+              Manage and process audio files for podcast distribution
+            </p>
+          </header>
 
-        {/* Automation Controls */}
-        <div className="mb-6">
-          <AutomationControls />
-        </div>
-
-        {/* Audio Queue */}
-        <div className="space-y-4">
-          <AudioQueueTabs activeTab={activeTab} onTabChange={setActiveTab} />
-          
-          {/* Pending Queue */}
-          {(activeTab === "all" || activeTab === "pending") && pendingItems.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
-                Pending Processing ({pendingItems.length})
-              </h3>
-              {pendingItems.map(item => (
-                <AudioCard key={item.id} {...item} />
-              ))}
+          {/* Quick Stats - Only show on dashboard */}
+          {showDashboard && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+              <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" />
+              <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
+              <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
+              <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
+              <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
             </div>
           )}
 
-          {/* Processing Queue */}
-          {(activeTab === "all" || activeTab === "processing") && processingItems.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
-                Currently Processing ({processingItems.length})
-              </h3>
-              {processingItems.map(item => (
-                <AudioCard key={item.id} {...item} />
-              ))}
+          {/* Source Monitor - Only show on dashboard */}
+          {showDashboard && (
+            <div className="mb-8">
+              <SourceMonitor />
             </div>
           )}
 
-          {/* Review Queue */}
-          {(activeTab === "all" || activeTab === "review") && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
-                Awaiting Review (5)
-              </h3>
-              <ReviewCard 
-                title="Eid_Ul_Fitr_Bayaan_2025.mp3"
-                artist="Sheikh Ahmad"
-                album="Masjid Al Hilal - Durban"
-                year="2025"
-                genre="Islamic"
-                bitrate="64kbps"
-                duration="38:20"
-                currentTime="12:45"
-              />
+          {/* Automation Controls - Only show on dashboard */}
+          {showDashboard && (
+            <div className="mb-8">
+              <AutomationControls />
             </div>
           )}
+
+          {/* Audio Queues */}
+          <div className="space-y-6">
+            {/* Pending Queue */}
+            {showPending && pendingItems.length > 0 && (
+              <section className="space-y-4">
+                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  Pending Processing ({pendingItems.length})
+                </h2>
+                <div className="space-y-3">
+                  {pendingItems.map(item => (
+                    <AudioCard key={item.id} {...item} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Processing Queue */}
+            {showProcessing && processingItems.length > 0 && (
+              <section className="space-y-4">
+                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  Currently Processing ({processingItems.length})
+                </h2>
+                <div className="space-y-3">
+                  {processingItems.map(item => (
+                    <AudioCard key={item.id} {...item} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Review Queue */}
+            {showReview && (
+              <section className="space-y-4">
+                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  Awaiting Review (5)
+                </h2>
+                <ReviewCard 
+                  title="Eid_Ul_Fitr_Bayaan_2025.mp3"
+                  artist="Sheikh Ahmad"
+                  album="Masjid Al Hilal - Durban"
+                  year="2025"
+                  genre="Islamic"
+                  bitrate="64kbps"
+                  duration="38:20"
+                  currentTime="12:45"
+                />
+              </section>
+            )}
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
