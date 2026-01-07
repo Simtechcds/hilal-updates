@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle } from "lucide-react";
+import masjidBackground from "@/assets/masjid-background.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { StatsCard } from "@/components/dashboard/StatsCard";
@@ -72,7 +73,19 @@ const Index = () => {
   const showReview = activeTab === "all" || activeTab === "review";
 
   return (
-    <div className="min-h-screen pattern-bg">
+    <div className="min-h-screen relative">
+      {/* Background Image */}
+      <div 
+        className="fixed inset-0 z-0"
+        style={{
+          backgroundImage: `url(${masjidBackground})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
+        <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" />
+      </div>
       {/* Sidebar */}
       <Sidebar 
         activeTab={activeTab} 
@@ -83,7 +96,7 @@ const Index = () => {
       />
 
       {/* Main Content */}
-      <main className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
+      <main className={`min-h-screen transition-all duration-300 relative z-10 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
         <div className="p-6 lg:p-8 max-w-6xl">
           {/* Header */}
           <Header 
