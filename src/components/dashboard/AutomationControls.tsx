@@ -11,73 +11,76 @@ export const AutomationControls = () => {
   
   return (
     <div className="glass-card">
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-primary/10">
-            <Power className="h-4 w-4 text-primary" />
-          </div>
-          <h2 className="font-semibold text-foreground">Automation Controls</h2>
+      <div className="flex items-center gap-2 mb-5">
+        <div className="p-2 rounded-xl bg-primary/10">
+          <Power className="h-4 w-4 text-primary" />
         </div>
-        
-        <Button className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 px-5">
-          <RefreshCw className="h-4 w-4" />
-          Scan Now
-        </Button>
+        <h2 className="font-semibold text-foreground">Automation Controls</h2>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-        <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/50">
-          <div>
-            <p className="text-sm font-medium text-foreground">Auto-Process</p>
-            <p className="text-xs text-muted-foreground">Process automatically</p>
+      <div className="flex flex-col lg:flex-row gap-4">
+        {/* Toggle Cards */}
+        <div className="flex flex-col sm:flex-row gap-3 flex-1">
+          {/* Auto-Process Card */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/5 border border-primary/10 flex-1 min-w-[200px]">
+            <div>
+              <p className="text-sm font-medium text-foreground">Auto-Process</p>
+              <p className="text-xs text-muted-foreground">Process new files automatically</p>
+            </div>
+            <Switch 
+              checked={autoProcess} 
+              onCheckedChange={setAutoProcess}
+              className="data-[state=checked]:bg-primary scale-110"
+            />
           </div>
-          <Switch 
-            checked={autoProcess} 
-            onCheckedChange={setAutoProcess}
-            className="data-[state=checked]:bg-primary"
-          />
+          
+          {/* Auto-Approve Card */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/50 border border-border/50 flex-1 min-w-[200px]">
+            <div>
+              <p className="text-sm font-medium text-foreground">Auto-Approve</p>
+              <p className="text-xs text-muted-foreground">Skip manual review</p>
+            </div>
+            <Switch 
+              checked={autoApprove} 
+              onCheckedChange={setAutoApprove}
+              className="data-[state=checked]:bg-primary scale-110"
+            />
+          </div>
         </div>
         
-        <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/50">
-          <div>
-            <p className="text-sm font-medium text-foreground">Auto-Approve</p>
-            <p className="text-xs text-muted-foreground">Skip manual review</p>
-          </div>
-          <Switch 
-            checked={autoApprove} 
-            onCheckedChange={setAutoApprove}
-            className="data-[state=checked]:bg-primary"
-          />
-        </div>
-        
-        <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/50">
-          <div>
-            <p className="text-sm font-medium text-foreground">Scan Interval</p>
-            <p className="text-xs text-muted-foreground">Check for new files</p>
-          </div>
+        {/* Scan Interval */}
+        <div className="flex flex-col justify-center min-w-[180px]">
+          <p className="text-sm font-medium text-foreground mb-2">Scan Interval</p>
           <Select value={scanInterval} onValueChange={setScanInterval}>
-            <SelectTrigger className="w-[130px] h-8 text-xs rounded-lg border-border">
+            <SelectTrigger className="h-10 rounded-xl border-border bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="15">Every 15 min</SelectItem>
-              <SelectItem value="30">Every 30 min</SelectItem>
+              <SelectItem value="15">Every 15 minutes</SelectItem>
+              <SelectItem value="30">Every 30 minutes</SelectItem>
               <SelectItem value="60">Every hour</SelectItem>
               <SelectItem value="120">Every 2 hours</SelectItem>
             </SelectContent>
           </Select>
         </div>
-      </div>
-      
-      <div className="flex gap-2">
-        <Button variant="outline" className="rounded-xl border-border hover:bg-secondary gap-2">
-          <Pause className="h-4 w-4" />
-          Pause Pipeline
-        </Button>
-        <Button variant="ghost" className="rounded-xl hover:bg-secondary gap-2">
-          <FileText className="h-4 w-4" />
-          View Logs
-        </Button>
+        
+        {/* Action Buttons */}
+        <div className="flex flex-col gap-2 min-w-[160px]">
+          <Button className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 h-12 text-base font-medium">
+            <RefreshCw className="h-4 w-4" />
+            Scan Now
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" className="rounded-xl border-border hover:bg-secondary gap-2 flex-1 h-9 text-sm">
+              <Pause className="h-3.5 w-3.5" />
+              Pause
+            </Button>
+            <Button variant="outline" className="rounded-xl border-border hover:bg-secondary gap-2 flex-1 h-9 text-sm">
+              <FileText className="h-3.5 w-3.5" />
+              Logs
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );
