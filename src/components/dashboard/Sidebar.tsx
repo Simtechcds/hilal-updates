@@ -37,6 +37,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
       <aside 
         className={cn(
           "fixed left-0 top-0 h-screen sidebar-glass border-r border-border/50 z-50 flex flex-col animate-fade-in transition-all duration-300",
+          "hidden md:flex",
           collapsed ? "w-[72px]" : "w-64"
         )}
       >
