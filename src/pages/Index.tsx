@@ -111,7 +111,7 @@ const Index = () => {
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
               <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
-              <StatsCard title="Backup" value={42} icon={HardDrive} status="backup" />
+              <StatsCard title="Mega" value={42} icon={HardDrive} status="backup" />
               <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
             </div>
           )}
