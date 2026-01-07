@@ -2,6 +2,8 @@ import { Play, Eye, Trash2, Music, Clock, HardDrive, FolderOpen } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATUS_STYLES } from "@/lib/constants";
+import { StatusBadge } from "./StatusBadge";
+import type { AudioStatus } from "@/types/dashboard";
 
 interface AudioCardProps {
   title: string;
@@ -9,7 +11,7 @@ interface AudioCardProps {
   duration: string;
   size: string;
   detectedTime: string;
-  status: "pending" | "processing" | "review" | "published";
+  status: AudioStatus;
   progress?: number;
   processingStep?: string;
 }
@@ -36,12 +38,7 @@ export const AudioCard = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-3 mb-2">
             <h3 className="font-medium text-foreground truncate">{title}</h3>
-            <span className={cn(
-              "text-xs font-medium px-2.5 py-1 rounded-full border shrink-0",
-              styles.badge
-            )}>
-              {status.charAt(0).toUpperCase() + status.slice(1)}
-            </span>
+            <StatusBadge status={status} className="shrink-0" />
           </div>
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mb-3">
