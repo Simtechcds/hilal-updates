@@ -96,8 +96,8 @@ const Index = () => {
       />
 
       {/* Main Content */}
-      <main className={`min-h-screen transition-all duration-300 relative z-10 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
-        <div className="p-6 lg:p-8 max-w-6xl">
+      <main className={`min-h-screen transition-all duration-300 relative z-10 ${sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-64'}`}>
+        <div className="p-4 md:p-6 lg:p-8 max-w-6xl">
           {/* Header */}
           <Header 
             title={activeTab === "all" ? "Dashboard" : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
@@ -106,7 +106,7 @@ const Index = () => {
 
           {/* Quick Stats - Only show on dashboard */}
           {showDashboard && (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4 mb-6 md:mb-8">
               <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" />
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
