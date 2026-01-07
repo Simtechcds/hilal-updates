@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
+import { Header } from "@/components/dashboard/Header";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AudioCard } from "@/components/dashboard/AudioCard";
@@ -84,15 +85,11 @@ const Index = () => {
       {/* Main Content */}
       <main className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
         <div className="p-6 lg:p-8 max-w-6xl">
-          {/* Page Header */}
-          <header className="mb-8">
-            <h1 className="text-2xl font-bold text-foreground">
-              {activeTab === "all" ? "Dashboard" : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              Manage and process audio files for podcast distribution
-            </p>
-          </header>
+          {/* Header */}
+          <Header 
+            title={activeTab === "all" ? "Dashboard" : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+            subtitle="Manage and process audio files for podcast distribution"
+          />
 
           {/* Quick Stats - Only show on dashboard */}
           {showDashboard && (
