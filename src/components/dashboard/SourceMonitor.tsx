@@ -33,7 +33,7 @@ export const SourceMonitor = () => {
     const isLive = source.type === "live";
     
     return (
-      <div className="flex flex-col p-4 rounded-2xl bg-secondary/30 border border-border/30 hover:bg-secondary/50 transition-colors min-w-[200px] flex-1">
+      <div className="flex flex-col p-4 rounded-2xl bg-secondary/30 border border-border/30 hover:bg-secondary/50 transition-colors">
         {/* Header with icon and name */}
         <div className="flex items-center gap-3 mb-3">
           <div className={cn(
@@ -80,7 +80,7 @@ export const SourceMonitor = () => {
     <div className="glass-card">
       <h2 className="font-semibold text-foreground mb-5">Audio Sources</h2>
       
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Edited Sources */}
         {editedSources.map((source) => (
           <SourceCard key={source.name} source={source} />
