@@ -26,9 +26,9 @@ const navItems = [
 ];
 
 const bottomItems = [
-  { id: "settings", label: "Settings", icon: Settings },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "help", label: "Help", icon: HelpCircle },
+  { id: "settings", label: "Settings", icon: Settings, color: "text-slate-500 hover:text-slate-700 hover:bg-slate-100" },
+  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50" },
+  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50" },
 ];
 
 export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsedChange }: SidebarProps) {
@@ -135,11 +135,11 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
                   "transition-all duration-200",
-                  "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  item.color,
                   collapsed && "justify-center px-0"
                 )}
               >
-                <item.icon className="w-4 h-4 shrink-0" />
+                <item.icon className="w-5 h-5 shrink-0" />
                 {!collapsed && <span>{item.label}</span>}
               </button>
             );
