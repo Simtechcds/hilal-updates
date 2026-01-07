@@ -250,8 +250,8 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                       <button
                         onClick={() => onTabChange(item.id === "dashboard" ? "all" : item.id)}
                         className={cn(
-                          "w-full flex flex-col items-center justify-center py-2.5 px-1 rounded-xl text-sm font-medium",
-                          "transition-all duration-200",
+                          "w-full flex items-center justify-center py-3 rounded-xl text-sm font-medium",
+                          "transition-all duration-200 relative",
                           isActive 
                             ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25" 
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -259,10 +259,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                       >
                         <item.icon className="w-5 h-5 shrink-0" />
                         {count !== null && count > 0 && (
-                          <span className={cn(
-                            "text-[10px] font-semibold mt-1",
-                            isActive ? "text-primary-foreground/80" : "text-primary"
-                          )}>
+                          <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm">
                             {count}
                           </span>
                         )}
