@@ -45,22 +45,22 @@ export const ReviewCard = ({
   return (
     <div className="glass-card">
       {/* Header with title, artist, and status badge */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-primary/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-xl bg-primary/10 shrink-0">
             <Music className="h-4 w-4 text-primary" />
           </div>
-          <div>
-            <h3 className="font-semibold text-foreground">{title}</h3>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-foreground truncate">{title}</h3>
             <p className="text-sm text-muted-foreground">{artist}</p>
           </div>
         </div>
         <Badge 
           variant="outline" 
-          className={isApproved 
+          className={`shrink-0 ${isApproved 
             ? "border-success/30 bg-success/10 text-success" 
             : "border-warning/30 bg-warning/10 text-warning"
-          }
+          }`}
         >
           <Check className="h-3 w-3 mr-1" />
           {isApproved ? "Approved" : "Ready for Review"}
@@ -123,7 +123,7 @@ export const ReviewCard = ({
             </div>
             
             {/* Controls */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl hover:bg-white/50">
                   <SkipBack className="h-4 w-4" />
@@ -145,7 +145,7 @@ export const ReviewCard = ({
               </div>
               
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-2">
                   <Volume2 className="h-4 w-4 text-muted-foreground" />
                   <div className="w-20 h-1.5 bg-muted rounded-full">
                     <div className="h-full w-3/4 bg-primary/50 rounded-full" />
@@ -153,7 +153,7 @@ export const ReviewCard = ({
                 </div>
                 <Button variant="outline" size="sm" className="rounded-xl gap-2">
                   <Download className="h-4 w-4" />
-                  Download
+                  <span className="hidden sm:inline">Download</span>
                 </Button>
               </div>
             </div>
