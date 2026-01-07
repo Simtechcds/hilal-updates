@@ -1,6 +1,8 @@
 import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STATUS_STYLES, StatusType } from "@/lib/constants";
+import { STATUS_STYLES } from "@/lib/constants";
+import { StatusBadge } from "./StatusBadge";
+import type { StatusType } from "@/types/dashboard";
 
 interface StatsCardProps {
   title: string;
@@ -18,12 +20,7 @@ export const StatsCard = ({ title, value, icon: Icon, status }: StatsCardProps) 
         <div className={cn("p-2.5 rounded-xl", styles.icon)}>
           <Icon className={cn("h-5 w-5", styles.iconColor)} />
         </div>
-        <span className={cn(
-          "text-xs font-medium px-2.5 py-1 rounded-full border",
-          styles.badge
-        )}>
-          {status.charAt(0).toUpperCase() + status.slice(1)}
-        </span>
+        <StatusBadge status={status} />
       </div>
       <div>
         <p className="text-3xl font-semibold text-foreground">{value}</p>

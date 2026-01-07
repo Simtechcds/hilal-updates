@@ -1,5 +1,7 @@
+import type { StatusType } from "@/types/dashboard";
+
 // Status color mappings used across dashboard components
-export const STATUS_STYLES = {
+export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; iconColor: string }> = {
   pending: {
     badge: "bg-warning/10 text-warning border-warning/30",
     icon: "bg-warning/15",
@@ -30,9 +32,7 @@ export const STATUS_STYLES = {
     icon: "bg-violet-500/15",
     iconColor: "text-violet-500",
   },
-} as const;
-
-export type StatusType = keyof typeof STATUS_STYLES;
+};
 
 // Glass border style constant
 export const GLASS_BORDER = "border-2 border-green-900/30";
