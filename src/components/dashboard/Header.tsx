@@ -19,9 +19,9 @@ interface HeaderProps {
 
 export const Header = ({ title, subtitle }: HeaderProps) => {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pl-14 md:pl-0">
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pl-14 md:pl-0 p-4 -mx-4 md:-mx-6 lg:-mx-8 rounded-2xl glass-card border border-border/30">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+        <h1 className="text-2xl font-bold text-foreground drop-shadow-sm">{title}</h1>
         {subtitle && (
           <p className="text-muted-foreground text-sm mt-1 hidden sm:block">{subtitle}</p>
         )}
@@ -33,7 +33,7 @@ export const Header = ({ title, subtitle }: HeaderProps) => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
             placeholder="Search audio files..." 
-            className="pl-9 w-[200px] lg:w-[280px] h-9 rounded-xl bg-secondary/50 border-border/50 focus:bg-background"
+            className="pl-9 w-[200px] lg:w-[280px] h-9 rounded-xl bg-background/80 border-border/50 focus:bg-background"
           />
         </div>
         
@@ -50,7 +50,7 @@ export const Header = ({ title, subtitle }: HeaderProps) => {
         <Button 
           variant="ghost" 
           size="icon" 
-          className="relative h-9 w-9 rounded-xl hover:bg-secondary"
+          className="relative h-9 w-9 rounded-xl hover:bg-secondary/80"
         >
           <Bell className="h-4 w-4" />
           <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground flex items-center justify-center">
@@ -63,7 +63,7 @@ export const Header = ({ title, subtitle }: HeaderProps) => {
           <DropdownMenuTrigger asChild>
             <Button 
               variant="ghost" 
-              className="h-9 gap-2 px-2 rounded-xl hover:bg-secondary"
+              className="h-9 gap-2 px-2 rounded-xl hover:bg-secondary/80"
             >
               <Avatar className="h-7 w-7">
                 <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
