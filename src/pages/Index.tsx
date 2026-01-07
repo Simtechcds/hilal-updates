@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Clock, Loader2, Eye, CheckCircle, AlertCircle } from "lucide-react";
+import { Clock, Loader2, Eye, CheckCircle, AlertCircle, Archive } from "lucide-react";
 import masjidBackground from "@/assets/masjid-background.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -106,12 +106,13 @@ const Index = () => {
 
           {/* Quick Stats - Only show on dashboard */}
           {showDashboard && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4 mb-6 md:mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4 mb-6 md:mb-8">
               <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" />
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
               <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
               <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
+              <StatsCard title="Archived" value={42} icon={Archive} status="published" />
             </div>
           )}
 
