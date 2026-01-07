@@ -84,7 +84,7 @@ const Index = () => {
           backgroundAttachment: 'fixed',
         }}
       >
-        <div className="absolute inset-0 bg-background/60 backdrop-blur-[2px]" />
+        <div className="absolute inset-0 bg-background/15" />
       </div>
       {/* Sidebar */}
       <Sidebar 
