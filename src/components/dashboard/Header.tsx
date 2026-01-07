@@ -19,7 +19,7 @@ interface HeaderProps {
 
 export const Header = ({ title, subtitle }: HeaderProps) => {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pl-14 md:pl-0 py-4 px-5 rounded-2xl bg-background/70 backdrop-blur-md border border-border/30 shadow-sm">
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 py-4 px-5 rounded-2xl bg-background/70 backdrop-blur-md border border-border/30 shadow-sm">
       <div>
         <h1 className="text-2xl font-bold text-foreground">{title}</h1>
         {subtitle && (
