@@ -29,9 +29,9 @@ const navItems = [
 ];
 
 const bottomItems = [
-  { id: "settings", label: "Settings", icon: Settings, color: "text-slate-500 hover:text-slate-700 hover:bg-slate-100", badge: 0 },
-  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50", badge: 3 },
-  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50", badge: 0 },
+  { id: "settings", label: "Settings", icon: Settings, color: "text-slate-500 hover:text-slate-700 hover:bg-slate-100", badge: 0, isTab: true },
+  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50", badge: 3, isTab: false },
+  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50", badge: 0, isTab: false },
 ];
 
 interface SidebarContentProps {
@@ -139,6 +139,12 @@ function SidebarContentInner({
         {bottomItems.map((item) => (
           <button
             key={item.id}
+            onClick={() => {
+              if (item.isTab) {
+                onTabChange(item.id);
+                onClose?.();
+              }
+            }}
             className={cn(
               "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
               "transition-all duration-200 relative",
@@ -279,6 +285,11 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                 <Tooltip key={item.id}>
                   <TooltipTrigger asChild>
                     <button
+                      onClick={() => {
+                        if (item.isTab) {
+                          onTabChange(item.id);
+                        }
+                      }}
                       className={cn(
                         "w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-medium",
                         "transition-all duration-200 relative",

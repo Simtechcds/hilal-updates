@@ -8,6 +8,8 @@ import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
+import { SettingsContent } from "@/components/dashboard/SettingsContent";
+import { PublishedContent } from "@/components/dashboard/PublishedContent";
 
 const mockAudioItems = [
   {
@@ -71,6 +73,8 @@ const Index = () => {
   const showPending = activeTab === "all" || activeTab === "pending";
   const showProcessing = activeTab === "all" || activeTab === "processing";
   const showReview = activeTab === "all" || activeTab === "review";
+  const showSettings = activeTab === "settings";
+  const showPublished = activeTab === "published";
 
   return (
     <div className="min-h-screen relative">
@@ -127,6 +131,20 @@ const Index = () => {
           {showDashboard && (
             <div className="mb-8">
               <AutomationControls />
+            </div>
+          )}
+
+          {/* Settings Content */}
+          {showSettings && (
+            <div className="mb-8">
+              <SettingsContent />
+            </div>
+          )}
+
+          {/* Published Content */}
+          {showPublished && (
+            <div className="mb-8">
+              <PublishedContent />
             </div>
           )}
 
