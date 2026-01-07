@@ -33,7 +33,7 @@ export const SourceMonitor = () => {
     const isLive = source.type === "live";
     
     return (
-      <div className="flex flex-col p-4 rounded-2xl bg-secondary/30 border border-border/30 hover:bg-secondary/50 transition-colors">
+      <div className="flex flex-col p-4 rounded-2xl bg-secondary/30 border-2 border-green-900/30 hover:bg-secondary/50 transition-colors">
         {/* Header with icon and name */}
         <div className="flex items-center gap-3 mb-3">
           <div className={cn(
