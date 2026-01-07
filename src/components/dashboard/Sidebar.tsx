@@ -239,7 +239,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
               </div>
             </div>
 
-            <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+            <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id || (item.id === "dashboard" && activeTab === "all");
                 const count = item.countKey ? counts[item.countKey] : null;
@@ -250,8 +250,8 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                       <button
                         onClick={() => onTabChange(item.id === "dashboard" ? "all" : item.id)}
                         className={cn(
-                          "w-full flex items-center justify-center py-3 rounded-xl text-sm font-medium",
-                          "transition-all duration-200 relative",
+                          "w-full flex flex-col items-center justify-center py-2.5 px-1 rounded-xl text-sm font-medium",
+                          "transition-all duration-200",
                           isActive 
                             ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25" 
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -259,7 +259,10 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                       >
                         <item.icon className="w-5 h-5 shrink-0" />
                         {count !== null && count > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-primary text-primary-foreground flex items-center justify-center">
+                          <span className={cn(
+                            "text-[10px] font-semibold mt-1",
+                            isActive ? "text-primary-foreground/80" : "text-primary"
+                          )}>
                             {count}
                           </span>
                         )}
