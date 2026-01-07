@@ -5,7 +5,7 @@ interface StatsCardProps {
   title: string;
   value: number;
   icon: LucideIcon;
-  status: "pending" | "processing" | "review" | "published" | "error";
+  status: "pending" | "processing" | "review" | "published" | "error" | "backup";
 }
 
 const statusStyles = {
@@ -14,6 +14,7 @@ const statusStyles = {
   review: "bg-primary/10 text-primary border-primary/20",
   published: "bg-success/10 text-success border-success/20",
   error: "bg-destructive/10 text-destructive border-destructive/20",
+  backup: "bg-violet-500/10 text-violet-500 border-violet-500/20",
 };
 
 const iconBgStyles = {
@@ -22,6 +23,7 @@ const iconBgStyles = {
   review: "bg-primary/15",
   published: "bg-success/15",
   error: "bg-destructive/15",
+  backup: "bg-violet-500/15",
 };
 
 export const StatsCard = ({ title, value, icon: Icon, status }: StatsCardProps) => {
