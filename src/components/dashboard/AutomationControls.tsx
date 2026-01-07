@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { GLASS_BORDER, GLASS_BORDER_LIGHT } from "@/lib/constants";
 
 export const AutomationControls = () => {
   const [autoProcess, setAutoProcess] = useState(true);
@@ -22,7 +24,7 @@ export const AutomationControls = () => {
         {/* Toggle Cards */}
         <div className="flex flex-col sm:flex-row gap-3 flex-1">
           {/* Auto-Process Card */}
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/5 border-2 border-green-900/30 flex-1 min-w-[200px]">
+          <div className={cn("flex items-center justify-between p-4 rounded-2xl bg-primary/5 flex-1 min-w-[200px]", GLASS_BORDER)}>
             <div>
               <p className="text-sm font-medium text-foreground">Auto-Process</p>
               <p className="text-xs text-muted-foreground">Process new files automatically</p>
@@ -35,7 +37,7 @@ export const AutomationControls = () => {
           </div>
           
           {/* Auto-Approve Card */}
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/50 border-2 border-green-900/30 flex-1 min-w-[200px]">
+          <div className={cn("flex items-center justify-between p-4 rounded-2xl bg-secondary/50 flex-1 min-w-[200px]", GLASS_BORDER)}>
             <div>
               <p className="text-sm font-medium text-foreground">Auto-Approve</p>
               <p className="text-xs text-muted-foreground">Skip manual review</p>
@@ -49,13 +51,13 @@ export const AutomationControls = () => {
         </div>
         
         {/* Scan Interval Card */}
-        <div className="flex flex-col justify-center p-4 rounded-2xl bg-secondary/30 border-2 border-green-900/30 min-w-[180px]">
+        <div className={cn("flex flex-col justify-center p-4 rounded-2xl bg-secondary/30 min-w-[180px]", GLASS_BORDER)}>
           <p className="text-sm font-medium text-foreground mb-2">Scan Interval</p>
           <Select value={scanInterval} onValueChange={setScanInterval}>
-            <SelectTrigger className="h-10 rounded-xl border-2 border-green-900/20 bg-background">
+            <SelectTrigger className={cn("h-10 rounded-xl bg-background", GLASS_BORDER_LIGHT)}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="bg-background border-2 border-green-900/30">
+            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
               <SelectItem value="15">Every 15 minutes</SelectItem>
               <SelectItem value="30">Every 30 minutes</SelectItem>
               <SelectItem value="60">Every hour</SelectItem>
@@ -65,17 +67,17 @@ export const AutomationControls = () => {
         </div>
         
         {/* Action Buttons Card */}
-        <div className="flex flex-col gap-2 p-4 rounded-2xl bg-secondary/30 border-2 border-green-900/30 min-w-[160px]">
+        <div className={cn("flex flex-col gap-2 p-4 rounded-2xl bg-secondary/30 min-w-[160px]", GLASS_BORDER)}>
           <Button className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 h-12 text-base font-medium">
             <RefreshCw className="h-4 w-4" />
             Scan Now
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" className="rounded-xl border-2 border-green-900/20 hover:bg-secondary gap-2 flex-1 h-9 text-sm">
+            <Button variant="outline" className={cn("rounded-xl hover:bg-secondary gap-2 flex-1 h-9 text-sm", GLASS_BORDER_LIGHT)}>
               <Pause className="h-3.5 w-3.5" />
               Pause
             </Button>
-            <Button variant="outline" className="rounded-xl border-2 border-green-900/20 hover:bg-secondary gap-2 flex-1 h-9 text-sm">
+            <Button variant="outline" className={cn("rounded-xl hover:bg-secondary gap-2 flex-1 h-9 text-sm", GLASS_BORDER_LIGHT)}>
               <FileText className="h-3.5 w-3.5" />
               Logs
             </Button>

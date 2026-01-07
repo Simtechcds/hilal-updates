@@ -1,5 +1,6 @@
-import { Globe, Cloud, Radio, Wifi, CheckCircle, Clock } from "lucide-react";
+import { Globe, Cloud, Radio, Wifi, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GLASS_BORDER } from "@/lib/constants";
 
 interface Source {
   name: string;
@@ -33,7 +34,7 @@ export const SourceMonitor = () => {
     const isLive = source.type === "live";
     
     return (
-      <div className="flex flex-col p-4 rounded-2xl bg-secondary/30 border-2 border-green-900/30 hover:bg-secondary/50 transition-colors">
+      <div className={cn("flex flex-col p-4 rounded-2xl bg-secondary/30 hover:bg-secondary/50 transition-colors", GLASS_BORDER)}>
         {/* Header with icon and name */}
         <div className="flex items-center gap-3 mb-3">
           <div className={cn(
