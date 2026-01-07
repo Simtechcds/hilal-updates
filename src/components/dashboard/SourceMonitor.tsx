@@ -80,32 +80,16 @@ export const SourceMonitor = () => {
     <div className="glass-card">
       <h2 className="font-semibold text-foreground mb-5">Audio Sources</h2>
       
-      <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Edited Sources */}
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="h-2 w-2 rounded-full bg-primary" />
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Edited Sources</span>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {editedSources.map((source) => (
-              <SourceCard key={source.name} source={source} />
-            ))}
-          </div>
-        </div>
-
+        {editedSources.map((source) => (
+          <SourceCard key={source.name} source={source} />
+        ))}
+        
         {/* Live Sources */}
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="h-2 w-2 rounded-full bg-warning" />
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Live Sources (Reference)</span>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {liveSources.map((source) => (
-              <SourceCard key={source.name} source={source} />
-            ))}
-          </div>
-        </div>
+        {liveSources.map((source) => (
+          <SourceCard key={source.name} source={source} />
+        ))}
       </div>
     </div>
   );
