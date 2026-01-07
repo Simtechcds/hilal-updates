@@ -52,6 +52,7 @@ const mockAudioItems = [
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState("all");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const pendingItems = mockAudioItems.filter(item => item.status === "pending");
   const processingItems = mockAudioItems.filter(item => item.status === "processing");
@@ -76,10 +77,12 @@ const Index = () => {
         activeTab={activeTab} 
         onTabChange={setActiveTab} 
         counts={counts}
+        collapsed={sidebarCollapsed}
+        onCollapsedChange={setSidebarCollapsed}
       />
 
       {/* Main Content */}
-      <main className="ml-64 min-h-screen">
+      <main className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
         <div className="p-6 lg:p-8 max-w-6xl">
           {/* Page Header */}
           <header className="mb-8">
