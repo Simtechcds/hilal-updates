@@ -1,6 +1,7 @@
 import { Play, Eye, Trash2, Music, Clock, HardDrive, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { STATUS_STYLES } from "@/lib/constants";
 
 interface AudioCardProps {
   title: string;
@@ -13,13 +14,6 @@ interface AudioCardProps {
   processingStep?: string;
 }
 
-const statusColors = {
-  pending: "bg-warning/10 text-warning border-warning/30",
-  processing: "bg-info/10 text-info border-info/30",
-  review: "bg-primary/10 text-primary border-primary/30",
-  published: "bg-success/10 text-success border-success/30",
-};
-
 export const AudioCard = ({
   title,
   source,
@@ -30,13 +24,12 @@ export const AudioCard = ({
   progress,
   processingStep,
 }: AudioCardProps) => {
+  const styles = STATUS_STYLES[status];
+  
   return (
     <div className="glass-card group">
       <div className="flex items-start gap-4">
-        <div className={cn(
-          "p-3 rounded-xl shrink-0",
-          statusColors[status]
-        )}>
+        <div className={cn("p-3 rounded-xl shrink-0", styles.badge)}>
           <Music className="h-5 w-5" />
         </div>
         
@@ -45,7 +38,7 @@ export const AudioCard = ({
             <h3 className="font-medium text-foreground truncate">{title}</h3>
             <span className={cn(
               "text-xs font-medium px-2.5 py-1 rounded-full border shrink-0",
-              statusColors[status]
+              styles.badge
             )}>
               {status.charAt(0).toUpperCase() + status.slice(1)}
             </span>
