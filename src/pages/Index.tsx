@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Clock, Loader2, Eye, CheckCircle, AlertCircle, Archive } from "lucide-react";
+import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
 import masjidBackground from "@/assets/masjid-background.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -111,8 +111,8 @@ const Index = () => {
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
               <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
+              <StatsCard title="Backup" value={42} icon={HardDrive} status="backup" />
               <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
-              <StatsCard title="Archived" value={42} icon={Archive} status="published" />
             </div>
           )}
 
