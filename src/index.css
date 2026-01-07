@@ -126,7 +126,7 @@
 @layer components {
   /* iOS Liquid Glass effect */
   .glass {
-    @apply bg-white/55 backdrop-blur-2xl border-2 border-white/50;
+    @apply bg-white/55 backdrop-blur-2xl border-2 border-green-900/40;
     box-shadow: 
       0 4px 24px -1px hsl(var(--glass-shadow)),
       inset 0 1px 0 0 hsl(0 0% 100% / 0.2);
