@@ -10,6 +10,21 @@ import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
 import { SettingsContent } from "@/components/dashboard/SettingsContent";
 import { PublishedContent } from "@/components/dashboard/PublishedContent";
+import { NotificationsContent } from "@/components/dashboard/NotificationsContent";
+import { HelpContent } from "@/components/dashboard/HelpContent";
+import type { TabId } from "@/types/dashboard";
+
+const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
+  dashboard: "Dashboard",
+  sources: "Audio Sources",
+  pending: "Pending",
+  processing: "Processing",
+  review: "Review Queue",
+  published: "Published",
+  notifications: "Notifications",
+  help: "Help",
+  settings: "Settings",
+};
 
 const mockAudioItems = [
   {
@@ -54,12 +69,40 @@ const mockAudioItems = [
   },
 ];
 
+const notificationItems = [
+  {
+    id: 1,
+    title: "Source scan found new audio",
+    description: "Masjid Site and Live Masjid loaded fresh audio entries during the latest scan.",
+    time: "2 min ago",
+    category: "source" as const,
+    unread: true,
+  },
+  {
+    id: 2,
+    title: "Review queue needs attention",
+    description: "Five recordings are waiting for title, metadata, or approval before publishing.",
+    time: "18 min ago",
+    category: "review" as const,
+    unread: true,
+  },
+  {
+    id: 3,
+    title: "Snapshot mode still active",
+    description: "Browser mode is using snapshots for Mixlr and Live Masjid until backend scanning is enabled.",
+    time: "1 hour ago",
+    category: "system" as const,
+    unread: true,
+  },
+];
+
 const Index = () => {
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const pendingItems = mockAudioItems.filter(item => item.status === "pending");
   const processingItems = mockAudioItems.filter(item => item.status === "processing");
+  const unreadNotifications = notificationItems.filter(item => item.unread).length;
 
   const counts = {
     pending: 3,
@@ -68,13 +111,30 @@ const Index = () => {
     published: 127,
   };
 
-  // Filter items based on active tab
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
+  const showSources = activeTab === "sources";
   const showPending = activeTab === "all" || activeTab === "pending";
   const showProcessing = activeTab === "all" || activeTab === "processing";
   const showReview = activeTab === "all" || activeTab === "review";
+  const showNotifications = activeTab === "notifications";
+  const showHelp = activeTab === "help";
   const showSettings = activeTab === "settings";
   const showPublished = activeTab === "published";
+  const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
+  const queueSections = [
+    {
+      key: "pending",
+      visible: showPending && pendingItems.length > 0,
+      title: `Pending Processing (${pendingItems.length})`,
+      items: pendingItems,
+    },
+    {
+      key: "processing",
+      visible: showProcessing && processingItems.length > 0,
+      title: `Currently Processing (${processingItems.length})`,
+      items: processingItems,
+    },
+  ];
 
   return (
     <div className="min-h-screen relative">
@@ -97,6 +157,7 @@ const Index = () => {
         counts={counts}
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
+        notificationCount={unreadNotifications}
       />
 
       {/* Main Content */}
@@ -104,8 +165,10 @@ const Index = () => {
         <div className="p-4 md:p-6 lg:p-8 max-w-6xl">
           {/* Header */}
           <Header 
-            title={activeTab === "all" ? "Dashboard" : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+            title={pageTitle}
             subtitle="Manage and process audio files for podcast distribution"
+            notificationCount={unreadNotifications}
+            onNotificationsClick={() => setActiveTab("notifications")}
           />
 
           {/* Quick Stats - Only show on dashboard */}
@@ -120,8 +183,8 @@ const Index = () => {
             </div>
           )}
 
-          {/* Source Monitor - Only show on dashboard */}
-          {showDashboard && (
+          {/* Source Monitor - Only show on Audio Sources tab */}
+          {showSources && (
             <div className="mb-8">
               <SourceMonitor />
             </div>
@@ -148,35 +211,34 @@ const Index = () => {
             </div>
           )}
 
+          {showNotifications && (
+            <div className="mb-8">
+              <NotificationsContent items={notificationItems} />
+            </div>
+          )}
+
+          {showHelp && (
+            <div className="mb-8">
+              <HelpContent />
+            </div>
+          )}
+
           {/* Audio Queues */}
           <div className="space-y-6">
-            {/* Pending Queue */}
-            {showPending && pendingItems.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Pending Processing ({pendingItems.length})
-                </h2>
-                <div className="space-y-3">
-                  {pendingItems.map(item => (
-                    <AudioCard key={item.id} {...item} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Processing Queue */}
-            {showProcessing && processingItems.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Currently Processing ({processingItems.length})
-                </h2>
-                <div className="space-y-3">
-                  {processingItems.map(item => (
-                    <AudioCard key={item.id} {...item} />
-                  ))}
-                </div>
-              </section>
-            )}
+            {queueSections.map((section) => (
+              section.visible && (
+                <section key={section.key} className="space-y-4">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                    {section.title}
+                  </h2>
+                  <div className="space-y-3">
+                    {section.items.map(item => (
+                      <AudioCard key={item.id} {...item} />
+                    ))}
+                  </div>
+                </section>
+              )
+            ))}
 
             {/* Review Queue */}
             {showReview && (

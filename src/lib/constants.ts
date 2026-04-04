@@ -13,9 +13,9 @@ export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; ic
     iconColor: "text-info",
   },
   review: {
-    badge: "bg-primary/10 text-primary border-primary/30",
-    icon: "bg-primary/15",
-    iconColor: "text-primary",
+    badge: "bg-pink-500/10 text-pink-600 border-pink-500/30",
+    icon: "bg-pink-500/15",
+    iconColor: "text-pink-600",
   },
   published: {
     badge: "bg-success/10 text-success border-success/30",

@@ -1,7 +1,5 @@
-import { LucideIcon } from "lucide-react";
-
 // Tab navigation types
-export type TabId = "all" | "dashboard" | "pending" | "processing" | "review" | "published" | "settings";
+export type TabId = "all" | "dashboard" | "sources" | "pending" | "processing" | "review" | "published" | "notifications" | "help" | "settings";
 
 // Status types used across dashboard
 export type AudioStatus = "pending" | "processing" | "review" | "published";
@@ -34,14 +32,20 @@ export interface PipelineCounts {
 // Source types
 export type SourceType = "edited" | "live";
 export type SourceIconType = "globe" | "cloud" | "radio" | "wifi";
+export type SourceProvider = "masjid-site" | "mega-drive" | "mixlr" | "livemasjid";
+export type SourceScannerMode = "manual" | "recordings-page" | "generated-cdn";
 
 export interface Source {
   name: string;
   type: SourceType;
   icon: SourceIconType;
   status: "active" | "monitoring";
+  provider?: SourceProvider;
   lastSync?: string;
   newFiles?: number;
+  scanUrl?: string;
+  scannerMode?: SourceScannerMode;
+  audioUrlPattern?: string;
 }
 
 // Detail item for cards

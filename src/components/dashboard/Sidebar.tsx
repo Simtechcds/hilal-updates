@@ -1,4 +1,4 @@
-import { LayoutDashboard, Clock, Music, CheckCircle, Upload, Settings, Bell, HelpCircle, ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
+import { LayoutDashboard, Radio, Clock, Music, CheckCircle, Upload, Settings, Bell, HelpCircle, ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,12 @@ interface SidebarProps {
   notificationCount?: number;
 }
 
+type NavItem = (typeof navItems)[number];
+type BottomItem = (typeof bottomItems)[number];
+
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "sources", label: "Audio Sources", icon: Radio },
   { id: "pending", label: "Pending", icon: Clock, countKey: "pending" as const },
   { id: "processing", label: "Processing", icon: Music, countKey: "processing" as const },
   { id: "review", label: "Review Queue", icon: CheckCircle, countKey: "review" as const },
@@ -30,14 +34,20 @@ const navItems = [
 
 const bottomItems = [
   { id: "settings", label: "Settings", icon: Settings, color: "text-slate-500 hover:text-slate-700 hover:bg-slate-100", badge: 0, isTab: true },
-  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50", badge: 3, isTab: false },
-  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50", badge: 0, isTab: false },
+  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50", badge: 0, isTab: true },
+  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50", badge: 0, isTab: true },
 ];
+
+const getTabValue = (tabId: string) => (tabId === "dashboard" ? "all" : tabId);
+const isTabActive = (activeTab: string, tabId: string) => activeTab === tabId || (tabId === "dashboard" && activeTab === "all");
+const getBottomItemBadgeCount = (item: BottomItem, notificationCount: number) =>
+  item.id === "notifications" ? notificationCount : item.badge;
 
 interface SidebarContentProps {
   activeTab: string;
   onTabChange: (tab: string) => void;
   counts: SidebarProps["counts"];
+  notificationCount?: number;
   collapsed: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   showCollapseButton?: boolean;
@@ -48,14 +58,52 @@ function SidebarContentInner({
   activeTab, 
   onTabChange, 
   counts, 
+  notificationCount = 0,
   collapsed, 
   onCollapsedChange,
   showCollapseButton = true,
   onClose 
 }: SidebarContentProps) {
+  const handleTabChange = (tabId: string) => {
+    onTabChange(getTabValue(tabId));
+    onClose?.();
+  };
+
+  const renderBottomButton = (item: BottomItem) => {
+    const badgeCount = getBottomItemBadgeCount(item, notificationCount);
+    const isActive = item.isTab && activeTab === item.id;
+
+    return (
+      <button
+        key={item.id}
+        onClick={() => {
+          if (item.isTab) {
+            handleTabChange(item.id);
+          }
+        }}
+        className={cn(
+          "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
+          "transition-all duration-200 relative",
+          isActive && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
+          item.color,
+          collapsed && "justify-center px-0"
+        )}
+      >
+        <div className="relative">
+          <item.icon className="w-5 h-5 shrink-0" />
+          {badgeCount > 0 && (
+            <span className="absolute -top-2 -right-2 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center">
+              {badgeCount}
+            </span>
+          )}
+        </div>
+        {!collapsed && <span>{item.label}</span>}
+      </button>
+    );
+  };
+
   return (
     <>
-      {/* Header */}
       <div className={cn("p-4 border-b border-border/30", collapsed && "px-3")}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl overflow-hidden glass-card p-0.5 shrink-0">
@@ -79,7 +127,6 @@ function SidebarContentInner({
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
         {!collapsed && (
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-3 mb-3">
@@ -88,16 +135,13 @@ function SidebarContentInner({
         )}
         
         {navItems.map((item) => {
-          const isActive = activeTab === item.id || (item.id === "dashboard" && activeTab === "all");
+          const isActive = isTabActive(activeTab, item.id);
           const count = item.countKey ? counts[item.countKey] : null;
           
           return (
             <button
               key={item.id}
-              onClick={() => {
-                onTabChange(item.id === "dashboard" ? "all" : item.id);
-                onClose?.();
-              }}
+              onClick={() => handleTabChange(item.id)}
               className={cn(
                 "w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium",
                 "transition-all duration-200 relative",
@@ -134,37 +178,9 @@ function SidebarContentInner({
         })}
       </nav>
 
-      {/* Bottom Actions */}
       <div className="p-3 border-t border-border/30 space-y-1">
-        {bottomItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => {
-              if (item.isTab) {
-                onTabChange(item.id);
-                onClose?.();
-              }
-            }}
-            className={cn(
-              "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
-              "transition-all duration-200 relative",
-              item.color,
-              collapsed && "justify-center px-0"
-            )}
-          >
-            <div className="relative">
-              <item.icon className="w-5 h-5 shrink-0" />
-              {item.badge > 0 && (
-                <span className="absolute -top-2 -right-2 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center">
-                  {item.badge}
-                </span>
-              )}
-            </div>
-            {!collapsed && <span>{item.label}</span>}
-          </button>
-        ))}
-        
-        {/* Collapse Toggle - Desktop only */}
+        {bottomItems.map(renderBottomButton)}
+
         {showCollapseButton && onCollapsedChange && (
           <Button
             variant="ghost"
@@ -190,12 +206,48 @@ function SidebarContentInner({
   );
 }
 
-export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsedChange }: SidebarProps) {
+export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsedChange, notificationCount = 0 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const renderCollapsedBottomButton = (item: BottomItem) => {
+    const badgeCount = getBottomItemBadgeCount(item, notificationCount);
+    const isActive = item.isTab && activeTab === item.id;
+
+    return (
+      <Tooltip key={item.id}>
+        <TooltipTrigger asChild>
+          <button
+            onClick={() => {
+              if (item.isTab) {
+                onTabChange(item.id);
+              }
+            }}
+            className={cn(
+              "w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-medium",
+              "transition-all duration-200 relative",
+              isActive && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
+              item.color
+            )}
+          >
+            <div className="relative">
+              <item.icon className="w-5 h-5 shrink-0" />
+              {badgeCount > 0 && (
+                <span className="absolute -top-2 -right-2 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center">
+                  {badgeCount}
+                </span>
+              )}
+            </div>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="font-medium">
+          {item.label}
+          {badgeCount > 0 && ` (${badgeCount})`}
+        </TooltipContent>
+      </Tooltip>
+    );
+  };
 
   return (
     <TooltipProvider delayDuration={0}>
-      {/* Mobile Hamburger Button */}
       <div className="fixed top-4 left-4 z-50 md:hidden">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
@@ -213,6 +265,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                 activeTab={activeTab}
                 onTabChange={onTabChange}
                 counts={counts}
+                notificationCount={notificationCount}
                 collapsed={false}
                 showCollapseButton={false}
                 onClose={() => setMobileOpen(false)}
@@ -222,7 +275,6 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
         </Sheet>
       </div>
 
-      {/* Desktop Sidebar */}
       <aside 
         className={cn(
           "fixed left-0 top-0 h-screen sidebar-glass border-r border-border/50 z-40 flex flex-col animate-fade-in transition-all duration-300",
@@ -231,7 +283,6 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
         )}
       >
         {collapsed ? (
-          // Collapsed view with tooltips
           <>
             <div className="p-3 border-b border-border/30">
               <div className="flex items-center justify-center">
@@ -247,14 +298,14 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
 
             <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto">
               {navItems.map((item) => {
-                const isActive = activeTab === item.id || (item.id === "dashboard" && activeTab === "all");
+                const isActive = isTabActive(activeTab, item.id);
                 const count = item.countKey ? counts[item.countKey] : null;
                 
                 return (
                   <Tooltip key={item.id}>
                     <TooltipTrigger asChild>
                       <button
-                        onClick={() => onTabChange(item.id === "dashboard" ? "all" : item.id)}
+                        onClick={() => onTabChange(getTabValue(item.id))}
                         className={cn(
                           "w-full flex items-center justify-center py-3 rounded-xl text-sm font-medium",
                           "transition-all duration-200 relative",
@@ -281,37 +332,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
             </nav>
 
             <div className="p-3 border-t border-border/30 space-y-1">
-              {bottomItems.map((item) => (
-                <Tooltip key={item.id}>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={() => {
-                        if (item.isTab) {
-                          onTabChange(item.id);
-                        }
-                      }}
-                      className={cn(
-                        "w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-medium",
-                        "transition-all duration-200 relative",
-                        item.color
-                      )}
-                    >
-                      <div className="relative">
-                        <item.icon className="w-5 h-5 shrink-0" />
-                        {item.badge > 0 && (
-                          <span className="absolute -top-2 -right-2 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center">
-                            {item.badge}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="font-medium">
-                    {item.label}
-                    {item.badge > 0 && ` (${item.badge})`}
-                  </TooltipContent>
-                </Tooltip>
-              ))}
+              {bottomItems.map(renderCollapsedBottomButton)}
               
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -331,11 +352,11 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
             </div>
           </>
         ) : (
-          // Expanded view
           <SidebarContentInner
             activeTab={activeTab}
             onTabChange={onTabChange}
             counts={counts}
+            notificationCount={notificationCount}
             collapsed={false}
             onCollapsedChange={onCollapsedChange}
             showCollapseButton={true}
