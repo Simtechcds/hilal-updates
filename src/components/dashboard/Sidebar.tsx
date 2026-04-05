@@ -161,7 +161,7 @@ function SidebarContentInner({
                       "flex items-center justify-center",
                       isActive 
                         ? "bg-white/20 text-primary-foreground" 
-                        : "bg-primary/10 text-primary"
+                        : "bg-green-700/10 text-green-800"
                     )}>
                       {count}
                     </span>
@@ -169,7 +169,7 @@ function SidebarContentInner({
                 </>
               )}
               {collapsed && count !== null && count > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-primary text-primary-foreground flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-green-700 text-white flex items-center justify-center">
                   {count}
                 </span>
               )}
@@ -316,7 +316,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
                       >
                         <item.icon className="w-5 h-5 shrink-0" />
                         {count !== null && count > 0 && (
-                          <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm">
+                          <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-green-700 text-white flex items-center justify-center shadow-sm">
                             {count}
                           </span>
                         )}

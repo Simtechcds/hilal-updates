@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const systemStatusStyles = {
-  online: "border-success/30 bg-success/10 text-success",
+  online: "border-green-600/30 bg-green-600/10 text-green-700",
   offline: "border-destructive/30 bg-destructive/10 text-destructive",
 } as const;
 
@@ -81,7 +81,7 @@ export const Header = ({
                   className="h-9 gap-2 px-2 rounded-xl hover:bg-secondary/80"
                 >
                   <Avatar className="h-7 w-7">
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
                       AD
                     </AvatarFallback>
                   </Avatar>

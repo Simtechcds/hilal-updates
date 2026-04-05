@@ -163,19 +163,19 @@ export const ReviewCard = ({
           <div className="p-4 rounded-2xl bg-secondary/30 border border-border/30">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Quality Check</p>
             <div className="flex flex-wrap gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 text-success text-sm">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-green-600/30 bg-green-600/10 text-green-700 text-sm">
                 <CheckCircle className="h-3.5 w-3.5" />
                 <span>Audio Quality</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 text-success text-sm">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-green-600/30 bg-green-600/10 text-green-700 text-sm">
                 <CheckCircle className="h-3.5 w-3.5" />
                 <span>Silence Trimmed</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 text-success text-sm">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-green-600/30 bg-green-600/10 text-green-700 text-sm">
                 <CheckCircle className="h-3.5 w-3.5" />
                 <span>Normalized</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 text-success text-sm">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-green-600/30 bg-green-600/10 text-green-700 text-sm">
                 <CheckCircle className="h-3.5 w-3.5" />
                 <span>Metadata Complete</span>
               </div>

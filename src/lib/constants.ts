@@ -3,14 +3,14 @@ import type { StatusType } from "@/types/dashboard";
 // Status color mappings used across dashboard components
 export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; iconColor: string }> = {
   pending: {
-    badge: "bg-warning/10 text-warning border-warning/30",
-    icon: "bg-warning/15",
-    iconColor: "text-warning",
+    badge: "bg-orange-600/10 text-orange-700 border-orange-600/30",
+    icon: "bg-orange-600/15",
+    iconColor: "text-orange-700",
   },
   processing: {
-    badge: "bg-info/10 text-info border-info/30",
-    icon: "bg-info/15",
-    iconColor: "text-info",
+    badge: "bg-blue-600/10 text-blue-700 border-blue-600/30",
+    icon: "bg-blue-600/15",
+    iconColor: "text-blue-700",
   },
   review: {
     badge: "bg-pink-500/10 text-pink-600 border-pink-500/30",
@@ -18,9 +18,9 @@ export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; ic
     iconColor: "text-pink-600",
   },
   published: {
-    badge: "bg-success/10 text-success border-success/30",
-    icon: "bg-success/15",
-    iconColor: "text-success",
+    badge: "bg-green-700/10 text-green-800 border-green-700/30",
+    icon: "bg-green-700/15",
+    iconColor: "text-green-800",
   },
   error: {
     badge: "bg-destructive/10 text-destructive border-destructive/30",

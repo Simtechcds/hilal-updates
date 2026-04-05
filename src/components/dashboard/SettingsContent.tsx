@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
+import type { LucideIcon } from "lucide-react";
 
 type CloudDriveConfig = {
   provider: string;
@@ -13,14 +14,34 @@ type CloudDriveConfig = {
 };
 
 type PodcastFeedConfig = {
+  provider: string;
   feedUrl: string;
   websiteUrl: string;
   author: string;
+  userId: string;
+  apiKey: string;
 };
 
 type TestState = {
   status: "idle" | "success" | "error";
   message: string;
+};
+
+type SummaryItem = {
+  label: string;
+  value: string;
+};
+
+type ConfigurationBlockProps = {
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  statusLabel: string;
+  summary: SummaryItem[];
+  testState: TestState;
+  children: React.ReactNode;
+  onSave: () => void;
+  onTest: () => void;
 };
 
 const STORAGE_KEYS = {
@@ -35,9 +56,12 @@ const defaultCloudDriveConfig: CloudDriveConfig = {
 };
 
 const defaultPodcastFeedConfig: PodcastFeedConfig = {
+  provider: "Captivate",
   feedUrl: "https://masjidalhilal.com/feed",
   websiteUrl: "https://masjidalhilal.com",
   author: "Masjid Al Hilal",
+  userId: "",
+  apiKey: "",
 };
 
 const isValidHttpUrl = (value: string) => {
@@ -55,6 +79,64 @@ const testStateStyles: Record<TestState["status"], string> = {
   error: "border-destructive/30 bg-destructive/10 text-destructive",
 };
 
+const createIdleTestState = (message: string): TestState => ({
+  status: "idle",
+  message,
+});
+
+const readStoredConfig = <T,>(storageKey: string, fallbackValue: T) => {
+  if (typeof window === "undefined") {
+    return fallbackValue;
+  }
+
+  const storedValue = window.localStorage.getItem(storageKey);
+
+  if (!storedValue) {
+    return fallbackValue;
+  }
+
+  try {
+    return JSON.parse(storedValue) as T;
+  } catch {
+    return fallbackValue;
+  }
+};
+
+const persistConfig = <T,>(storageKey: string, value: T) => {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(storageKey, JSON.stringify(value));
+};
+
+const ConfigField = ({
+  label,
+  value,
+  placeholder,
+  onChange,
+  type = "text",
+  fullWidth = false,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  type?: string;
+  fullWidth?: boolean;
+}) => (
+  <div className={cn("space-y-2", fullWidth && "sm:col-span-2")}>
+    <label className="text-xs font-medium text-muted-foreground">{label}</label>
+    <Input
+      type={type}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      className="rounded-xl"
+    />
+  </div>
+);
+
 const ConfigurationBlock = ({
   title,
   subtitle,
@@ -65,17 +147,7 @@ const ConfigurationBlock = ({
   children,
   onSave,
   onTest,
-}: {
-  title: string;
-  subtitle: string;
-  icon: typeof HardDrive;
-  statusLabel: string;
-  summary: Array<{ label: string; value: string }>;
-  testState: TestState;
-  children: React.ReactNode;
-  onSave: () => void;
-  onTest: () => void;
-}) => (
+}: ConfigurationBlockProps) => (
   <div className={cn("rounded-3xl bg-background/92 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
     <div className="flex items-start justify-between gap-3 mb-4">
       <div className="flex items-center gap-3 min-w-0">
@@ -136,33 +208,19 @@ const ConfigurationBlock = ({
 export const SettingsContent = () => {
   const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
   const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
-  const [cloudDriveTestState, setCloudDriveTestState] = useState<TestState>({
-    status: "idle",
-    message: "Add your drive details, then run a test.",
-  });
-  const [podcastFeedTestState, setPodcastFeedTestState] = useState<TestState>({
-    status: "idle",
-    message: "Add your feed details, then run a test.",
-  });
+  const [cloudDriveTestState, setCloudDriveTestState] = useState<TestState>(
+    createIdleTestState("Add your drive details, then run a test."),
+  );
+  const [podcastFeedTestState, setPodcastFeedTestState] = useState<TestState>(
+    createIdleTestState("Add your feed details, then run a test."),
+  );
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const savedCloudDriveConfig = window.localStorage.getItem(STORAGE_KEYS.cloudDrive);
-    const savedPodcastFeedConfig = window.localStorage.getItem(STORAGE_KEYS.podcastFeed);
-
-    if (savedCloudDriveConfig) {
-      setCloudDriveConfig(JSON.parse(savedCloudDriveConfig));
-    }
-
-    if (savedPodcastFeedConfig) {
-      setPodcastFeedConfig(JSON.parse(savedPodcastFeedConfig));
-    }
+    setCloudDriveConfig(readStoredConfig(STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
+    setPodcastFeedConfig(readStoredConfig(STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
   }, []);
 
-  const cloudDriveSummary = useMemo(
+  const cloudDriveSummary = useMemo<SummaryItem[]>(
     () => [
       { label: "Provider", value: cloudDriveConfig.provider || "Not set" },
       { label: "Archive Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
@@ -170,19 +228,19 @@ export const SettingsContent = () => {
     [cloudDriveConfig],
   );
 
-  const podcastFeedSummary = useMemo(
+  const podcastFeedSummary = useMemo<SummaryItem[]>(
     () => [
+      { label: "Provider", value: podcastFeedConfig.provider || "Not set" },
       { label: "Feed URL", value: podcastFeedConfig.feedUrl || "Not set" },
+      { label: "User ID", value: podcastFeedConfig.userId || "Not set" },
       { label: "Author", value: podcastFeedConfig.author || "Not set" },
+      { label: "API Key", value: podcastFeedConfig.apiKey ? "Saved locally" : "Not set" },
     ],
     [podcastFeedConfig],
   );
 
   const saveCloudDriveConfig = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEYS.cloudDrive, JSON.stringify(cloudDriveConfig));
-    }
-
+    persistConfig(STORAGE_KEYS.cloudDrive, cloudDriveConfig);
     setCloudDriveTestState({
       status: "success",
       message: "Cloud drive settings saved locally.",
@@ -191,10 +249,7 @@ export const SettingsContent = () => {
   };
 
   const savePodcastFeedConfig = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEYS.podcastFeed, JSON.stringify(podcastFeedConfig));
-    }
-
+    persistConfig(STORAGE_KEYS.podcastFeed, podcastFeedConfig);
     setPodcastFeedTestState({
       status: "success",
       message: "Podcast feed settings saved locally.",
@@ -226,14 +281,17 @@ export const SettingsContent = () => {
 
   const testPodcastFeedConfig = () => {
     const hasRequiredValues =
+      podcastFeedConfig.provider.trim().length > 0 &&
       isValidHttpUrl(podcastFeedConfig.feedUrl) &&
       isValidHttpUrl(podcastFeedConfig.websiteUrl) &&
-      podcastFeedConfig.author.trim().length > 0;
+      podcastFeedConfig.author.trim().length > 0 &&
+      podcastFeedConfig.userId.trim().length > 0 &&
+      podcastFeedConfig.apiKey.trim().length > 0;
 
     if (!hasRequiredValues) {
       setPodcastFeedTestState({
         status: "error",
-        message: "Add a valid feed URL, website URL, and author before testing.",
+        message: "Add provider, feed URL, website URL, user ID, and API key before testing.",
       });
       toast.error("Podcast Feed test failed");
       return;
@@ -241,7 +299,7 @@ export const SettingsContent = () => {
 
     setPodcastFeedTestState({
       status: "success",
-      message: "Podcast feed configuration looks valid and ready for publishing setup.",
+      message: "Captivate podcast configuration looks valid and ready for backend publishing setup.",
     });
     toast.success("Podcast Feed test passed");
   };
@@ -266,71 +324,76 @@ export const SettingsContent = () => {
           onSave={saveCloudDriveConfig}
           onTest={testCloudDriveConfig}
         >
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">Provider</label>
-            <Input
-              value={cloudDriveConfig.provider}
-              onChange={(event) => setCloudDriveConfig(current => ({ ...current, provider: event.target.value }))}
-              placeholder="MEGA, Google Drive, Dropbox..."
-              className="rounded-xl"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">Share URL</label>
-            <Input
-              value={cloudDriveConfig.shareUrl}
-              onChange={(event) => setCloudDriveConfig(current => ({ ...current, shareUrl: event.target.value }))}
-              placeholder="https://mega.nz/folder/..."
-              className="rounded-xl"
-            />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <label className="text-xs font-medium text-muted-foreground">Archive Folder</label>
-            <Input
-              value={cloudDriveConfig.archiveFolder}
-              onChange={(event) => setCloudDriveConfig(current => ({ ...current, archiveFolder: event.target.value }))}
-              placeholder="/Masjid Audio Archive"
-              className="rounded-xl"
-            />
-          </div>
+          <ConfigField
+            label="Provider"
+            value={cloudDriveConfig.provider}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, provider: value }))}
+            placeholder="MEGA, Google Drive, Dropbox..."
+          />
+          <ConfigField
+            label="Share URL"
+            value={cloudDriveConfig.shareUrl}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, shareUrl: value }))}
+            placeholder="https://mega.nz/folder/..."
+          />
+          <ConfigField
+            label="Archive Folder"
+            value={cloudDriveConfig.archiveFolder}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, archiveFolder: value }))}
+            placeholder="/Masjid Audio Archive"
+            fullWidth
+          />
         </ConfigurationBlock>
 
         <ConfigurationBlock
           title="Podcast Feed"
-          subtitle="Store your feed details and validate the publish destination."
+          subtitle="Store your Captivate publishing details and validate the destination setup."
           icon={Rss}
-          statusLabel="Feed"
+          statusLabel={podcastFeedConfig.provider || "Feed"}
           summary={podcastFeedSummary}
           testState={podcastFeedTestState}
           onSave={savePodcastFeedConfig}
           onTest={testPodcastFeedConfig}
         >
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">Feed URL</label>
-            <Input
-              value={podcastFeedConfig.feedUrl}
-              onChange={(event) => setPodcastFeedConfig(current => ({ ...current, feedUrl: event.target.value }))}
-              placeholder="https://example.com/feed"
-              className="rounded-xl"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">Website URL</label>
-            <Input
-              value={podcastFeedConfig.websiteUrl}
-              onChange={(event) => setPodcastFeedConfig(current => ({ ...current, websiteUrl: event.target.value }))}
-              placeholder="https://example.com"
-              className="rounded-xl"
-            />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <label className="text-xs font-medium text-muted-foreground">Author / Publisher</label>
-            <Input
-              value={podcastFeedConfig.author}
-              onChange={(event) => setPodcastFeedConfig(current => ({ ...current, author: event.target.value }))}
-              placeholder="Masjid Al Hilal"
-              className="rounded-xl"
-            />
+          <ConfigField
+            label="Provider"
+            value={podcastFeedConfig.provider}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, provider: value }))}
+            placeholder="Captivate"
+          />
+          <ConfigField
+            label="User ID"
+            value={podcastFeedConfig.userId}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, userId: value }))}
+            placeholder="Captivate user ID"
+          />
+          <ConfigField
+            label="Feed URL"
+            value={podcastFeedConfig.feedUrl}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, feedUrl: value }))}
+            placeholder="https://example.com/feed"
+          />
+          <ConfigField
+            label="Website URL"
+            value={podcastFeedConfig.websiteUrl}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, websiteUrl: value }))}
+            placeholder="https://example.com"
+          />
+          <ConfigField
+            label="Author / Publisher"
+            value={podcastFeedConfig.author}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, author: value }))}
+            placeholder="Masjid Al Hilal"
+          />
+          <ConfigField
+            label="Captivate API Key"
+            value={podcastFeedConfig.apiKey}
+            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, apiKey: value }))}
+            placeholder="Paste API key"
+            type="password"
+          />
+          <div className="sm:col-span-2 rounded-2xl border border-info/30 bg-info/10 px-4 py-3 text-xs leading-5 text-info">
+            Use this for local setup and testing only. For production, the Captivate API key should move to backend secret storage instead of staying in the browser.
           </div>
         </ConfigurationBlock>
       </div>

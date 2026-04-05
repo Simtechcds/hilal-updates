@@ -41,6 +41,7 @@ export interface SourceScanItem {
   size?: string;
   duration?: string;
   audioUrl?: string;
+  state?: "new" | "duplicate";
 }
 
 export interface SourceScanSummary {
