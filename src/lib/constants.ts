@@ -34,6 +34,20 @@ export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; ic
   },
 };
 
-// Glass border style constant
+// Glass border styles
 export const GLASS_BORDER = "border-2 border-green-900/30";
 export const GLASS_BORDER_LIGHT = "border-2 border-green-900/20";
+
+// System status styles
+export const SYSTEM_STATUS_STYLES = {
+  online: "border-green-600/30 bg-green-600/10 text-green-700",
+  offline: "border-destructive/30 bg-destructive/10 text-destructive",
+} as const;
+
+// Scan interval options
+export const SCAN_INTERVALS = [
+  { value: "15", label: "Every 15 minutes" },
+  { value: "30", label: "Every 30 minutes" },
+  { value: "60", label: "Every hour" },
+  { value: "120", label: "Every 2 hours" },
+] as const;

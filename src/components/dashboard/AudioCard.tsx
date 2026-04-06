@@ -1,15 +1,16 @@
 import { Play, Eye, Trash2, Music, Clock, HardDrive, FolderOpen } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATUS_STYLES } from "@/lib/constants";
+import { BUTTON_STYLES } from "@/lib/button-styles";
 import { StatusBadge } from "./StatusBadge";
+import { AudioPreviewDialog } from "./AudioPreviewDialog";
+import { toast } from "@/components/ui/sonner";
 import type { AudioStatus } from "@/types/dashboard";
 
-const softSlateButtonClass = "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80";
-const polishedPrimaryButtonClass =
-  "border border-green-600/70 bg-green-600 text-white shadow-sm hover:bg-green-700 hover:shadow-md";
-
 interface AudioCardProps {
+  id: number | string;
   title: string;
   source: string;
   duration: string;
@@ -18,9 +19,14 @@ interface AudioCardProps {
   status: AudioStatus;
   progress?: number;
   processingStep?: string;
+  audioUrl?: string;
+  onIgnore?: (id: number | string) => void;
+  onPreview?: (id: number | string) => void;
+  onProcess?: (id: number | string) => void;
 }
 
 export const AudioCard = ({
+  id,
   title,
   source,
   duration,
@@ -29,12 +35,45 @@ export const AudioCard = ({
   status,
   progress,
   processingStep,
+  audioUrl,
+  onIgnore,
+  onPreview,
+  onProcess,
 }: AudioCardProps) => {
   const styles = STATUS_STYLES[status];
+  const [previewOpen, setPreviewOpen] = useState(false);
+  
+  const handlePreview = () => {
+    if (onPreview) {
+      onPreview(id);
+    }
+    setPreviewOpen(true);
+  };
+
+  const handleIgnore = () => {
+    if (onIgnore) {
+      onIgnore(id);
+    } else {
+      toast.success("Ignored", {
+        description: `${title} has been removed from the queue.`,
+      });
+    }
+  };
+
+  const handleProcess = () => {
+    if (onProcess) {
+      onProcess(id);
+    } else {
+      toast.info("Processing", {
+        description: `Starting to process: ${title}`,
+      });
+    }
+  };
   
   return (
-    <div className="glass-card group">
-      <div className="flex items-start gap-4">
+    <>
+      <div className="glass-card group">
+        <div className="flex items-start gap-4">
         <div className={cn("p-3 rounded-xl shrink-0", styles.badge)}>
           <Music className="h-5 w-5" />
         </div>
@@ -77,16 +116,30 @@ export const AudioCard = ({
               </p>
               
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" className={cn("rounded-lg gap-1.5 h-8", polishedPrimaryButtonClass)}>
+                <Button 
+                  size="sm" 
+                  className={cn("rounded-lg gap-1.5 h-8", BUTTON_STYLES.polishedPrimary)}
+                  onClick={handleProcess}
+                >
                   <Play className="h-3.5 w-3.5" />
                   {status === "pending" ? "Process Now" : status === "review" ? "Approve" : "Play"}
                 </Button>
-                <Button size="sm" variant="outline" className={cn("rounded-lg gap-1.5 h-8", softSlateButtonClass)}>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className={cn("rounded-lg gap-1.5 h-8", BUTTON_STYLES.softSlate)}
+                  onClick={handlePreview}
+                >
                   <Eye className="h-3.5 w-3.5" />
                   Preview
                 </Button>
                 {status === "pending" && (
-                  <Button size="sm" variant="outline" className={cn("rounded-lg gap-1.5 h-8", softSlateButtonClass)}>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className={cn("rounded-lg gap-1.5 h-8", BUTTON_STYLES.softSlate)}
+                    onClick={handleIgnore}
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                     Ignore
                   </Button>
@@ -97,5 +150,15 @@ export const AudioCard = ({
         </div>
       </div>
     </div>
+
+      <AudioPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title={title}
+        audioUrl={audioUrl}
+        source={source}
+        duration={duration}
+      />
+    </>
   );
 };

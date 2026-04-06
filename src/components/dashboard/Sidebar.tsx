@@ -85,7 +85,7 @@ function SidebarContentInner({
           "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
           "transition-all duration-200 relative",
           isActive && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
-          item.color,
+          !isActive && item.color,
           collapsed && "justify-center px-0"
         )}
       >
@@ -225,7 +225,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
               "w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-medium",
               "transition-all duration-200 relative",
               isActive && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
-              item.color
+              !isActive && item.color
             )}
           >
             <div className="relative">

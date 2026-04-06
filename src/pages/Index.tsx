@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -12,104 +12,47 @@ import { SettingsContent } from "@/components/dashboard/SettingsContent";
 import { PublishedContent } from "@/components/dashboard/PublishedContent";
 import { NotificationsContent } from "@/components/dashboard/NotificationsContent";
 import { HelpContent } from "@/components/dashboard/HelpContent";
+import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
+import { usePendingItems } from "@/hooks/use-pending-items";
 import type { TabId } from "@/types/dashboard";
+import type { NotificationItem } from "@/components/dashboard/NotificationsContent";
 
-const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
-  dashboard: "Dashboard",
-  sources: "Audio Sources",
-  pending: "Pending",
-  processing: "Processing",
-  review: "Review Queue",
-  published: "Published",
-  notifications: "Notifications",
-  help: "Help",
-  settings: "Settings",
+type ReviewQueueItem = {
+  title: string;
+  artist: string;
+  album: string;
+  year: string;
+  genre: string;
+  bitrate: string;
+  duration: string;
+  currentTime: string;
 };
 
-const mockAudioItems = [
-  {
-    id: 1,
-    title: "Jummah_Bayaan_2025_01_10.mp3",
-    source: "Masjid Site",
-    duration: "45:32",
-    size: "42MB",
-    detectedTime: "2 hours ago",
-    status: "pending" as const,
-  },
-  {
-    id: 2,
-    title: "Daily_Dars_After_Fajr_08_Jan.mp3",
-    source: "Mega Drive",
-    duration: "28:15",
-    size: "26MB",
-    detectedTime: "5 hours ago",
-    status: "pending" as const,
-  },
-  {
-    id: 3,
-    title: "Tafsir_Surah_Yaseen_Part_3.mp3",
-    source: "Masjid Site",
-    duration: "52:10",
-    size: "48MB",
-    detectedTime: "1 day ago",
-    status: "processing" as const,
-    progress: 75,
-    processingStep: "Updating ID3 metadata...",
-  },
-  {
-    id: 4,
-    title: "Evening_Adhkar_Session.mp3",
-    source: "Mega Drive",
-    duration: "18:45",
-    size: "17MB",
-    detectedTime: "1 day ago",
-    status: "processing" as const,
-    progress: 35,
-    processingStep: "Converting to 64kbps...",
-  },
-];
-
-const notificationItems = [
-  {
-    id: 1,
-    title: "Source scan found new audio",
-    description: "Masjid Site and Live Masjid loaded fresh audio entries during the latest scan.",
-    time: "2 min ago",
-    category: "source" as const,
-    unread: true,
-  },
-  {
-    id: 2,
-    title: "Review queue needs attention",
-    description: "Five recordings are waiting for title, metadata, or approval before publishing.",
-    time: "18 min ago",
-    category: "review" as const,
-    unread: true,
-  },
-  {
-    id: 3,
-    title: "Snapshot mode still active",
-    description: "Browser mode is using snapshots for Mixlr and Live Masjid until backend scanning is enabled.",
-    time: "1 hour ago",
-    category: "system" as const,
-    unread: true,
-  },
-];
+const emptyProcessingItems: AudioItem[] = [];
+const emptyReviewItems: ReviewQueueItem[] = [];
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
+  const processingItems = emptyProcessingItems;
+  const reviewItems = emptyReviewItems;
+  const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
+  
+  const unreadNotifications = useMemo(
+    () => notificationItems.filter(item => item.unread).length,
+    [notificationItems],
+  );
 
-  const pendingItems = mockAudioItems.filter(item => item.status === "pending");
-  const processingItems = mockAudioItems.filter(item => item.status === "processing");
-  const unreadNotifications = notificationItems.filter(item => item.unread).length;
-
-  const counts = {
-    pending: 3,
-    processing: 2,
-    review: 5,
-    published: 127,
-  };
+  const counts = useMemo(
+    () => ({
+      pending: pendingItems.length,
+      processing: processingItems.length,
+      review: reviewItems.length,
+      published: 0,
+    }),
+    [pendingItems.length, processingItems.length, reviewItems.length],
+  );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
   const showSources = activeTab === "sources";
@@ -121,20 +64,26 @@ const Index = () => {
   const showSettings = activeTab === "settings";
   const showPublished = activeTab === "published";
   const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
-  const queueSections = [
-    {
-      key: "pending",
-      visible: showPending && pendingItems.length > 0,
-      title: `Pending Processing (${pendingItems.length})`,
-      items: pendingItems,
-    },
-    {
-      key: "processing",
-      visible: showProcessing && processingItems.length > 0,
-      title: `Currently Processing (${processingItems.length})`,
-      items: processingItems,
-    },
-  ];
+  const queueSections = useMemo(
+    () => [
+      {
+        key: "pending",
+        visible: showPending && pendingItems.length > 0,
+        title: `Pending Processing (${pendingItems.length})`,
+        items: pendingItems,
+      },
+      {
+        key: "processing",
+        visible: showProcessing && processingItems.length > 0,
+        title: `Currently Processing (${processingItems.length})`,
+        items: processingItems,
+      },
+    ],
+    [pendingItems, processingItems, showPending, showProcessing],
+  );
+  const clearAllNotifications = useCallback(() => {
+    setNotificationItems([]);
+  }, []);
 
   return (
     <div className="min-h-screen relative">
@@ -173,7 +122,7 @@ const Index = () => {
 
           {/* Quick Stats - Only show on dashboard */}
           {showDashboard && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4 mb-6 md:mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4 mb-6 md:mb-8">
               <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" />
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
@@ -186,7 +135,10 @@ const Index = () => {
           {/* Source Monitor - Only show on Audio Sources tab */}
           {showSources && (
             <div className="mb-8">
-              <SourceMonitor />
+              <SourceMonitor
+                onAddPendingItems={addPendingItems}
+                pendingItemIds={pendingItemIds}
+              />
             </div>
           )}
 
@@ -213,7 +165,10 @@ const Index = () => {
 
           {showNotifications && (
             <div className="mb-8">
-              <NotificationsContent items={notificationItems} />
+              <NotificationsContent
+                items={notificationItems}
+                onClearAll={clearAllNotifications}
+              />
             </div>
           )}
 
@@ -233,7 +188,11 @@ const Index = () => {
                   </h2>
                   <div className="space-y-3">
                     {section.items.map(item => (
-                      <AudioCard key={item.id} {...item} />
+                      <AudioCard 
+                        key={item.id} 
+                        {...item}
+                        onIgnore={removePendingItem}
+                      />
                     ))}
                   </div>
                 </section>
@@ -241,21 +200,14 @@ const Index = () => {
             ))}
 
             {/* Review Queue */}
-            {showReview && (
+            {showReview && reviewItems.length > 0 && (
               <section className="space-y-4">
                 <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Awaiting Review (5)
+                  Awaiting Review ({reviewItems.length})
                 </h2>
-                <ReviewCard 
-                  title="Eid_Ul_Fitr_Bayaan_2025.mp3"
-                  artist="Sheikh Ahmad"
-                  album="Masjid Al Hilal - Durban"
-                  year="2025"
-                  genre="Islamic"
-                  bitrate="64kbps"
-                  duration="38:20"
-                  currentTime="12:45"
-                />
+                {reviewItems.map((item) => (
+                  <ReviewCard key={item.title} {...item} />
+                ))}
               </section>
             )}
           </div>

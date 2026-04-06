@@ -10,7 +10,7 @@ export type DestinationStatus = "connected" | "active" | "synced" | "error";
 
 // Audio item interface
 export interface AudioItem {
-  id: number;
+  id: number | string;
   title: string;
   source: string;
   duration: string;
@@ -19,6 +19,7 @@ export interface AudioItem {
   status: AudioStatus;
   progress?: number;
   processingStep?: string;
+  audioUrl?: string;
 }
 
 // Pipeline counts

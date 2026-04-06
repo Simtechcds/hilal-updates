@@ -15,16 +15,16 @@ export const StatsCard = ({ title, value, icon: Icon, status }: StatsCardProps) 
   const styles = STATUS_STYLES[status];
   
   return (
-    <div className="glass-card flex flex-col gap-3 min-w-[140px] flex-1">
+    <div className="glass-card flex flex-col gap-2 sm:gap-3 p-3 sm:p-4 min-w-[120px] sm:min-w-[140px] flex-1">
       <div className="flex items-center justify-between">
-        <div className={cn("p-2.5 rounded-xl", styles.icon)}>
-          <Icon className={cn("h-5 w-5", styles.iconColor)} />
+        <div className={cn("p-2 sm:p-2.5 rounded-xl", styles.icon)}>
+          <Icon className={cn("h-4 w-4 sm:h-5 sm:w-5", styles.iconColor)} />
         </div>
         <StatusBadge status={status} />
       </div>
       <div>
-        <p className="text-3xl font-semibold text-foreground">{value}</p>
-        <p className="text-sm text-muted-foreground mt-0.5">{title}</p>
+        <p className="text-2xl sm:text-3xl font-semibold text-foreground">{value}</p>
+        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{title}</p>
       </div>
     </div>
   );

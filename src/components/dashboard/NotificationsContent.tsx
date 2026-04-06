@@ -1,9 +1,10 @@
+import { useMemo } from "react";
 import { Bell, CheckCircle2, Clock3, RadioTower, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 
-interface NotificationItem {
+export interface NotificationItem {
   id: number;
   title: string;
   description: string;
@@ -14,6 +15,7 @@ interface NotificationItem {
 
 interface NotificationsContentProps {
   items: NotificationItem[];
+  onClearAll?: () => void;
 }
 
 const categoryConfig = {
@@ -37,8 +39,16 @@ const categoryConfig = {
   },
 } as const;
 
-export const NotificationsContent = ({ items }: NotificationsContentProps) => {
-  const unreadCount = items.filter(item => item.unread).length;
+const unreadBadgeClassName =
+  "inline-flex w-fit min-w-[128px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-green-700/20 bg-green-700/10 px-3 py-2 text-green-800 sm:px-4";
+const clearNotificationsButtonClassName =
+  "rounded-xl border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800";
+
+export const NotificationsContent = ({ items, onClearAll }: NotificationsContentProps) => {
+  const unreadCount = useMemo(
+    () => items.filter(item => item.unread).length,
+    [items],
+  );
 
   return (
     <div className="glass-card">
@@ -47,12 +57,17 @@ export const NotificationsContent = ({ items }: NotificationsContentProps) => {
           <h2 className="font-semibold text-foreground">Notification Center</h2>
           <p className="text-sm text-muted-foreground">Use notifications for new source findings, items waiting on review, and system alerts.</p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-primary">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end text-sm text-muted-foreground">
+          <div className={unreadBadgeClassName}>
             <Bell className="h-4 w-4" />
-            <span className="font-medium">{unreadCount} unread</span>
+            <span className="font-medium leading-none whitespace-nowrap">{unreadCount} unread</span>
           </div>
-          <Button variant="outline" className="rounded-xl">
+          <Button
+            variant="outline"
+            className={clearNotificationsButtonClassName}
+            onClick={onClearAll}
+            disabled={items.length === 0}
+          >
             Mark all read
           </Button>
         </div>

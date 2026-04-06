@@ -12,11 +12,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-
-const systemStatusStyles = {
-  online: "border-green-600/30 bg-green-600/10 text-green-700",
-  offline: "border-destructive/30 bg-destructive/10 text-destructive",
-} as const;
+import { SYSTEM_STATUS_STYLES } from "@/lib/constants";
 
 const accountMenuItems = ["Profile", "Settings", "API Keys"] as const;
 
@@ -53,7 +49,7 @@ export const Header = ({
               variant="outline"
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-3 py-1.5",
-                systemStatusStyles[systemStatus],
+                SYSTEM_STATUS_STYLES[systemStatus],
               )}
             >
               <CheckCircle className="h-3.5 w-3.5" />

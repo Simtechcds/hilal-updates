@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Globe, Cloud, Radio, Wifi, CheckCircle, ExternalLink, Loader2, RefreshCw, Pencil, Plus, Trash2 } from "lucide-react";
+import { Globe, Cloud, Radio, Wifi, CheckCircle, ExternalLink, Loader2, RefreshCw, Pencil, Plus, Trash2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -9,8 +10,9 @@ import { toast } from "@/components/ui/sonner";
 import { DASHBOARD_SOURCES, scanConfiguredAudioSources } from "@/lib/audio-sources";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
-import type { Source } from "@/types/dashboard";
+import type { AudioItem, Source } from "@/types/dashboard";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
+import { AudioPreviewDialog } from "./AudioPreviewDialog";
 
 const iconMap = {
   globe: Globe,
@@ -259,6 +261,11 @@ const liveMasjidFilterButtonStyles = {
 } as const;
 
 const isCustomExistingAudioFeed = (feedId: string) => feedId.startsWith("custom-feed-");
+
+type SourceMonitorProps = {
+  onAddPendingItems?: (items: AudioItem[]) => number;
+  pendingItemIds?: string[];
+};
 
 const isValidHttpUrl = (value: string) => {
   try {
@@ -564,7 +571,7 @@ const getRssPreviewItems = (content: string, lookback: number) => {
     .slice(0, lookback);
 };
 
-export const SourceMonitor = () => {
+export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: SourceMonitorProps) => {
   const hasAutoScannedExistingRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -659,6 +666,38 @@ export const SourceMonitor = () => {
     () => displayScanResults.reduce((total, result) => total + result.items.length, 0),
     [displayScanResults],
   );
+  const queuedPendingItemIds = useMemo(
+    () => new Set(pendingItemIds.map(id => String(id))),
+    [pendingItemIds],
+  );
+  const selectableNewItems = useMemo(
+    () =>
+      displayScanResults.flatMap((result) =>
+        result.items
+          .filter(item => item.state === "new")
+          .map((item) => ({
+            queueId: `${result.provider}:${item.id}`,
+            result,
+            item,
+          })),
+      ),
+    [displayScanResults],
+  );
+  const [selectedQueueIds, setSelectedQueueIds] = useState<string[]>([]);
+  const [sourcePreviewItem, setSourcePreviewItem] = useState<{
+    title: string;
+    audioUrl?: string;
+    source: string;
+    duration?: string;
+  } | null>(null);
+  const selectedQueueIdSet = useMemo(
+    () => new Set(selectedQueueIds),
+    [selectedQueueIds],
+  );
+  const queueableNewItems = useMemo(
+    () => selectableNewItems.filter(entry => !queuedPendingItemIds.has(entry.queueId)),
+    [queuedPendingItemIds, selectableNewItems],
+  );
 
   const runScan = useCallback(async () => {
     try {
@@ -708,6 +747,73 @@ export const SourceMonitor = () => {
   };
 
   const getSourceActionLabel = (count: number) => `View ${count} audio ${count === 1 ? "file" : "files"}`;
+  const createPendingAudioItem = (result: SourceScanSummary, item: SourceScanItem): AudioItem => ({
+    id: `${result.provider}:${item.id}`,
+    title: item.title,
+    source: result.sourceName,
+    duration: item.duration ?? "—",
+    size: item.size ?? "—",
+    detectedTime: item.recordedAt ? `Recorded ${item.recordedAt}` : `Scanned ${formatScanTimestamp(result.scannedAt)}`,
+    status: "pending",
+    audioUrl: item.audioUrl,
+  });
+  const toggleQueueSelection = (queueId: string, checked: boolean) => {
+    setSelectedQueueIds((current) => {
+      if (checked) {
+        return current.includes(queueId) ? current : [...current, queueId];
+      }
+
+      return current.filter(id => id !== queueId);
+    });
+  };
+  const selectAllNewItems = () => {
+    setSelectedQueueIds(
+      selectableNewItems
+        .map(entry => entry.queueId)
+        .filter(queueId => !queuedPendingItemIds.has(queueId)),
+    );
+  };
+  const clearSelectedNewItems = () => {
+    setSelectedQueueIds([]);
+  };
+  const openSourcePreview = (result: SourceScanSummary, item: SourceScanItem) => {
+    setSourcePreviewItem({
+      title: item.title,
+      audioUrl: item.audioUrl,
+      source: result.sourceName,
+      duration: item.duration,
+    });
+  };
+  const addItemsToPendingQueue = (queueIds: string[]) => {
+    if (!onAddPendingItems || queueIds.length === 0) {
+      return;
+    }
+
+    const itemsToQueue = selectableNewItems
+      .filter(entry => queueIds.includes(entry.queueId) && !queuedPendingItemIds.has(entry.queueId))
+      .map(entry => createPendingAudioItem(entry.result, entry.item));
+
+    if (itemsToQueue.length === 0) {
+      toast.info("No new audio selected", {
+        description: "Choose at least one New audio item before adding it to Pending.",
+      });
+      return;
+    }
+
+    const addedCount = onAddPendingItems(itemsToQueue);
+
+    if (addedCount > 0) {
+      toast.success("Added to Pending", {
+        description: `${addedCount} audio ${addedCount === 1 ? "item was" : "items were"} added to the Pending queue.`,
+      });
+    } else {
+      toast.info("Already in Pending", {
+        description: "The selected New audio items are already in the Pending queue.",
+      });
+    }
+
+    setSelectedQueueIds((current) => current.filter(id => !queueIds.includes(id)));
+  };
 
   const toggleExistingAudioFeed = (id: string, enabled: boolean) => {
     setExistingAudioFeeds(current =>
@@ -906,6 +1012,16 @@ export const SourceMonitor = () => {
     }
   }, [scopedLiveMasjidDates, selectedLiveMasjidDate]);
 
+  useEffect(() => {
+    const validQueueIds = new Set(
+      selectableNewItems
+        .map(entry => entry.queueId)
+        .filter(queueId => !queuedPendingItemIds.has(queueId)),
+    );
+
+    setSelectedQueueIds((current) => current.filter(queueId => validQueueIds.has(queueId)));
+  }, [queuedPendingItemIds, selectableNewItems]);
+
   const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
   const clearCsvExistingAudioResult = () => {
     setExistingAudioResults(current => current.filter(result => result.id !== "csv-source"));
@@ -1095,6 +1211,59 @@ export const SourceMonitor = () => {
             ))}
           </div>
 
+          <div className="mt-6 mb-6 rounded-3xl border-2 border-green-700/20 bg-gradient-to-br from-background/95 to-background/80 p-5 sm:p-6 shadow-md backdrop-blur-sm">
+            <div className="flex flex-col gap-4">
+              <div>
+                <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1.5">Manual Pending Queue</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Select New audio items below, then add them to Pending from here.
+                </p>
+              </div>
+              
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-slate-400/50 bg-slate-200/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+                    {selectedQueueIds.length} selected
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-slate-400/50 bg-slate-200/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+                    {queueableNewItems.length} new available
+                  </span>
+                </div>
+                
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="default"
+                    className={cn(
+                      "rounded-xl h-9 px-4 text-sm font-medium transition-all shadow-sm",
+                      queueableNewItems.length > 0
+                        ? "border-green-600/60 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:border-green-600/80 hover:shadow"
+                        : "border-slate-400/50 bg-slate-100 text-slate-500 cursor-not-allowed"
+                    )}
+                    onClick={selectAllNewItems}
+                    disabled={queueableNewItems.length === 0}
+                  >
+                    Select All New
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="default"
+                    className={cn(
+                      "rounded-xl h-9 px-4 text-sm font-medium transition-all shadow-sm",
+                      selectedQueueIds.length > 0
+                        ? "border-orange-600/60 bg-orange-600/10 text-orange-700 hover:bg-orange-600/20 hover:border-orange-600/80 hover:shadow"
+                        : "border-slate-400/50 bg-slate-100 text-slate-500 cursor-not-allowed"
+                    )}
+                    onClick={clearSelectedNewItems}
+                    disabled={selectedQueueIds.length === 0}
+                  >
+                    Clear
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-3">
             {scanError && (
               <div className={cn("rounded-2xl border px-4 py-3 text-sm", scanStatusStyles.error)}>
@@ -1189,16 +1358,41 @@ export const SourceMonitor = () => {
                   <div className="mt-4 space-y-2">
                     {result.items.map((item) => {
                       const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
+                      const queueId = `${result.provider}:${item.id}`;
+                      const isQueuedInPending = queuedPendingItemIds.has(queueId);
+                      const isSelectableNewItem = item.state === "new" && !isQueuedInPending;
+                      const isSelected = selectedQueueIdSet.has(queueId);
 
                       return (
-                        <div key={item.id} className="rounded-xl bg-background/70 px-3 py-3">
+                        <div
+                          key={item.id}
+                          className={cn(
+                            "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
+                            isSelected
+                              ? "border-green-700/25 bg-green-700/10 shadow-sm"
+                              : "border-transparent bg-background/70",
+                          )}
+                        >
                           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
+                                {item.state === "new" && (
+                                  <Checkbox
+                                    checked={selectedQueueIdSet.has(queueId)}
+                                    onCheckedChange={(checked) => toggleQueueSelection(queueId, checked === true)}
+                                    disabled={!isSelectableNewItem}
+                                    className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
+                                  />
+                                )}
                                 <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
                                 {item.state && (
                                   <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", sourceItemStateStyles[item.state])}>
                                     {sourceItemStateLabels[item.state]}
+                                  </span>
+                                )}
+                                {isQueuedInPending && (
+                                  <span className="rounded-full border border-slate-300/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                    Pending
                                   </span>
                                 )}
                               </div>
@@ -1216,15 +1410,29 @@ export const SourceMonitor = () => {
                               )}
                             </div>
                             {item.audioUrl && (
-                              <a
-                                href={item.audioUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline lg:self-center"
-                              >
-                                Open audio
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
+                              <div className="flex flex-wrap items-center gap-2 lg:self-center">
+                                {item.state === "new" && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
+                                    onClick={() => openSourcePreview(result, item)}
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    Preview
+                                  </Button>
+                                )}
+                                <a
+                                  href={item.audioUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
+                                >
+                                  Open audio
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -1240,8 +1448,89 @@ export const SourceMonitor = () => {
                 )}
               </div>
             ))}
+
+            <div className="sticky bottom-4 z-10 mt-6">
+              <div className="rounded-2xl border-2 border-primary/20 bg-background/98 shadow-xl backdrop-blur-md overflow-hidden">
+                <div className="bg-gradient-to-r from-primary/5 to-primary/10 px-4 sm:px-5 py-3 border-b border-primary/10">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                      <p className="text-sm font-medium text-foreground">
+                        {selectedQueueIds.length > 0 ? (
+                          <span className="text-primary font-semibold">
+                            {selectedQueueIds.length} item{selectedQueueIds.length === 1 ? "" : "s"} selected
+                          </span>
+                        ) : (
+                          "Ready to add items to Pending"
+                        )}
+                      </p>
+                    </div>
+                    {selectedQueueIds.length > 0 && (
+                      <span className="text-xs text-muted-foreground hidden sm:inline">
+                        Click below to add
+                      </span>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="px-4 sm:px-5 py-4">
+                  <div className="flex flex-col xs:flex-row gap-2.5">
+                    <Button
+                      size="lg"
+                      className={cn(
+                        "flex-1 rounded-xl h-11 text-sm font-semibold shadow-md transition-all",
+                        selectedQueueIds.length > 0
+                          ? "bg-primary hover:bg-primary/90 text-primary-foreground hover:shadow-lg hover:scale-[1.02]"
+                          : "bg-slate-300 text-slate-500 cursor-not-allowed"
+                      )}
+                      onClick={() => addItemsToPendingQueue(selectedQueueIds)}
+                      disabled={selectedQueueIds.length === 0}
+                    >
+                      <span>Add Selected to Pending</span>
+                      {selectedQueueIds.length > 0 && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-white/20 text-xs font-bold">
+                          {selectedQueueIds.length}
+                        </span>
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className={cn(
+                        "flex-1 xs:flex-none rounded-xl h-11 px-5 text-sm font-medium shadow-sm transition-all",
+                        queueableNewItems.length > 0
+                          ? "border-slate-400/60 bg-white hover:bg-slate-50 text-slate-700 hover:border-slate-500 hover:shadow"
+                          : "border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed"
+                      )}
+                      onClick={() => addItemsToPendingQueue(queueableNewItems.map(entry => entry.queueId))}
+                      disabled={queueableNewItems.length === 0}
+                    >
+                      Add All New
+                      {queueableNewItems.length > 0 && (
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          ({queueableNewItems.length})
+                        </span>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
+        <AudioPreviewDialog
+          open={Boolean(sourcePreviewItem)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSourcePreviewItem(null);
+            }
+          }}
+          title={sourcePreviewItem?.title ?? "Audio Preview"}
+          audioUrl={sourcePreviewItem?.audioUrl}
+          source={sourcePreviewItem?.source}
+          duration={sourcePreviewItem?.duration}
+        />
       </TabsContent>
 
       <TabsContent value="existing" className="space-y-6">
