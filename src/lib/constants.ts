@@ -44,10 +44,40 @@ export const SYSTEM_STATUS_STYLES = {
   offline: "border-destructive/30 bg-destructive/10 text-destructive",
 } as const;
 
+// Category -> Thumbnail mapping (iHilal_webp)
+const CATEGORY_THUMBNAIL_FILES: Record<string, string> = {
+  jumuah: "jumuah.webp",
+  morning: "morning.webp",
+  special: "special.webp",
+  nikah: "nikah.webp",
+  shubguzari: "shubguzari.webp",
+  ramadaan: "ramadaan.webp",
+  taraweeh: "taraweeh.webp",
+  jalsa: "jalsa.webp",
+  miscellaneous: "miscellaneous.webp",
+  salaah: "salaah.webp",
+};
+
+export const getCategoryThumbnail = (value: string | undefined) => {
+  const normalized = (value ?? "")
+    .toLowerCase()
+    .replace(/\b20\d{2}\b/g, "")
+    .trim();
+  const key = normalized.replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+  const file =
+    CATEGORY_THUMBNAIL_FILES[normalized] ||
+    CATEGORY_THUMBNAIL_FILES[key] ||
+    CATEGORY_THUMBNAIL_FILES.miscellaneous;
+  return `/audio/iHilal_webp/${file}`;
+};
+
 // Scan interval options
 export const SCAN_INTERVALS = [
+  { value: "disabled", label: "Disabled" },
   { value: "15", label: "Every 15 minutes" },
-  { value: "30", label: "Every 30 minutes" },
-  { value: "60", label: "Every hour" },
-  { value: "120", label: "Every 2 hours" },
+  { value: "60", label: "Every 1 hour" },
+  { value: "240", label: "Every 4 hours" },
+  { value: "480", label: "Every 8 Hours" },
+  { value: "720", label: "Every 12 hours" },
+  { value: "1440", label: "Every 24 hours" },
 ] as const;

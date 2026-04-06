@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -14,10 +14,32 @@ import { NotificationsContent } from "@/components/dashboard/NotificationsConten
 import { HelpContent } from "@/components/dashboard/HelpContent";
 import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
 import { usePendingItems } from "@/hooks/use-pending-items";
-import type { TabId } from "@/types/dashboard";
-import type { NotificationItem } from "@/components/dashboard/NotificationsContent";
+import { toast } from "@/components/ui/sonner";
+import {
+  defaultCloudDriveConfig,
+  defaultPodcastFeedConfig,
+  PUBLISH_CONFIG_STORAGE_KEYS,
+  readStoredPublishConfig,
+  type CloudDriveConfig,
+  type PodcastFeedConfig,
+} from "@/lib/publish-config";
+import {
+  defaultPublishDestinationSettings,
+  PUBLISH_DESTINATIONS_EVENT,
+  readPublishDestinationSettings,
+  type PublishDestinationSettings,
+} from "@/lib/publish-destinations";
+import {
+  persistPublishHistory,
+  readPublishHistory,
+  type PublishRecord,
+} from "@/lib/publish-history";
+import type { TabId, AudioItem } from "@/types/dashboard";
+
+import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 
 type ReviewQueueItem = {
+  id?: string | number;
   title: string;
   artist: string;
   album: string;
@@ -26,32 +48,137 @@ type ReviewQueueItem = {
   bitrate: string;
   duration: string;
   currentTime: string;
+  audioUrl?: string;
 };
-
-const emptyProcessingItems: AudioItem[] = [];
-const emptyReviewItems: ReviewQueueItem[] = [];
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
-  const processingItems = emptyProcessingItems;
-  const reviewItems = emptyReviewItems;
+  const [processingItems, setProcessingItems] = useState<AudioItem[]>([]);
+  const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>([]);
   const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
+  const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
+  const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
+  const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
+    defaultPublishDestinationSettings,
+  );
+  const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
+  const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
+
+  useEffect(() => {
+    setPublishDestinations(readPublishDestinationSettings());
+    setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
+    setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
+    setPublishedItems(readPublishHistory());
+
+    const syncPublishDestinations = () => {
+      setPublishDestinations(readPublishDestinationSettings());
+      setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
+      setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
+      setPublishedItems(readPublishHistory());
+    };
+
+    window.addEventListener(PUBLISH_DESTINATIONS_EVENT, syncPublishDestinations);
+    window.addEventListener("storage", syncPublishDestinations);
+
+    return () => {
+      window.removeEventListener(PUBLISH_DESTINATIONS_EVENT, syncPublishDestinations);
+      window.removeEventListener("storage", syncPublishDestinations);
+    };
+  }, []);
+
+  // Handle "Process Now" from AudioCard
+  const handleProcessItem = useCallback((id: number | string, metadata?: PendingMetadataDraft) => {
+    const itemToProcess = pendingItems.find((item) => String(item.id) === String(id));
+    if (!itemToProcess) return;
+
+    // Remove from pending
+    removePendingItem(id);
+
+    // Update the item title if metadata exists
+    const updatedTitle = metadata?.title || itemToProcess.title;
+
+    // Add to processing
+    const processingItem: AudioItem = {
+      ...itemToProcess,
+      title: updatedTitle,
+      status: "processing",
+      progress: 0,
+      processingStep: "Initializing...",
+    };
+    
+    setProcessingItems((prev) => [...prev, processingItem]);
+
+    // Simulate progress
+    let currentProgress = 0;
+    const steps = [
+      { threshold: 15, text: "Extracting audio..." },
+      { threshold: 40, text: "Applying metadata..." },
+      { threshold: 65, text: "Normalizing volume..." },
+      { threshold: 90, text: "Finalizing..." },
+      { threshold: 100, text: "Complete" }
+    ];
+
+    const interval = setInterval(() => {
+      currentProgress += Math.floor(Math.random() * 10) + 5; // increment by 5-14%
+      if (currentProgress >= 100) {
+        currentProgress = 100;
+        clearInterval(interval);
+      }
+
+      const currentStep = steps.find(s => currentProgress <= s.threshold)?.text || "Processing...";
+
+      setProcessingItems((prev) =>
+        prev.map((item) => {
+          if (String(item.id) === String(id)) {
+            return { ...item, progress: currentProgress, processingStep: currentStep };
+          }
+          return item;
+        })
+      );
+
+      // When done, move to review
+      if (currentProgress === 100) {
+        setTimeout(() => {
+          setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
+          setReviewItems((prev) => [
+            ...prev,
+            {
+              id: itemToProcess.id,
+              title: updatedTitle,
+              artist: metadata?.speaker || "Unknown Speaker",
+              album: metadata?.album || "Unknown Album",
+              year: metadata?.year || new Date().getFullYear().toString(),
+              genre: metadata?.genre || "Lecture",
+              bitrate: "128kbps",
+              duration: itemToProcess.duration,
+              currentTime: "0:00",
+              audioUrl: itemToProcess.audioUrl,
+            },
+          ]);
+          toast.success("Processing Complete", {
+            description: `${updatedTitle} is ready for review.`,
+          });
+        }, 500);
+      }
+    }, 800);
+  }, [pendingItems, removePendingItem]);
   
   const unreadNotifications = useMemo(
     () => notificationItems.filter(item => item.unread).length,
     [notificationItems],
   );
+  const canApprovePublish = publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
 
   const counts = useMemo(
     () => ({
       pending: pendingItems.length,
       processing: processingItems.length,
       review: reviewItems.length,
-      published: 0,
+      published: publishedItems.length,
     }),
-    [pendingItems.length, processingItems.length, reviewItems.length],
+    [pendingItems.length, processingItems.length, reviewItems.length, publishedItems.length],
   );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
@@ -80,6 +207,155 @@ const Index = () => {
       },
     ],
     [pendingItems, processingItems, showPending, showProcessing],
+  );
+  const handleApprovePublish = useCallback(
+    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+      const reviewId = String(id);
+
+      if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
+        toast.error("Publishing disabled", {
+          description: "Enable Cloud Drive or Podcast in Settings before publishing.",
+        });
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/local-publish", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reviewItemId: reviewId,
+            metadata,
+            audioUrl,
+            destinations: publishDestinations,
+            cloudDriveConfig,
+            podcastFeedConfig,
+            livePodcast: false,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          ok: boolean;
+          error?: string;
+          records?: PublishRecord[];
+        };
+
+        if (!response.ok || !payload.ok || !payload.records) {
+          throw new Error(payload.error || "Unable to complete local publishing.");
+        }
+
+        setPublishedItems((prev) => {
+          const updated = [...payload.records, ...prev];
+          persistPublishHistory(updated);
+          return updated;
+        });
+        setReviewItems((prev) => prev.filter((item) => String(item.id ?? item.title) !== reviewId));
+
+        const destinations = [
+          publishDestinations.cloudDriveEnabled ? "Cloud Drive" : null,
+          publishDestinations.podcastEnabled ? "Podcast" : null,
+        ].filter(Boolean);
+
+        toast.success("Published", {
+          description: `${metadata.title} was sent to ${destinations.join(" and ")}.`,
+        });
+      } catch (error) {
+        toast.error("Publish failed", {
+          description: error instanceof Error ? error.message : "Unable to reach the local publish worker.",
+        });
+      }
+    },
+    [cloudDriveConfig, podcastFeedConfig, publishDestinations],
+  );
+  const handleRetryPublish = useCallback(
+    async (item: PublishRecord) => {
+      setRetryingPublishId(item.id);
+
+      setPublishedItems((prev) => {
+        const updated = prev.map((record) =>
+          record.id === item.id
+            ? { ...record, status: "queued" as const, errorMessage: undefined }
+            : record,
+        );
+        persistPublishHistory(updated);
+        return updated;
+      });
+
+      try {
+        const response = await fetch("/api/local-publish", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reviewItemId: item.reviewItemId,
+            metadata: {
+              title: item.title,
+              speaker: item.speaker,
+              category: item.category,
+              album: item.album,
+              year: item.year,
+              genre: item.genre,
+              notes: "",
+              thumbnail: item.thumbnail,
+            },
+            audioUrl: item.audioUrl,
+            destinations: {
+              cloudDriveEnabled: item.destination === "cloudDrive",
+              podcastEnabled: item.destination === "podcast",
+            },
+            cloudDriveConfig,
+            podcastFeedConfig,
+            livePodcast: false,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          ok: boolean;
+          error?: string;
+          records?: PublishRecord[];
+        };
+
+        if (!response.ok || !payload.ok || !payload.records?.length) {
+          throw new Error(payload.error || "Unable to retry publishing.");
+        }
+
+        const replacement = payload.records.find((record) => record.destination === item.destination) ?? payload.records[0];
+
+        setPublishedItems((prev) => {
+          const updated = prev.map((record) => (record.id === item.id ? replacement : record));
+          persistPublishHistory(updated);
+          return updated;
+        });
+
+        toast.success("Publish retried", {
+          description: `${item.title} was retried for ${item.destination === "cloudDrive" ? "Cloud Drive" : "Podcast"}.`,
+        });
+      } catch (error) {
+        setPublishedItems((prev) => {
+          const updated = prev.map((record) =>
+            record.id === item.id
+              ? {
+                  ...record,
+                  status: "failed" as const,
+                  errorMessage: error instanceof Error ? error.message : "Retry failed.",
+                }
+              : record,
+          );
+          persistPublishHistory(updated);
+          return updated;
+        });
+
+        toast.error("Retry failed", {
+          description: error instanceof Error ? error.message : "Unable to retry publishing.",
+        });
+      } finally {
+        setRetryingPublishId(null);
+      }
+    },
+    [cloudDriveConfig, podcastFeedConfig],
   );
   const clearAllNotifications = useCallback(() => {
     setNotificationItems([]);
@@ -159,7 +435,11 @@ const Index = () => {
           {/* Published Content */}
           {showPublished && (
             <div className="mb-8">
-              <PublishedContent />
+              <PublishedContent
+                items={publishedItems}
+                retryingItemId={retryingPublishId}
+                onRetryPublish={handleRetryPublish}
+              />
             </div>
           )}
 
@@ -192,6 +472,7 @@ const Index = () => {
                         key={item.id} 
                         {...item}
                         onIgnore={removePendingItem}
+                        onProcess={handleProcessItem}
                       />
                     ))}
                   </div>
@@ -206,7 +487,15 @@ const Index = () => {
                   Awaiting Review ({reviewItems.length})
                 </h2>
                 {reviewItems.map((item) => (
-                  <ReviewCard key={item.title} {...item} />
+                  <ReviewCard
+                    key={String(item.id ?? item.title)}
+                    {...item}
+                    canApprovePublish={canApprovePublish}
+                    onApprovePublish={handleApprovePublish}
+                    onReject={(id) => {
+                      setReviewItems((prev) => prev.filter((it) => String(it.id ?? it.title) !== String(id)));
+                    }}
+                  />
                 ))}
               </section>
             )}

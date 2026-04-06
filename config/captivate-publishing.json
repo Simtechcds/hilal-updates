@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "provider": "captivate",
+  "enabled": true,
+  "credentials": {
+    "userIdEnv": "CAPTIVATE_USER_ID",
+    "apiKeyEnv": "CAPTIVATE_API_KEY"
+  },
+  "defaults": {
+    "author": "Musjid Al Hilal",
+    "source": "iHilal",
+    "genre": "Lecture",
+    "language": "en",
+    "websiteUrl": "https://www.ihilal.durban",
+    "producedBy": "Simtech Productions",
+    "publishStatus": "immediate",
+    "explicit": false
+  },
+  "artwork": {
+    "strategy": "category-thumbnail",
+    "basePath": "/audio/iHilal_webp",
+    "fallback": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+  },
+  "feeds": [
+    {
+      "id": "jumuah",
+      "label": "Jumuah",
+      "feedUrl": "https://feeds.captivate.fm/jumuah/",
+      "match": {
+        "album": ["Jumuah"],
+        "category": ["Jumuah"]
+      },
+      "artwork": "/audio/iHilal_webp/01iHilalJumuah.webp"
+    },
+    {
+      "id": "morning-program",
+      "label": "Morning Program",
+      "feedUrl": "https://feeds.captivate.fm/morning-program/",
+      "match": {
+        "album": ["Morning", "Morning Program"],
+        "category": ["Morning", "Morning Program"]
+      },
+      "artwork": "/audio/iHilal_webp/02iHilalMorning.webp"
+    },
+    {
+      "id": "special-program",
+      "label": "Special Program",
+      "feedUrl": "https://feeds.captivate.fm/special-program/",
+      "match": {
+        "album": ["Special", "Special Program"],
+        "category": ["Special", "Special Program"]
+      },
+      "artwork": "/audio/iHilal_webp/03iHilalSpecial.webp"
+    },
+    {
+      "id": "nikah-collection",
+      "label": "Nikah Collection",
+      "feedUrl": "https://feeds.captivate.fm/nikah-collection/",
+      "match": {
+        "album": ["Nikah", "Nikah Collection"],
+        "category": ["Nikah", "Nikah Collection"]
+      },
+      "artwork": "/audio/iHilal_webp/04iHilalNikah.webp"
+    },
+    {
+      "id": "taraweeh",
+      "label": "Taraweeh",
+      "feedUrl": "https://feeds.captivate.fm/taraweeh/",
+      "match": {
+        "album": ["Taraweeh"],
+        "category": ["Taraweeh"]
+      },
+      "artwork": "/audio/iHilal_webp/07iHilalTaraweeh.webp"
+    },
+    {
+      "id": "jalsa-collection",
+      "label": "Jalsa Collection",
+      "feedUrl": "https://feeds.captivate.fm/h-jalsa-collection/",
+      "match": {
+        "album": ["Jalsa", "Jalsa Collection"],
+        "category": ["Jalsa", "Jalsa Collection"]
+      },
+      "artwork": "/audio/iHilal_webp/08iHilalJalsa.webp"
+    },
+    {
+      "id": "miscellaneous",
+      "label": "Miscellaneous",
+      "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
+      "match": {
+        "album": ["Miscellaneous", "Salaah"],
+        "category": ["Miscellaneous", "Salaah"]
+      },
+      "artwork": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+    }
+  ],
+  "yearBasedFeeds": [
+    {
+      "group": "ramadaan",
+      "album": "Ramadaan",
+      "category": "Ramadaan",
+      "feeds": {
+        "2026": "https://feeds.captivate.fm/ramadaan-2026/",
+        "2025": "https://feeds.captivate.fm/ramadaan-2025/",
+        "2024": "https://feeds.captivate.fm/ramadaan-2024/",
+        "2023": "https://feeds.captivate.fm/ramadaan-2023/",
+        "2022": "https://feeds.captivate.fm/ramadaan-2022/",
+        "2021": "https://feeds.captivate.fm/ramadaan-2021/",
+        "2020": "https://feeds.captivate.fm/ramadaan-2020/",
+        "2019": "https://feeds.captivate.fm/ramadaan-2019/"
+      },
+      "artwork": "/audio/iHilal_webp/06iHilalRamadaan.webp"
+    }
+  ],
+  "specialRoutes": [
+    {
+      "id": "shubguzari-after-asar",
+      "feedUrl": "https://feeds.captivate.fm/shubguzari-after-asr/",
+      "match": {
+        "album": ["Shubguzari", "Shubguzari After Asar"],
+        "category": ["Shubguzari", "Shubguzari After Asar"]
+      },
+      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+    },
+    {
+      "id": "shubguzari-after-maghrib",
+      "feedUrl": "https://feeds.captivate.fm/shubguzari-after/",
+      "match": {
+        "album": ["Shubguzari After Maghrib"],
+        "category": ["Shubguzari After Maghrib"]
+      },
+      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+    },
+    {
+      "id": "shubguzari-hayaatus-sahaba",
+      "feedUrl": "https://feeds.captivate.fm/shubguzari-hayaatus/",
+      "match": {
+        "album": ["Shubguzari Hayaatus Sahaba"],
+        "category": ["Shubguzari Hayaatus Sahaba"]
+      },
+      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+    },
+    {
+      "id": "shubguzari-saturday",
+      "feedUrl": "https://feeds.captivate.fm/shubguzari-saturday/",
+      "match": {
+        "album": ["Shubguzari Saturday"],
+        "category": ["Shubguzari Saturday"]
+      },
+      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+    }
+  ]
+}

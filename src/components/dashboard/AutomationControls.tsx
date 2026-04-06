@@ -4,13 +4,14 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { GLASS_BORDER, GLASS_BORDER_LIGHT, SCAN_INTERVALS } from "@/lib/constants";
+import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
 
 export const AutomationControls = () => {
-  const [autoProcess, setAutoProcess] = useState(true);
+  const [autoProcess, setAutoProcess] = useState(false);
   const [autoApprove, setAutoApprove] = useState(false);
-  const [scanInterval, setScanInterval] = useState("30");
+  const [scanInterval, setScanInterval] = useState("disabled");
+  const isScanDisabled = scanInterval === "disabled";
   
   return (
     <div className="glass-card">
@@ -47,12 +48,24 @@ export const AutomationControls = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_auto] gap-3">
           {/* Scan Interval Card */}
           <div className={cn("flex flex-col justify-center p-3 sm:p-4 rounded-2xl bg-secondary/30", GLASS_BORDER)}>
-            <p className="text-sm font-medium text-foreground mb-2">Scan Interval</p>
+            <p className="text-sm font-medium text-foreground mb-2">Auto-Scan Interval</p>
             <Select value={scanInterval} onValueChange={setScanInterval}>
-              <SelectTrigger className={cn("h-10 rounded-xl bg-background", GLASS_BORDER_LIGHT)}>
+              <SelectTrigger
+                className={cn(
+                  "h-10 rounded-full px-4 transition-colors shadow-sm",
+                  isScanDisabled
+                    ? "bg-slate-100 border border-slate-300/60 text-slate-700 hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-slate-300/60"
+                    : "bg-green-50 border border-green-600/60 text-green-700 hover:bg-green-100/60 focus-visible:ring-2 focus-visible:ring-green-500/60",
+                )}
+              >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+              <SelectContent
+                className={cn(
+                  "bg-background rounded-xl",
+                  isScanDisabled ? "border-2 border-slate-300/60" : "border-2 border-green-600/60",
+                )}
+              >
                 {SCAN_INTERVALS.map(({ value, label }) => (
                   <SelectItem key={value} value={value}>{label}</SelectItem>
                 ))}

@@ -1,0 +1,22 @@
+{
+  "jobId": "pub_2026_04_06_0001",
+  "status": "published",
+  "publishedAt": "2026-04-06T18:34:42.000Z",
+  "provider": "captivate",
+  "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
+  "episode": {
+    "providerEpisodeId": "captivate_episode_123456",
+    "title": "Dhuhr Salaah 4 Apr 26",
+    "audioUrl": "https://media.captivate.fm/final/dhuhr-salaah-4-apr-26.mp3",
+    "artworkUrl": "https://media.captivate.fm/artwork/09iHilalMiscellaneous.webp"
+  },
+  "tagging": {
+    "title": "Dhuhr Salaah 4 Apr 26",
+    "artist": "Ml Obaidullah Rawat",
+    "album": "Salaah",
+    "category": "Salaah",
+    "year": "2026",
+    "genre": "Lecture",
+    "thumbnail": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+  }
+}

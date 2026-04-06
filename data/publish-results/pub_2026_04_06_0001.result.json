@@ -1,0 +1,68 @@
+{
+  "jobId": "pub_2026_04_06_0001",
+  "status": "dry-run",
+  "publishedAt": "2026-04-06T21:13:29.190Z",
+  "provider": "captivate",
+  "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
+  "routeId": "miscellaneous",
+  "matchedBy": "feed",
+  "sourceJobFile": "data/publish-jobs/example-approved-audio.json",
+  "episode": {
+    "providerEpisodeId": "captivate_pub_2026_04_06_0001_1775510009190",
+    "title": "Dhuhr Salaah 4 Apr 26",
+    "audioUrl": "https://cdn.example.com/audio/dhuhr-salaah-4-apr-26.mp3",
+    "artworkUrl": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+  },
+  "tagging": {
+    "title": "Dhuhr Salaah 4 Apr 26",
+    "artist": "Ml Obaidullah Rawat",
+    "album": "Salaah",
+    "category": "Salaah",
+    "year": "2026",
+    "genre": "Lecture",
+    "thumbnail": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+  },
+  "publishRequest": {
+    "provider": "captivate",
+    "authentication": {
+      "userId": "dry-run-user",
+      "apiKey": "dry-run-key"
+    },
+    "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
+    "defaults": {
+      "author": "Musjid Al Hilal",
+      "source": "iHilal",
+      "genre": "Lecture",
+      "language": "en",
+      "websiteUrl": "https://www.ihilal.durban",
+      "producedBy": "Simtech Productions",
+      "publishStatus": "immediate",
+      "explicit": false
+    },
+    "sourceItem": {
+      "id": "livemasjid:20260406121613",
+      "source": "Live Masjid",
+      "audioUrl": "https://cdn.example.com/audio/dhuhr-salaah-4-apr-26.mp3",
+      "duration": "00:05:27",
+      "size": "1.56 MB"
+    },
+    "metadata": {
+      "title": "Dhuhr Salaah 4 Apr 26",
+      "artist": "Ml Obaidullah Rawat",
+      "album": "Salaah",
+      "category": "Salaah",
+      "year": "2026",
+      "genre": "Lecture",
+      "notes": "Detected from Live Masjid",
+      "thumbnail": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
+    },
+    "publishing": {
+      "provider": "captivate",
+      "publishMode": "immediate",
+      "episodeStatus": "draft",
+      "shouldTagAudioBeforeUpload": true,
+      "shouldEmbedArtwork": true
+    }
+  },
+  "updatedAt": "2026-04-06T21:13:29.190Z"
+}

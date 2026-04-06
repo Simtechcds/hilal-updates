@@ -2,25 +2,26 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle, HardDrive, Rss, Save, TestTube2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
+import {
+  defaultCloudDriveConfig,
+  defaultPodcastFeedConfig,
+  PUBLISH_CONFIG_STORAGE_KEYS,
+  persistStoredPublishConfig,
+  readStoredPublishConfig,
+  type CloudDriveConfig,
+  type PodcastFeedConfig,
+} from "@/lib/publish-config";
+import {
+  defaultPublishDestinationSettings,
+  persistPublishDestinationSettings,
+  readPublishDestinationSettings,
+  type PublishDestinationSettings,
+} from "@/lib/publish-destinations";
 import type { LucideIcon } from "lucide-react";
-
-type CloudDriveConfig = {
-  provider: string;
-  shareUrl: string;
-  archiveFolder: string;
-};
-
-type PodcastFeedConfig = {
-  provider: string;
-  feedUrl: string;
-  websiteUrl: string;
-  author: string;
-  userId: string;
-  apiKey: string;
-};
 
 type TestState = {
   status: "idle" | "success" | "error";
@@ -37,31 +38,14 @@ type ConfigurationBlockProps = {
   subtitle: string;
   icon: LucideIcon;
   statusLabel: string;
+  enabled: boolean;
+  enabledLabel: string;
+  onEnabledChange: (enabled: boolean) => void;
   summary: SummaryItem[];
   testState: TestState;
   children: React.ReactNode;
   onSave: () => void;
   onTest: () => void;
-};
-
-const STORAGE_KEYS = {
-  cloudDrive: "hilal-settings-cloud-drive",
-  podcastFeed: "hilal-settings-podcast-feed",
-} as const;
-
-const defaultCloudDriveConfig: CloudDriveConfig = {
-  provider: "MEGA",
-  shareUrl: "https://mega.nz/folder/pgdylAqC#rDkFm-2q47L3LZujtOkw1w",
-  archiveFolder: "/Masjid Audio Archive",
-};
-
-const defaultPodcastFeedConfig: PodcastFeedConfig = {
-  provider: "Captivate",
-  feedUrl: "https://masjidalhilal.com/feed",
-  websiteUrl: "https://masjidalhilal.com",
-  author: "Masjid Al Hilal",
-  userId: "",
-  apiKey: "",
 };
 
 const isValidHttpUrl = (value: string) => {
@@ -83,32 +67,6 @@ const createIdleTestState = (message: string): TestState => ({
   status: "idle",
   message,
 });
-
-const readStoredConfig = <T,>(storageKey: string, fallbackValue: T) => {
-  if (typeof window === "undefined") {
-    return fallbackValue;
-  }
-
-  const storedValue = window.localStorage.getItem(storageKey);
-
-  if (!storedValue) {
-    return fallbackValue;
-  }
-
-  try {
-    return JSON.parse(storedValue) as T;
-  } catch {
-    return fallbackValue;
-  }
-};
-
-const persistConfig = <T,>(storageKey: string, value: T) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(storageKey, JSON.stringify(value));
-};
 
 const ConfigField = ({
   label,
@@ -142,6 +100,9 @@ const ConfigurationBlock = ({
   subtitle,
   icon: Icon,
   statusLabel,
+  enabled,
+  enabledLabel,
+  onEnabledChange,
   summary,
   testState,
   children,
@@ -159,9 +120,15 @@ const ConfigurationBlock = ({
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
       </div>
-      <span className="rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
-        {statusLabel}
-      </span>
+      <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-secondary/20 px-3 py-2">
+        <div className="text-right">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{statusLabel}</p>
+          <p className={cn("text-xs font-medium", enabled ? "text-green-700" : "text-slate-600")}>
+            {enabled ? enabledLabel : "Disabled"}
+          </p>
+        </div>
+        <Switch checked={enabled} onCheckedChange={onEnabledChange} />
+      </div>
     </div>
 
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-4">
@@ -208,6 +175,9 @@ const ConfigurationBlock = ({
 export const SettingsContent = () => {
   const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
   const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
+  const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
+    defaultPublishDestinationSettings,
+  );
   const [cloudDriveTestState, setCloudDriveTestState] = useState<TestState>(
     createIdleTestState("Add your drive details, then run a test."),
   );
@@ -216,16 +186,18 @@ export const SettingsContent = () => {
   );
 
   useEffect(() => {
-    setCloudDriveConfig(readStoredConfig(STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
-    setPodcastFeedConfig(readStoredConfig(STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
+    setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
+    setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
+    setPublishDestinations(readPublishDestinationSettings());
   }, []);
 
   const cloudDriveSummary = useMemo<SummaryItem[]>(
     () => [
       { label: "Provider", value: cloudDriveConfig.provider || "Not set" },
       { label: "Archive Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
+      { label: "Publishing", value: publishDestinations.cloudDriveEnabled ? "Enabled" : "Disabled" },
     ],
-    [cloudDriveConfig],
+    [cloudDriveConfig, publishDestinations.cloudDriveEnabled],
   );
 
   const podcastFeedSummary = useMemo<SummaryItem[]>(
@@ -235,24 +207,31 @@ export const SettingsContent = () => {
       { label: "User ID", value: podcastFeedConfig.userId || "Not set" },
       { label: "Author", value: podcastFeedConfig.author || "Not set" },
       { label: "API Key", value: podcastFeedConfig.apiKey ? "Saved locally" : "Not set" },
+      { label: "Publishing", value: publishDestinations.podcastEnabled ? "Enabled" : "Disabled" },
     ],
-    [podcastFeedConfig],
+    [podcastFeedConfig, publishDestinations.podcastEnabled],
   );
 
   const saveCloudDriveConfig = () => {
-    persistConfig(STORAGE_KEYS.cloudDrive, cloudDriveConfig);
+    persistStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, cloudDriveConfig);
+    persistPublishDestinationSettings(publishDestinations);
     setCloudDriveTestState({
       status: "success",
-      message: "Cloud drive settings saved locally.",
+      message: publishDestinations.cloudDriveEnabled
+        ? "Cloud drive settings saved and publishing is enabled."
+        : "Cloud drive settings saved locally. Publishing is disabled.",
     });
     toast.success("Cloud Drive configuration saved");
   };
 
   const savePodcastFeedConfig = () => {
-    persistConfig(STORAGE_KEYS.podcastFeed, podcastFeedConfig);
+    persistStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, podcastFeedConfig);
+    persistPublishDestinationSettings(publishDestinations);
     setPodcastFeedTestState({
       status: "success",
-      message: "Podcast feed settings saved locally.",
+      message: publishDestinations.podcastEnabled
+        ? "Podcast feed settings saved and publishing is enabled."
+        : "Podcast feed settings saved locally. Publishing is disabled.",
     });
     toast.success("Podcast Feed configuration saved");
   };
@@ -319,6 +298,11 @@ export const SettingsContent = () => {
           subtitle="Archive processed files to your cloud storage destination."
           icon={HardDrive}
           statusLabel="Archive"
+          enabled={publishDestinations.cloudDriveEnabled}
+          enabledLabel="Cloud Drive On"
+          onEnabledChange={(enabled) =>
+            setPublishDestinations((current) => ({ ...current, cloudDriveEnabled: enabled }))
+          }
           summary={cloudDriveSummary}
           testState={cloudDriveTestState}
           onSave={saveCloudDriveConfig}
@@ -350,6 +334,11 @@ export const SettingsContent = () => {
           subtitle="Store your Captivate publishing details and validate the destination setup."
           icon={Rss}
           statusLabel={podcastFeedConfig.provider || "Feed"}
+          enabled={publishDestinations.podcastEnabled}
+          enabledLabel="Podcast On"
+          onEnabledChange={(enabled) =>
+            setPublishDestinations((current) => ({ ...current, podcastEnabled: enabled }))
+          }
           summary={podcastFeedSummary}
           testState={podcastFeedTestState}
           onSave={savePodcastFeedConfig}
