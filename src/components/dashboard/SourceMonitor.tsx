@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Globe, Cloud, Radio, Wifi, CheckCircle, ExternalLink, Loader2, RefreshCw, Pencil, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Globe, Cloud, Radio, Wifi, CheckCircle, ExternalLink, Loader2, RefreshCw, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,6 +36,101 @@ const formatScanTimestamp = (value: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+
+const formatDateBadge = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const normalizedDate = normalizeDateForMatch(value);
+
+  if (!normalizedDate) {
+    return value;
+  }
+
+  const parsedDate = new Date(`${normalizedDate}T00:00:00`);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return value;
+  }
+
+  return parsedDate.toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "2-digit",
+  });
+};
+
+const parseSizeToMb = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const matchedValue = value.trim().match(/^(\d+(?:\.\d+)?)\s*(KB|MB|GB)$/i);
+
+  if (!matchedValue) {
+    return undefined;
+  }
+
+  const numericValue = Number(matchedValue[1]);
+  const unit = matchedValue[2].toUpperCase();
+
+  if (unit === "KB") {
+    return numericValue / 1024;
+  }
+
+  if (unit === "GB") {
+    return numericValue * 1024;
+  }
+
+  return numericValue;
+};
+
+const parseDurationToSeconds = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const parts = value.split(":").map(Number);
+
+  if (parts.some(Number.isNaN)) {
+    return undefined;
+  }
+
+  if (parts.length === 3) {
+    const [hours, minutes, seconds] = parts;
+    return (hours * 60 * 60) + (minutes * 60) + seconds;
+  }
+
+  if (parts.length === 2) {
+    const [minutes, seconds] = parts;
+    return (minutes * 60) + seconds;
+  }
+
+  return undefined;
+};
+
+const getLikelyLiveMasjidType = (item: SourceScanItem) => {
+  const sizeInMb = parseSizeToMb(item.size);
+  const durationInSeconds = parseDurationToSeconds(item.duration);
+
+  if (sizeInMb !== undefined && sizeInMb < 2) {
+    return "Likely Adhan";
+  }
+
+  if (durationInSeconds !== undefined && durationInSeconds < 4 * 60) {
+    return "Likely Salaah";
+  }
+
+  if (
+    (sizeInMb !== undefined && sizeInMb > 4) ||
+    (durationInSeconds !== undefined && durationInSeconds >= 4 * 60)
+  ) {
+    return "Likely Program";
+  }
+
+  return undefined;
+};
 
 const scanStatusStyles: Record<SourceScanSummary["status"], string> = {
   success: "border-green-700/30 bg-green-700/10 text-green-800",
@@ -90,11 +185,46 @@ type ExistingAudioScanResult = {
     category?: string;
     topic?: string;
     year?: string;
+    date?: string;
+    speaker?: string;
   }>;
+};
+
+type ExistingMatchRecord = {
+  variants: string[];
+  dateToken?: string;
+  speakerToken?: string;
 };
 
 const EXISTING_AUDIO_CSV_DEFAULT_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQR9ZV9N6lvadIblIT0i0-PE_p5NxEzggBmzmkEEpgjnHkh-9NfX2obhZ9hUMlATxybubAqzIPtoiTk/pub?gid=704889911&single=true&output=csv";
 const LOOKBACK_OPTIONS = Array.from({ length: 15 }, (_, index) => String(index + 1));
+const LIVE_MASJID_DAY_OPTIONS = Array.from({ length: 7 }, (_, index) => String(index + 1));
+const DATE_MONTH_INDEX: Record<string, number> = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+};
 const DEFAULT_RSS_FEEDS = [
   { id: "morning-program", category: "Morning Program", url: "https://feeds.captivate.fm/morning-program/", enabled: true },
   { id: "jumuah", category: "Jumuah", url: "https://feeds.captivate.fm/jumuah/", enabled: true },
@@ -121,6 +251,14 @@ const existingAudioResultStyles: Record<ExistingAudioScanResult["status"], strin
   configured: "border-blue-600/30 bg-blue-600/10 text-blue-700",
   error: "border-destructive/30 bg-destructive/10 text-destructive",
 };
+const neutralSlateButtonClass = "border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800";
+const clearPreviewButtonClass = "border-orange-600/30 bg-orange-600/10 text-orange-700 hover:bg-orange-600/15 hover:text-orange-800";
+const liveMasjidFilterButtonStyles = {
+  active: "border-green-700/30 bg-green-700 text-white",
+  inactive: "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80",
+} as const;
+
+const isCustomExistingAudioFeed = (feedId: string) => feedId.startsWith("custom-feed-");
 
 const isValidHttpUrl = (value: string) => {
   try {
@@ -145,6 +283,218 @@ const normalizeCsvHeader = (value: string) =>
 const findCsvColumnIndex = (headers: string[], aliases: string[]) =>
   headers.findIndex(header => aliases.some(alias => header.includes(alias)));
 
+const extractDateFromText = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const trimmedValue = value.trim();
+  const matchedDate =
+    trimmedValue.match(/^\d{1,2}-[A-Za-z]{3}-\d{2,4}/)?.[0] ??
+    trimmedValue.match(/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}/)?.[0];
+
+  return matchedDate?.trim();
+};
+
+const stripLeadingDate = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  return value
+    .replace(/^\d{1,2}-[A-Za-z]{3}-\d{2,4}\s*[-–—:]?\s*/i, "")
+    .replace(/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\s*[-–—:]?\s*/i, "")
+    .trim();
+};
+
+const stripCategoryPrefix = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  return value.includes("•") ? value.split("•").slice(-1)[0]?.trim() : value.trim();
+};
+
+const extractFileName = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const urlSegment = value.split("/").pop();
+
+  if (!urlSegment) {
+    return undefined;
+  }
+
+  try {
+    return decodeURIComponent(urlSegment);
+  } catch {
+    return urlSegment;
+  }
+};
+
+const normalizeDateForMatch = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const isoDateMatch = value.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+
+  if (isoDateMatch) {
+    return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
+  }
+
+  const longDateMatch = value.match(/\b(\d{1,2})[-\s]([A-Za-z]{3,9})[-\s](\d{2,4})\b/);
+
+  if (longDateMatch) {
+    const [, dayValue, monthValue, yearValue] = longDateMatch;
+    const monthIndex = DATE_MONTH_INDEX[monthValue.toLowerCase()];
+
+    if (monthIndex !== undefined) {
+      const normalizedYear = yearValue.length === 2 ? `20${yearValue}` : yearValue;
+
+      return `${normalizedYear}-${String(monthIndex + 1).padStart(2, "0")}-${dayValue.padStart(2, "0")}`;
+    }
+  }
+
+  const parsedDate = new Date(value);
+
+  if (!Number.isNaN(parsedDate.getTime())) {
+    return parsedDate.toISOString().slice(0, 10);
+  }
+
+  return undefined;
+};
+
+const extractSpeakerFromText = (value?: string) => {
+  if (!value) {
+    return undefined;
+  }
+
+  const sanitizedValue = value.replace(/\.mp3$/i, "").trim();
+  const bySpeakerMatch = sanitizedValue.match(/\bby\s+((?:ml|moulana|maulana|mufti|molana|shaykh|sheikh)\b[\w.\s'-]*)$/i);
+
+  if (bySpeakerMatch?.[1]) {
+    return bySpeakerMatch[1].trim();
+  }
+
+  const trailingSpeakerMatch = sanitizedValue.match(/(?:[-–—]\s*)((?:ml|moulana|maulana|mufti|molana|shaykh|sheikh)\b[\w.\s'-]*)$/i);
+
+  return trailingSpeakerMatch?.[1]?.trim();
+};
+
+const normalizeSpeakerForMatch = (value?: string) => {
+  const normalizedValue = normalizeMatchValue(value);
+
+  if (!normalizedValue) {
+    return "";
+  }
+
+  return normalizedValue
+    .replace(/^(ml|moulana|maulana|mufti|molana|shaykh|sheikh)\s+/i, "")
+    .trim();
+};
+
+const normalizeMatchValue = (value?: string) => {
+  if (!value) {
+    return "";
+  }
+
+  return value
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/^\d{8,14}\s*/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+const buildMatchVariants = (...values: Array<string | undefined>) => {
+  const variants = new Set<string>();
+
+  values.forEach((value) => {
+    if (!value) {
+      return;
+    }
+
+    const trimmedValue = value.trim();
+    const withoutCategory = stripCategoryPrefix(trimmedValue);
+    const withoutDate = stripLeadingDate(withoutCategory);
+
+    [trimmedValue, withoutCategory, withoutDate].forEach((candidate) => {
+      const normalizedCandidate = normalizeMatchValue(candidate);
+
+      if (normalizedCandidate) {
+        variants.add(normalizedCandidate);
+      }
+    });
+  });
+
+  return Array.from(variants);
+};
+
+const buildExistingMatchRecords = (results: ExistingAudioScanResult[]): ExistingMatchRecord[] =>
+  results.flatMap((result) =>
+    result.items.map((item) => {
+      const topicOrTitle = item.topic ?? item.title;
+
+      return {
+        variants: buildMatchVariants(
+          item.title,
+          item.topic,
+          item.date ? `${item.date} ${topicOrTitle}` : undefined,
+          item.category ? `${item.category} ${topicOrTitle}` : undefined,
+          item.speaker ? `${item.speaker} ${topicOrTitle}` : undefined,
+        ),
+        dateToken: normalizeDateForMatch(item.date) ?? normalizeDateForMatch(item.title),
+        speakerToken: normalizeSpeakerForMatch(item.speaker ?? extractSpeakerFromText(topicOrTitle)),
+      };
+    }),
+  );
+
+const hasExistingAudioMatch = (item: SourceScanItem, existingMatchRecords: ExistingMatchRecord[]) => {
+  const sourceCandidates = buildMatchVariants(
+    item.title,
+    stripCategoryPrefix(item.title),
+    extractFileName(item.audioUrl),
+  );
+  const sourceDateToken =
+    normalizeDateForMatch(item.recordedAt) ??
+    normalizeDateForMatch(item.title) ??
+    normalizeDateForMatch(extractFileName(item.audioUrl));
+  const sourceSpeakerToken = normalizeSpeakerForMatch(
+    extractSpeakerFromText(item.title) ?? extractSpeakerFromText(extractFileName(item.audioUrl)),
+  );
+
+  if (sourceCandidates.length === 0 || existingMatchRecords.length === 0) {
+    return false;
+  }
+
+  return sourceCandidates.some((candidate) =>
+    existingMatchRecords.some((existingRecord) => {
+      const hasVariantMatch = existingRecord.variants.some((existingValue) =>
+        candidate === existingValue ||
+        (candidate.length >= 18 && candidate.includes(existingValue)) ||
+        (existingValue.length >= 18 && existingValue.includes(candidate)),
+      );
+
+      if (hasVariantMatch) {
+        return true;
+      }
+
+      return Boolean(
+        sourceSpeakerToken &&
+        sourceDateToken &&
+        existingRecord.speakerToken &&
+        existingRecord.dateToken &&
+        sourceSpeakerToken === existingRecord.speakerToken &&
+        sourceDateToken === existingRecord.dateToken,
+      );
+    }),
+  );
+};
+
 const getCsvPreviewItems = (content: string) =>
   {
     const lines = content
@@ -159,21 +509,29 @@ const getCsvPreviewItems = (content: string) =>
     const headerCells = parseCsvLine(lines[0]).map(normalizeCsvHeader);
     const categoryIndex = findCsvColumnIndex(headerCells, ["category", "programme", "program", "feed"]);
     const topicIndex = findCsvColumnIndex(headerCells, ["topic", "title", "subject"]);
+    const dateIndex = findCsvColumnIndex(headerCells, ["date", "recorded", "publish_date"]);
     const yearIndex = findCsvColumnIndex(headerCells, ["year"]);
     const urlIndex = findCsvColumnIndex(headerCells, ["url", "link"]);
 
     return lines.slice(1).map((line) => {
       const cells = parseCsvLine(line);
       const category = (categoryIndex >= 0 ? cells[categoryIndex] : cells[0]) || "Unknown";
-      const topic = topicIndex >= 0 ? cells[topicIndex] : undefined;
+      const rawTopic = topicIndex >= 0 ? cells[topicIndex] : undefined;
+      const cleanedTopic = stripLeadingDate(rawTopic) || rawTopic;
+      const dateFromTopic = extractDateFromText(rawTopic);
+      const dateFromColumn = dateIndex >= 0 ? cells[dateIndex] : undefined;
       const year = yearIndex >= 0 ? cells[yearIndex] : undefined;
       const fallbackTitle = cells.find((cell, index) => index !== categoryIndex && index !== topicIndex && index !== yearIndex && index !== urlIndex && cell)?.trim();
-      const title = fallbackTitle || topic || line;
+      const dateFromFallback = extractDateFromText(fallbackTitle);
+      const date = dateFromColumn || dateFromFallback || dateFromTopic;
+      const title = cleanedTopic || fallbackTitle || line;
 
       return {
         category,
-        topic: topic || undefined,
+        topic: cleanedTopic || undefined,
         year: year || undefined,
+        date: date || undefined,
+        speaker: extractSpeakerFromText(cleanedTopic || fallbackTitle || line),
         title,
       };
     });
@@ -191,15 +549,23 @@ const getRssPreviewItems = (content: string, lookback: number) => {
     return [];
   }
 
-  return Array.from(xmlDocument.querySelectorAll("item > title"))
-    .map(node => ({
-      title: node.textContent?.trim() ?? "",
-    }))
+  return Array.from(xmlDocument.querySelectorAll("item"))
+    .map((node) => {
+      const title = node.querySelector("title")?.textContent?.trim() ?? "";
+      const pubDate = node.querySelector("pubDate")?.textContent?.trim() ?? undefined;
+
+      return {
+        title,
+        date: normalizeDateForMatch(pubDate) ?? extractDateFromText(title),
+        speaker: extractSpeakerFromText(title),
+      };
+    })
     .filter(item => Boolean(item.title))
     .slice(0, lookback);
 };
 
 export const SourceMonitor = () => {
+  const hasAutoScannedExistingRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -213,8 +579,71 @@ export const SourceMonitor = () => {
   const [existingAudioLastScanLabel, setExistingAudioLastScanLabel] = useState<string | null>(null);
   const [existingAudioCsvEnabled, setExistingAudioCsvEnabled] = useState(true);
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
-  const [existingAudioLookback, setExistingAudioLookback] = useState("10");
+  const [existingAudioLookback, setExistingAudioLookback] = useState("5");
   const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
+  const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
+  const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
+  const existingMatchRecords = useMemo(
+    () => buildExistingMatchRecords(existingAudioResults),
+    [existingAudioResults],
+  );
+  const matchedScanResults = useMemo(
+    () =>
+      scanResults.map((result) => ({
+        ...result,
+        items: result.items.map((item) => ({
+          ...item,
+          state: hasExistingAudioMatch(item, existingMatchRecords) ? "duplicate" : "new",
+        })),
+      })),
+    [existingMatchRecords, scanResults],
+  );
+  const liveMasjidAvailableDates = useMemo(() => {
+    const liveMasjidResult = matchedScanResults.find(result => result.provider === "livemasjid");
+
+    if (!liveMasjidResult) {
+      return [];
+    }
+
+    return Array.from(
+      new Set(
+        liveMasjidResult.items
+          .map(item => normalizeDateForMatch(item.recordedAt))
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ).sort((left, right) => right.localeCompare(left));
+  }, [matchedScanResults]);
+  const scopedLiveMasjidDates = useMemo(
+    () => liveMasjidAvailableDates.slice(0, Number(liveMasjidLookbackDays)),
+    [liveMasjidAvailableDates, liveMasjidLookbackDays],
+  );
+  const displayScanResults = useMemo(
+    () =>
+      matchedScanResults.map((result) => {
+        if (result.provider !== "livemasjid") {
+          return result;
+        }
+
+        const itemsWithinLookback = result.items.filter((item) => {
+          const recordedDate = normalizeDateForMatch(item.recordedAt);
+
+          return recordedDate ? scopedLiveMasjidDates.includes(recordedDate) : false;
+        });
+        const items = selectedLiveMasjidDate === "all"
+          ? itemsWithinLookback
+          : itemsWithinLookback.filter(item => normalizeDateForMatch(item.recordedAt) === selectedLiveMasjidDate);
+
+        return {
+          ...result,
+          items,
+          message:
+            items.length > 0
+              ? `Showing ${items.length} Live Masjid item${items.length === 1 ? "" : "s"} from the latest ${liveMasjidLookbackDays} day${liveMasjidLookbackDays === "1" ? "" : "s"}${selectedLiveMasjidDate !== "all" ? ` for ${formatDateBadge(selectedLiveMasjidDate)}` : ""}.`
+              : `No Live Masjid items were found for the selected ${selectedLiveMasjidDate === "all" ? "day range" : "date filter"}.`,
+        };
+      }),
+    [liveMasjidLookbackDays, matchedScanResults, scopedLiveMasjidDates, selectedLiveMasjidDate],
+  );
   const sourceGroups = useMemo(
     () => ({
       edited: DASHBOARD_SOURCES.filter(source => source.type === "edited"),
@@ -223,24 +652,12 @@ export const SourceMonitor = () => {
     [],
   );
   const scanResultsByProvider = useMemo(
-    () => new Map(scanResults.map(result => [result.provider, result])),
-    [scanResults],
+    () => new Map(displayScanResults.map(result => [result.provider, result])),
+    [displayScanResults],
   );
   const totalScanItems = useMemo(
-    () => scanResults.reduce((total, result) => total + result.items.length, 0),
-    [scanResults],
-  );
-
-  const withSourceItemStates = useCallback(
-    (results: SourceScanSummary[]): SourceScanSummary[] =>
-      results.map((result) => ({
-        ...result,
-        items: result.items.map((item) => ({
-          ...item,
-          state: "new",
-        })),
-      })),
-    [],
+    () => displayScanResults.reduce((total, result) => total + result.items.length, 0),
+    [displayScanResults],
   );
 
   const runScan = useCallback(async () => {
@@ -248,13 +665,11 @@ export const SourceMonitor = () => {
       setIsScanning(true);
       setScanError(null);
       setScanNotice("Scanning Masjid Site, Mixlr, and Live Masjid...");
-      const [results] = await Promise.all([scanConfiguredAudioSources(5), wait(900)]);
-      const resultsWithStates = withSourceItemStates(results);
-
-      setScanResults(resultsWithStates);
+      const [results] = await Promise.all([scanConfiguredAudioSources({ limit: 5, liveMasjidLimit: 80 }), wait(900)]);
+      setScanResults(results);
       const completedAt = new Date();
       const formattedCompletedAt = formatScanTimestamp(completedAt.toISOString());
-      const loadedItems = resultsWithStates.reduce((total, result) => total + result.items.length, 0);
+      const loadedItems = results.reduce((total, result) => total + result.items.length, 0);
 
       setLastScanLabel(formattedCompletedAt);
       setScanNotice(`Scan completed at ${formattedCompletedAt}`);
@@ -271,11 +686,7 @@ export const SourceMonitor = () => {
     } finally {
       setIsScanning(false);
     }
-  }, [withSourceItemStates]);
-
-  useEffect(() => {
-    void runScan();
-  }, [runScan]);
+  }, []);
 
   const scrollToSourceResults = (provider?: Source["provider"]) => {
     if (!provider) {
@@ -325,7 +736,12 @@ export const SourceMonitor = () => {
     setEditingExistingSources(true);
   };
 
-  const scanExistingAudios = async () => {
+  const removeExistingAudioFeed = (id: string) => {
+    setExistingAudioFeeds(current => current.filter(feed => feed.id !== id));
+    setExistingAudioResults(current => current.filter(result => result.id !== id));
+  };
+
+  const scanExistingAudios = useCallback(async ({ showToast = true }: { showToast?: boolean } = {}) => {
     const lookbackCount = Number(existingAudioLookback);
     const results: ExistingAudioScanResult[] = [];
 
@@ -442,25 +858,54 @@ export const SourceMonitor = () => {
 
       setExistingAudioLastScanLabel(formattedCompletedAt);
       setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
-      toast.success("Existing audio sources checked", {
-        description: `${results.length} source${results.length === 1 ? "" : "s"} processed.`,
-      });
+
+      if (showToast) {
+        toast.success("Existing audio sources checked", {
+          description: `${results.length} source${results.length === 1 ? "" : "s"} processed and compared against the latest scan.`,
+        });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to scan existing audio sources.";
       setExistingAudioScanNotice("Existing audio scan failed. Please try again.");
 
-      toast.error("Existing audio scan failed", {
-        description: message,
-      });
+      if (showToast) {
+        toast.error("Existing audio scan failed", {
+          description: message,
+        });
+      }
     } finally {
       setIsExistingAudioScanning(false);
     }
-  };
+  }, [existingAudioCsvEnabled, existingAudioCsvUrl, existingAudioFeeds, existingAudioLookback]);
 
   const existingAudioResultsById = useMemo(
     () => new Map(existingAudioResults.map(result => [result.id, result])),
     [existingAudioResults],
   );
+  
+  useEffect(() => {
+    void runScan();
+  }, [runScan]);
+
+  useEffect(() => {
+    if (hasAutoScannedExistingRef.current) {
+      return;
+    }
+
+    hasAutoScannedExistingRef.current = true;
+    void scanExistingAudios({ showToast: false });
+  }, [scanExistingAudios]);
+
+  useEffect(() => {
+    if (selectedLiveMasjidDate === "all") {
+      return;
+    }
+
+    if (!scopedLiveMasjidDates.includes(selectedLiveMasjidDate)) {
+      setSelectedLiveMasjidDate("all");
+    }
+  }, [scopedLiveMasjidDates, selectedLiveMasjidDate]);
+
   const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
   const clearCsvExistingAudioResult = () => {
     setExistingAudioResults(current => current.filter(result => result.id !== "csv-source"));
@@ -469,10 +914,6 @@ export const SourceMonitor = () => {
   const clearRssExistingAudioResult = (feedId: string) => {
     setExistingAudioResults(current => current.filter(result => result.id !== feedId));
     toast.success("RSS preview cleared");
-  };
-  const clearRssExistingAudioResults = () => {
-    setExistingAudioResults(current => current.filter(result => result.type !== "rss"));
-    toast.success("RSS previews cleared");
   };
 
   const renderCardAction = (source: Source, newFileCount: number, isMegaDrive: boolean, isLive: boolean) => {
@@ -661,7 +1102,7 @@ export const SourceMonitor = () => {
               </div>
             )}
 
-            {scanResults.map((result) => (
+            {displayScanResults.map((result) => (
               <div
                 key={result.provider}
                 id={`source-results-${result.provider}`}
@@ -683,44 +1124,112 @@ export const SourceMonitor = () => {
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span className="rounded-full bg-background/70 px-3 py-1">{result.scanUrl.replace(/^https?:\/\//, "")}</span>
-                  <span className="rounded-full bg-background/70 px-3 py-1">{result.items.length} item{result.items.length === 1 ? "" : "s"}</span>
+                  <span className="rounded-full border border-slate-500/20 bg-slate-600/15 px-3 py-1 text-slate-700">
+                    {result.scanUrl.replace(/^https?:\/\//, "")}
+                  </span>
+                  <span className="rounded-full border border-slate-500/20 bg-slate-600/15 px-3 py-1 text-slate-700">
+                    {result.items.length} item{result.items.length === 1 ? "" : "s"}
+                  </span>
                 </div>
+
+                {result.provider === "livemasjid" && liveMasjidAvailableDates.length > 0 && (
+                  <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
+                          Live Masjid Lookback
+                        </span>
+                        <Select value={liveMasjidLookbackDays} onValueChange={setLiveMasjidLookbackDays}>
+                          <SelectTrigger className="h-9 w-[138px] rounded-xl border-slate-300/80 bg-slate-100 text-sm text-slate-800 shadow-none">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                            {LIVE_MASJID_DAY_OPTIONS.map((value) => (
+                              <SelectItem key={value} value={value}>
+                                Last {value} Day{value === "1" ? "" : "s"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLiveMasjidDate("all")}
+                          className={cn(
+                            "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                            selectedLiveMasjidDate === "all"
+                              ? liveMasjidFilterButtonStyles.active
+                              : liveMasjidFilterButtonStyles.inactive,
+                          )}
+                        >
+                          All Dates
+                        </button>
+                        {scopedLiveMasjidDates.map((date) => (
+                          <button
+                            key={date}
+                            type="button"
+                            onClick={() => setSelectedLiveMasjidDate(date)}
+                            className={cn(
+                              "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                              selectedLiveMasjidDate === date
+                                ? liveMasjidFilterButtonStyles.active
+                                : liveMasjidFilterButtonStyles.inactive,
+                            )}
+                          >
+                            {formatDateBadge(date)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {result.items.length > 0 ? (
                   <div className="mt-4 space-y-2">
-                    {result.items.map((item) => (
-                      <div key={item.id} className="rounded-xl bg-background/70 px-3 py-3">
-                        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
-                              {item.state && (
-                                <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", sourceItemStateStyles[item.state])}>
-                                  {sourceItemStateLabels[item.state]}
-                                </span>
+                    {result.items.map((item) => {
+                      const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
+
+                      return (
+                        <div key={item.id} className="rounded-xl bg-background/70 px-3 py-3">
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                                {item.state && (
+                                  <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", sourceItemStateStyles[item.state])}>
+                                    {sourceItemStateLabels[item.state]}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                {item.recordedAt && <span>{item.recordedAt}</span>}
+                                {item.duration && <span>{item.duration}</span>}
+                                {item.size && <span>{item.size}</span>}
+                              </div>
+                              {likelyLiveMasjidType && (
+                                <div className="mt-2">
+                                  <span className="inline-flex rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                                    {likelyLiveMasjidType}
+                                  </span>
+                                </div>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                              {item.recordedAt && <span>{item.recordedAt}</span>}
-                              {item.duration && <span>{item.duration}</span>}
-                              {item.size && <span>{item.size}</span>}
-                            </div>
+                            {item.audioUrl && (
+                              <a
+                                href={item.audioUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline lg:self-center"
+                              >
+                                Open audio
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            )}
                           </div>
-                          {item.audioUrl && (
-                            <a
-                              href={item.audioUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                            >
-                              Open audio
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="mt-4 rounded-xl bg-background/70 px-3 py-3 text-sm text-muted-foreground">
@@ -749,7 +1258,7 @@ export const SourceMonitor = () => {
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button
                   variant="outline"
-                  className="rounded-xl gap-2"
+                  className={cn("rounded-xl gap-2", neutralSlateButtonClass)}
                   onClick={() => setEditingExistingSources(current => !current)}
                 >
                   <Pencil className="h-4 w-4" />
@@ -757,14 +1266,14 @@ export const SourceMonitor = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  className="rounded-xl gap-2"
+                  className={cn("rounded-xl gap-2", neutralSlateButtonClass)}
                   onClick={addExistingAudioFeed}
                 >
                   <Plus className="h-4 w-4" />
                   Add RSS Feed
                 </Button>
                 <Button
-                  onClick={() => void scanExistingAudios()}
+                  onClick={() => void scanExistingAudios({ showToast: true })}
                   disabled={isExistingAudioScanning}
                   className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2"
                 >
@@ -797,16 +1306,17 @@ export const SourceMonitor = () => {
                   </p>
                 </div>
                 <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-lg"
-                    onClick={clearCsvExistingAudioResult}
-                    disabled={!csvExistingAudioResult}
-                  >
-                    Clear
-                  </Button>
+                  {existingAudioCsvEnabled && csvExistingAudioResult && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={cn("rounded-lg", clearPreviewButtonClass)}
+                      onClick={clearCsvExistingAudioResult}
+                    >
+                      Clear
+                    </Button>
+                  )}
                   <Switch
                     checked={existingAudioCsvEnabled}
                     onCheckedChange={setExistingAudioCsvEnabled}
@@ -843,7 +1353,7 @@ export const SourceMonitor = () => {
                         <div className="mt-3 space-y-2">
                           {csvExistingAudioResult.items.map((item) => (
                             <div
-                              key={`csv-${item.category ?? "item"}-${item.topic ?? "topic"}-${item.year ?? "year"}-${item.title}`}
+                              key={`csv-${item.category ?? "item"}-${item.topic ?? "topic"}-${item.year ?? "year"}-${item.date ?? "date"}-${item.title}`}
                               className="rounded-xl border border-border/40 bg-background/80 px-3 py-2 text-sm text-foreground"
                             >
                               <div className="flex flex-wrap items-center gap-2">
@@ -852,17 +1362,21 @@ export const SourceMonitor = () => {
                                     {item.category}
                                   </span>
                                 )}
-                                {item.topic && (
-                                  <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
-                                    {item.topic}
-                                  </span>
-                                )}
                                 {item.year && (
-                                  <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
+                                  <span className="rounded-full border border-pink-500/30 bg-pink-500/10 px-2.5 py-1 text-[11px] font-medium text-pink-600">
                                     {item.year}
                                   </span>
                                 )}
-                                <span>{item.title}</span>
+                                {item.date && (
+                                  <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
+                                    {item.date}
+                                  </span>
+                                )}
+                                {(item.topic || item.title) && (
+                                  <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                                    {item.topic || item.title}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -876,34 +1390,39 @@ export const SourceMonitor = () => {
                   )}
                 </>
               ) : (
-                <div className="mt-3 rounded-2xl border border-slate-400/40 bg-slate-100/80 px-3 py-3 text-sm text-slate-600">
-                  CSV preview is frozen while this source is off.
-                </div>
+                <>
+                  <div className="mt-3 rounded-xl border border-slate-400/50 bg-slate-100 px-3 py-2 text-sm text-slate-600 break-all">
+                    {existingAudioCsvUrl}
+                  </div>
+                  <div className="mt-3 rounded-2xl border border-slate-400/40 bg-slate-100/80 px-3 py-3 text-sm text-slate-600">
+                    CSV preview is frozen while this source is off.
+                  </div>
+                </>
               )}
             </div>
 
             <div className="mt-4 rounded-2xl bg-background/70 p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-medium text-foreground">RSS Feeds Podcasts</p>
                   <p className="text-xs text-muted-foreground">Turn feed categories on or off for existing-audio checks.</p>
                 </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                  <div className="w-full lg:w-44">
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">RSS Lookback</p>
-                    <Select value={existingAudioLookback} onValueChange={setExistingAudioLookback}>
-                      <SelectTrigger className="h-10 rounded-xl bg-background/80">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                        {LOOKBACK_OPTIONS.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            Last {value}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                  <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
+                    RSS Lookback
+                  </span>
+                  <Select value={existingAudioLookback} onValueChange={setExistingAudioLookback}>
+                    <SelectTrigger className="h-9 w-[132px] rounded-xl border-slate-400/50 bg-slate-100 text-sm text-slate-700">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                      {LOOKBACK_OPTIONS.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          Last {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="mt-3 space-y-2">
@@ -916,14 +1435,14 @@ export const SourceMonitor = () => {
                     )}
                   >
                     <div className="flex flex-col gap-3">
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           {editingExistingSources ? (
                             <Input
                               value={feed.category}
                               onChange={(event) => updateExistingAudioFeed(feed.id, "category", event.target.value)}
                               className={cn(
-                                "h-10 rounded-xl",
+                                "h-10 rounded-xl sm:min-w-[220px]",
                                 feed.enabled
                                   ? "border-green-700/30 bg-green-700/10 text-green-800"
                                   : "border-slate-400/50 bg-slate-200 text-slate-700"
@@ -943,17 +1462,29 @@ export const SourceMonitor = () => {
                             </div>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 self-start lg:self-auto">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="rounded-lg"
-                            onClick={() => clearRssExistingAudioResult(feed.id)}
-                            disabled={!existingAudioResultsById.get(feed.id)}
-                          >
-                            Clear
-                          </Button>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {editingExistingSources && isCustomExistingAudioFeed(feed.id) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className={cn("h-9 w-9 rounded-lg", neutralSlateButtonClass)}
+                              onClick={() => removeExistingAudioFeed(feed.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {feed.enabled && existingAudioResultsById.get(feed.id) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={cn("rounded-lg", clearPreviewButtonClass)}
+                              onClick={() => clearRssExistingAudioResult(feed.id)}
+                            >
+                              Clear
+                            </Button>
+                          )}
                           <Switch
                             checked={feed.enabled}
                             onCheckedChange={(enabled) => toggleExistingAudioFeed(feed.id, enabled)}
@@ -962,19 +1493,29 @@ export const SourceMonitor = () => {
                         </div>
                       </div>
 
-                      {feed.enabled && (
-                        editingExistingSources ? (
-                          <Input
-                            value={feed.url}
-                            onChange={(event) => updateExistingAudioFeed(feed.id, "url", event.target.value)}
-                            className="h-10 rounded-xl border-border/60 bg-background"
-                            disabled={!editingExistingSources}
-                          />
-                        ) : (
-                          <div className="rounded-xl border border-border/50 bg-background/80 px-3 py-2 text-sm text-muted-foreground break-all">
-                            {feed.url}
-                          </div>
-                        )
+                      {editingExistingSources ? (
+                        <Input
+                          value={feed.url}
+                          onChange={(event) => updateExistingAudioFeed(feed.id, "url", event.target.value)}
+                          className={cn(
+                            "h-10 rounded-xl",
+                            feed.enabled
+                              ? "border-border/60 bg-background"
+                              : "border-slate-400/50 bg-slate-100 text-slate-600"
+                          )}
+                          disabled={!editingExistingSources}
+                        />
+                      ) : (
+                        <div
+                          className={cn(
+                            "rounded-xl border px-3 py-2 text-sm break-all",
+                            feed.enabled
+                              ? "border-border/50 bg-background/80 text-muted-foreground"
+                              : "border-slate-400/50 bg-slate-100 text-slate-600"
+                          )}
+                        >
+                          {feed.url}
+                        </div>
                       )}
                     </div>
 
@@ -1004,6 +1545,11 @@ export const SourceMonitor = () => {
                                     {item.category && (
                                       <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
                                         {item.category}
+                                      </span>
+                                    )}
+                                    {item.date && (
+                                      <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
+                                        {formatDateBadge(item.date)}
                                       </span>
                                     )}
                                     <span>{item.title}</span>

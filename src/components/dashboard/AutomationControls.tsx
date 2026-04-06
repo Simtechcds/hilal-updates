@@ -6,6 +6,10 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER, GLASS_BORDER_LIGHT } from "@/lib/constants";
 
+const softSlateButtonClass = "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80";
+const polishedPrimaryButtonClass =
+  "border border-green-600/70 bg-green-600 text-white shadow-sm hover:bg-green-700 hover:shadow-md";
+
 export const AutomationControls = () => {
   const [autoProcess, setAutoProcess] = useState(true);
   const [autoApprove, setAutoApprove] = useState(false);
@@ -68,16 +72,16 @@ export const AutomationControls = () => {
         
         {/* Action Buttons Card */}
         <div className={cn("flex flex-col gap-2 p-4 rounded-2xl bg-secondary/30 min-w-[160px]", GLASS_BORDER)}>
-          <Button className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 h-12 text-base font-medium">
+          <Button className={cn("rounded-xl gap-2 h-12 text-base font-medium", polishedPrimaryButtonClass)}>
             <RefreshCw className="h-4 w-4" />
             Scan Now
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" className={cn("rounded-xl hover:bg-secondary gap-2 flex-1 h-9 text-sm", GLASS_BORDER_LIGHT)}>
+            <Button variant="outline" className={cn("rounded-xl gap-2 flex-1 h-9 text-sm", softSlateButtonClass)}>
               <Pause className="h-3.5 w-3.5" />
               Pause
             </Button>
-            <Button variant="outline" className={cn("rounded-xl hover:bg-secondary gap-2 flex-1 h-9 text-sm", GLASS_BORDER_LIGHT)}>
+            <Button variant="outline" className={cn("rounded-xl gap-2 flex-1 h-9 text-sm", softSlateButtonClass)}>
               <FileText className="h-3.5 w-3.5" />
               Logs
             </Button>

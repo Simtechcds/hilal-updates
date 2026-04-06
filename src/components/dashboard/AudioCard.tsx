@@ -5,6 +5,10 @@ import { STATUS_STYLES } from "@/lib/constants";
 import { StatusBadge } from "./StatusBadge";
 import type { AudioStatus } from "@/types/dashboard";
 
+const softSlateButtonClass = "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80";
+const polishedPrimaryButtonClass =
+  "border border-green-600/70 bg-green-600 text-white shadow-sm hover:bg-green-700 hover:shadow-md";
+
 interface AudioCardProps {
   title: string;
   source: string;
@@ -73,16 +77,16 @@ export const AudioCard = ({
               </p>
               
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" className="rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8">
+                <Button size="sm" className={cn("rounded-lg gap-1.5 h-8", polishedPrimaryButtonClass)}>
                   <Play className="h-3.5 w-3.5" />
                   {status === "pending" ? "Process Now" : status === "review" ? "Approve" : "Play"}
                 </Button>
-                <Button size="sm" variant="outline" className="rounded-lg border-border hover:bg-secondary gap-1.5 h-8">
+                <Button size="sm" variant="outline" className={cn("rounded-lg gap-1.5 h-8", softSlateButtonClass)}>
                   <Eye className="h-3.5 w-3.5" />
                   Preview
                 </Button>
                 {status === "pending" && (
-                  <Button size="sm" variant="ghost" className="rounded-lg hover:bg-destructive/10 hover:text-destructive gap-1.5 h-8">
+                  <Button size="sm" variant="outline" className={cn("rounded-lg gap-1.5 h-8", softSlateButtonClass)}>
                     <Trash2 className="h-3.5 w-3.5" />
                     Ignore
                   </Button>

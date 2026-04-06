@@ -113,7 +113,7 @@ export const Header = ({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search audio files..."
-            className="h-11 w-full rounded-2xl border-border/60 bg-background/85 pl-9 focus:bg-background"
+            className="h-11 w-full rounded-2xl border-slate-400/70 bg-background/85 pl-9 focus:bg-background"
           />
         </div>
       </div>
