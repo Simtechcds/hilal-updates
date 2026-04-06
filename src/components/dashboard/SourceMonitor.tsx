@@ -112,7 +112,7 @@ const parseDurationToSeconds = (value?: string) => {
   return undefined;
 };
 
-const getLikelyLiveMasjidType = (item: SourceScanItem) => {
+const getLikelyLiveMasjidType = (item: SourceScanItem): LikelyLiveMasjidType | undefined => {
   const sizeInMb = parseSizeToMb(item.size);
   const durationInSeconds = parseDurationToSeconds(item.duration);
 
@@ -120,7 +120,10 @@ const getLikelyLiveMasjidType = (item: SourceScanItem) => {
     return "Likely Adhan";
   }
 
-  if (durationInSeconds !== undefined && durationInSeconds < 4 * 60) {
+  if (
+    (sizeInMb !== undefined && sizeInMb >= 2 && sizeInMb <= 4) ||
+    (durationInSeconds !== undefined && durationInSeconds < 4 * 60)
+  ) {
     return "Likely Salaah";
   }
 
@@ -132,6 +135,12 @@ const getLikelyLiveMasjidType = (item: SourceScanItem) => {
   }
 
   return undefined;
+};
+
+const likelyLiveMasjidTypeStyles: Record<LikelyLiveMasjidType, string> = {
+  "Likely Adhan": "border-yellow-700/30 bg-yellow-700/10 text-yellow-800",
+  "Likely Salaah": "border-pink-700/30 bg-pink-700/10 text-pink-800",
+  "Likely Program": "border-blue-700/30 bg-blue-700/10 text-blue-800",
 };
 
 const scanStatusStyles: Record<SourceScanSummary["status"], string> = {
@@ -227,6 +236,8 @@ const DATE_MONTH_INDEX: Record<string, number> = {
   dec: 11,
   december: 11,
 };
+const LIKELY_LIVE_MASJID_TYPES = ["Likely Adhan", "Likely Salaah", "Likely Program"] as const;
+type LikelyLiveMasjidType = (typeof LIKELY_LIVE_MASJID_TYPES)[number];
 const DEFAULT_RSS_FEEDS = [
   { id: "morning-program", category: "Morning Program", url: "https://feeds.captivate.fm/morning-program/", enabled: true },
   { id: "jumuah", category: "Jumuah", url: "https://feeds.captivate.fm/jumuah/", enabled: true },
@@ -694,6 +705,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
     () => new Set(selectedQueueIds),
     [selectedQueueIds],
   );
+  const hasSelectedQueueItems = selectedQueueIds.length > 0;
   const queueableNewItems = useMemo(
     () => selectableNewItems.filter(entry => !queuedPendingItemIds.has(entry.queueId)),
     [queuedPendingItemIds, selectableNewItems],
@@ -1403,7 +1415,12 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
                               </div>
                               {likelyLiveMasjidType && (
                                 <div className="mt-2">
-                                  <span className="inline-flex rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                                  <span
+                                    className={cn(
+                                      "inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                                      likelyLiveMasjidTypeStyles[likelyLiveMasjidType] ?? likelyLiveMasjidTypeStyles["Likely Program"],
+                                    )}
+                                  >
                                     {likelyLiveMasjidType}
                                   </span>
                                 </div>
@@ -1449,14 +1466,19 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
               </div>
             ))}
 
-            <div className="sticky bottom-4 z-10 mt-6">
+            <div
+              className={cn(
+                "mt-6",
+                hasSelectedQueueItems ? "sticky bottom-4 z-10" : "relative",
+              )}
+            >
               <div className="rounded-2xl border-2 border-primary/20 bg-background/98 shadow-xl backdrop-blur-md overflow-hidden">
                 <div className="bg-gradient-to-r from-primary/5 to-primary/10 px-4 sm:px-5 py-3 border-b border-primary/10">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
                       <p className="text-sm font-medium text-foreground">
-                        {selectedQueueIds.length > 0 ? (
+                        {hasSelectedQueueItems ? (
                           <span className="text-primary font-semibold">
                             {selectedQueueIds.length} item{selectedQueueIds.length === 1 ? "" : "s"} selected
                           </span>
@@ -1465,7 +1487,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
                         )}
                       </p>
                     </div>
-                    {selectedQueueIds.length > 0 && (
+                    {hasSelectedQueueItems && (
                       <span className="text-xs text-muted-foreground hidden sm:inline">
                         Click below to add
                       </span>
@@ -1479,15 +1501,15 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
                       size="lg"
                       className={cn(
                         "flex-1 rounded-xl h-11 text-sm font-semibold shadow-md transition-all",
-                        selectedQueueIds.length > 0
+                        hasSelectedQueueItems
                           ? "bg-primary hover:bg-primary/90 text-primary-foreground hover:shadow-lg hover:scale-[1.02]"
                           : "bg-slate-300 text-slate-500 cursor-not-allowed"
                       )}
                       onClick={() => addItemsToPendingQueue(selectedQueueIds)}
-                      disabled={selectedQueueIds.length === 0}
+                      disabled={!hasSelectedQueueItems}
                     >
                       <span>Add Selected to Pending</span>
-                      {selectedQueueIds.length > 0 && (
+                      {hasSelectedQueueItems && (
                         <span className="ml-2 px-2 py-0.5 rounded-full bg-white/20 text-xs font-bold">
                           {selectedQueueIds.length}
                         </span>

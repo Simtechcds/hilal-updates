@@ -34,8 +34,8 @@ const navItems = [
 
 const bottomItems = [
   { id: "settings", label: "Settings", icon: Settings, color: "text-slate-500 hover:text-slate-700 hover:bg-slate-100", badge: 0, isTab: true },
-  { id: "notifications", label: "Notifications", icon: Bell, color: "text-amber-500 hover:text-amber-600 hover:bg-amber-50", badge: 0, isTab: true },
-  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-500 hover:text-blue-600 hover:bg-blue-50", badge: 0, isTab: true },
+  { id: "notifications", label: "Notifications", icon: Bell, color: "text-orange-700 hover:text-orange-800 hover:bg-orange-50", badge: 0, isTab: true },
+  { id: "help", label: "Help", icon: HelpCircle, color: "text-blue-700 hover:text-blue-800 hover:bg-blue-50", badge: 0, isTab: true },
 ];
 
 const getTabValue = (tabId: string) => (tabId === "dashboard" ? "all" : tabId);
