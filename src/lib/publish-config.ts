@@ -26,11 +26,11 @@ export const defaultCloudDriveConfig: CloudDriveConfig = {
 
 export const defaultPodcastFeedConfig: PodcastFeedConfig = {
   provider: "Captivate",
-  feedUrl: "https://masjidalhilal.com/feed",
-  websiteUrl: "https://masjidalhilal.com",
-  author: "Masjid Al Hilal",
-  userId: "",
-  apiKey: "",
+  feedUrl: "https://feeds.captivate.fm/miscellaneous/",
+  websiteUrl: "https://www.ihilal.durban",
+  author: "Musjid Al Hilal",
+  userId: "403cdcb2-e24d-48b7-b9b2-8cdaf3430e39",
+  apiKey: "JBJikJazEZ21odKl8bteY2uChsjGEXszoCKGxfjI",
 };
 
 export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T) => {
@@ -44,7 +44,15 @@ export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T
   }
 
   try {
-    return JSON.parse(storedValue) as T;
+    const parsed = JSON.parse(storedValue) as Record<string, unknown>;
+    const fallbackEntries = Object.entries(fallbackValue as Record<string, unknown>);
+
+    return Object.fromEntries(
+      fallbackEntries.map(([key, fallback]) => {
+        const stored = parsed[key];
+        return [key, stored === undefined || stored === null || stored === "" ? fallback : stored];
+      }),
+    ) as T;
   } catch {
     return fallbackValue;
   }

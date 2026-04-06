@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { executeLocalPublish } from "./worker/local-publish-service.js";
+import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 
 const readRequestBody = async (request: NodeJS.ReadableStream) => {
   const chunks: Buffer[] = [];
@@ -53,12 +54,53 @@ const localPublishBridge = () => ({
   },
 });
 
+const megaScanBridge = () => ({
+  name: "mega-scan-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/scan-mega", async (req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(req.url ?? "/api/scan-mega", "http://127.0.0.1");
+        const shareUrl = requestUrl.searchParams.get("shareUrl");
+        const limit = Number(requestUrl.searchParams.get("limit") ?? "20");
+
+        if (!shareUrl) {
+          throw new Error("shareUrl query parameter is required.");
+        }
+
+        const summary = await scanMegaSharedFolder({ shareUrl, limit });
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, summary }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
   },
-  plugins: [react(), mode === "development" && componentTagger(), mode === "development" && localPublishBridge()].filter(Boolean),
+  plugins: [
+    react(),
+    mode === "development" && componentTagger(),
+    mode === "development" && localPublishBridge(),
+    mode === "development" && megaScanBridge(),
+  ].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

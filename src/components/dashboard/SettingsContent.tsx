@@ -207,6 +207,7 @@ export const SettingsContent = () => {
       { label: "User ID", value: podcastFeedConfig.userId || "Not set" },
       { label: "Author", value: podcastFeedConfig.author || "Not set" },
       { label: "API Key", value: podcastFeedConfig.apiKey ? "Saved locally" : "Not set" },
+      { label: "API Mode", value: "Dry-run until live endpoint is confirmed" },
       { label: "Publishing", value: publishDestinations.podcastEnabled ? "Enabled" : "Disabled" },
     ],
     [podcastFeedConfig, publishDestinations.podcastEnabled],
@@ -278,9 +279,12 @@ export const SettingsContent = () => {
 
     setPodcastFeedTestState({
       status: "success",
-      message: "Captivate podcast configuration looks valid and ready for backend publishing setup.",
+      message:
+        "Captivate credentials and feed details look valid. Live publishing still needs a confirmed Captivate API base endpoint, so the current worker remains in dry-run mode.",
     });
-    toast.success("Podcast Feed test passed");
+    toast.success("Podcast Feed test passed", {
+      description: "Credentials are present, but live endpoint discovery still needs confirmation.",
+    });
   };
 
   return (

@@ -639,19 +639,69 @@ export async function scanMasjidSiteSource({
   });
 }
 
+export async function scanMegaDriveSource({
+  limit = DEFAULT_SCAN_LIMIT,
+}: { limit?: number } = {}): Promise<SourceScanSummary> {
+  if (!isBrowserRuntime) {
+    return createSourceScanSummary({
+      sourceName: "Mega Drive",
+      provider: "mega-drive",
+      scanUrl: MEGA_DRIVE_SHARE_URL,
+      scannedAt: new Date().toISOString(),
+      transport: "snapshot",
+      status: "empty",
+      message: "Mega Drive scanning is available from the local dashboard runtime.",
+      items: [],
+    });
+  }
+
+  try {
+    const response = await fetch(
+      `/api/scan-mega?shareUrl=${encodeURIComponent(MEGA_DRIVE_SHARE_URL)}&limit=${limit}`,
+    );
+    const payload = (await response.json()) as {
+      ok: boolean;
+      error?: string;
+      summary?: SourceScanSummary;
+    };
+
+    if (!response.ok || !payload.ok || !payload.summary) {
+      throw new Error(payload.error || "Unable to scan the MEGA shared folder.");
+    }
+
+    return payload.summary;
+  } catch (error) {
+    return createSourceScanSummary({
+      sourceName: "Mega Drive",
+      provider: "mega-drive",
+      scanUrl: MEGA_DRIVE_SHARE_URL,
+      scannedAt: new Date().toISOString(),
+      transport: "snapshot",
+      status: "error",
+      message:
+        error instanceof Error
+          ? `Mega Drive scan failed: ${error.message}`
+          : "Mega Drive scan failed.",
+      items: [],
+    });
+  }
+}
+
 export async function scanConfiguredAudioSources(
   options: number | { limit?: number; liveMasjidLimit?: number } = DEFAULT_SCAN_LIMIT,
 ): Promise<SourceScanSummary[]> {
   const limit = typeof options === "number" ? options : options.limit ?? DEFAULT_SCAN_LIMIT;
   const liveMasjidLimit = typeof options === "number" ? options : options.liveMasjidLimit ?? limit;
-  const [masjidSiteResult, mixlrResult, liveMasjidResult] = await Promise.all([
+  const [masjidSiteResult, megaDriveResult, mixlrResult, liveMasjidResult] = await Promise.all([
     scanMasjidSiteSource({ limit }),
+    scanMegaDriveSource({ limit }),
     scanMixlrSource(),
     scanLiveMasjidSource({ limit: liveMasjidLimit }),
   ]);
 
   return [
     masjidSiteResult,
+    megaDriveResult,
     mixlrResult,
     {
       sourceName: LIVE_MASJID_SOURCE_CONFIG.name,

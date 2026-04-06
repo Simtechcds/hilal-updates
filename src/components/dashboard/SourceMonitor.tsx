@@ -467,9 +467,9 @@ const hasExistingAudioMatch = (item: SourceScanItem, existingMatchRecords: Exist
     extractFileName(item.audioUrl),
   );
   const sourceDateToken =
-    normalizeDateForMatch(item.recordedAt) ??
     normalizeDateForMatch(item.title) ??
-    normalizeDateForMatch(extractFileName(item.audioUrl));
+    normalizeDateForMatch(extractFileName(item.audioUrl)) ??
+    normalizeDateForMatch(item.recordedAt);
   const sourceSpeakerToken = normalizeSpeakerForMatch(
     extractSpeakerFromText(item.title) ?? extractSpeakerFromText(extractFileName(item.audioUrl)),
   );

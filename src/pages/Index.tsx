@@ -180,6 +180,14 @@ const Index = () => {
     }),
     [pendingItems.length, processingItems.length, reviewItems.length, publishedItems.length],
   );
+  const backupCount = useMemo(
+    () => publishedItems.filter((item) => item.destination === "cloudDrive").length,
+    [publishedItems],
+  );
+  const publishErrorCount = useMemo(
+    () => publishedItems.filter((item) => item.status === "failed").length,
+    [publishedItems],
+  );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
   const showSources = activeTab === "sources";
@@ -403,8 +411,8 @@ const Index = () => {
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
               <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
-              <StatsCard title="Mega" value={42} icon={HardDrive} status="backup" />
-              <StatsCard title="Errors" value={0} icon={AlertCircle} status="error" />
+              <StatsCard title="Mega" value={backupCount} icon={HardDrive} status="backup" />
+              <StatsCard title="Errors" value={publishErrorCount} icon={AlertCircle} status="error" />
             </div>
           )}
 
