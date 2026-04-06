@@ -147,7 +147,7 @@ const scanStatusLabels: Record<SourceScanSummary["status"], string> = {
 };
 
 const transportStyles: Record<SourceScanSummary["transport"], string> = {
-  live: "border-info/30 bg-info/10 text-info",
+  live: "border-blue-700/30 bg-blue-700/10 text-blue-800",
   snapshot: "border-violet-500/30 bg-violet-500/10 text-violet-600",
 };
 
@@ -1100,11 +1100,11 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
         <div className="flex items-center gap-3 mb-3">
           <div className={cn(
             "p-2.5 rounded-full",
-            isLive ? "bg-info/15" : "bg-primary/15"
+            isLive ? "bg-blue-700/15" : "bg-primary/15"
           )}>
             <Icon className={cn(
               "h-4 w-4",
-              isLive ? "text-info" : "text-primary"
+              isLive ? "text-blue-800" : "text-primary"
             )} />
           </div>
           <div className="min-w-0">
@@ -1120,8 +1120,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
             <span>Active</span>
           </div>
           {isLive ? (
-            <div className="flex items-center gap-1.5 text-info">
-              <span className="h-2 w-2 rounded-full bg-info animate-pulse" />
+            <div className="flex items-center gap-1.5 text-blue-800">
+              <span className="h-2 w-2 rounded-full bg-blue-700 animate-pulse" />
               <span className="font-medium">Monitoring</span>
             </div>
           ) : source.lastSync && (
