@@ -352,7 +352,7 @@ export const ReviewCard = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="mx-3 sm:mx-4 mb-3 sm:mb-4 rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/5 via-background/45 to-blue-500/5 p-3 sm:p-4 shadow-sm backdrop-blur-2xl">
+            <div className="mx-3 sm:mx-4 mb-3 sm:mb-4 rounded-2xl border-2 border-green-900/40 bg-white/55 backdrop-blur-2xl p-3 sm:p-4 shadow-sm">
               <div className="flex flex-col gap-2">
                 {missingCount > 0 && (
                   <Badge variant="outline" className="border-amber-600/40 bg-amber-600/10 text-amber-700 h-8 sm:h-10 px-3 sm:px-4 w-fit text-xs sm:text-sm">
