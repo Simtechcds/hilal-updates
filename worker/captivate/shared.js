@@ -1,3 +1,4 @@
+import dotenv from "dotenv";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,9 @@ const __dirname = path.dirname(__filename);
 export const projectRoot = path.resolve(__dirname, "..", "..");
 
 export const resolveFromRoot = (...segments) => path.resolve(projectRoot, ...segments);
+
+dotenv.config({ path: resolveFromRoot(".env.local") });
+dotenv.config({ path: resolveFromRoot(".env") });
 
 export const readJson = async (filePath) => JSON.parse(await readFile(filePath, "utf8"));
 

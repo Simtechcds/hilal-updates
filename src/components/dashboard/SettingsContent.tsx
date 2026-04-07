@@ -33,6 +33,18 @@ type SummaryItem = {
   value: string;
 };
 
+type PodcastRuntimeState = {
+  credentialsConfigured: boolean;
+  livePublishReady: boolean;
+  credentialEnvKeys: {
+    userIdEnv: string;
+    apiKeyEnv: string;
+  };
+  credentialsValidated?: boolean;
+  showCount?: number;
+  validationMessage?: string;
+};
+
 type ConfigurationBlockProps = {
   title: string;
   subtitle: string;
@@ -61,6 +73,20 @@ const testStateStyles: Record<TestState["status"], string> = {
   idle: "border-border/60 bg-background/80 text-muted-foreground",
   success: "border-success/30 bg-success/10 text-success",
   error: "border-destructive/30 bg-destructive/10 text-destructive",
+};
+
+const getPodcastRuntimeBadge = (runtime: PodcastRuntimeState) => {
+  if (runtime.credentialsValidated) {
+    return {
+      label: "Live Ready",
+      className: "border-green-700/30 bg-green-700/10 text-green-800",
+    };
+  }
+
+  return {
+    label: "Dry Run",
+    className: "border-blue-700/30 bg-blue-700/10 text-blue-800",
+  };
 };
 
 const createIdleTestState = (message: string): TestState => ({
@@ -184,11 +210,30 @@ export const SettingsContent = () => {
   const [podcastFeedTestState, setPodcastFeedTestState] = useState<TestState>(
     createIdleTestState("Add your feed details, then run a test."),
   );
+  const [podcastRuntime, setPodcastRuntime] = useState<PodcastRuntimeState>({
+    credentialsConfigured: false,
+    livePublishReady: false,
+    credentialEnvKeys: {
+      userIdEnv: "CAPTIVATE_USER_ID",
+      apiKeyEnv: "CAPTIVATE_API_KEY",
+    },
+  });
 
   useEffect(() => {
     setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
     setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
     setPublishDestinations(readPublishDestinationSettings());
+
+    fetch("/api/publish-runtime")
+      .then((response) => response.json())
+      .then((payload) => {
+        if (payload?.ok && payload.captivate) {
+          setPodcastRuntime(payload.captivate as PodcastRuntimeState);
+        }
+      })
+      .catch(() => {
+        setPodcastRuntime((current) => current);
+      });
   }, []);
 
   const cloudDriveSummary = useMemo<SummaryItem[]>(
@@ -204,13 +249,17 @@ export const SettingsContent = () => {
     () => [
       { label: "Provider", value: podcastFeedConfig.provider || "Not set" },
       { label: "Feed URL", value: podcastFeedConfig.feedUrl || "Not set" },
-      { label: "User ID", value: podcastFeedConfig.userId || "Not set" },
       { label: "Author", value: podcastFeedConfig.author || "Not set" },
-      { label: "API Key", value: podcastFeedConfig.apiKey ? "Saved locally" : "Not set" },
-      { label: "API Mode", value: "Dry-run until live endpoint is confirmed" },
+      { label: "Server Credentials", value: podcastRuntime.credentialsConfigured ? "Configured" : "Missing" },
+      { label: "API Access", value: podcastRuntime.credentialsValidated ? "Verified" : "Not verified" },
+      { label: "API Mode", value: podcastRuntime.livePublishReady ? "Live ready" : "Dry-run fallback" },
       { label: "Publishing", value: publishDestinations.podcastEnabled ? "Enabled" : "Disabled" },
     ],
-    [podcastFeedConfig, publishDestinations.podcastEnabled],
+    [podcastFeedConfig, podcastRuntime, publishDestinations.podcastEnabled],
+  );
+  const podcastRuntimeBadge = useMemo(
+    () => getPodcastRuntimeBadge(podcastRuntime),
+    [podcastRuntime],
   );
 
   const saveCloudDriveConfig = () => {
@@ -259,32 +308,74 @@ export const SettingsContent = () => {
     toast.success("Cloud Drive test passed");
   };
 
-  const testPodcastFeedConfig = () => {
+  const testPodcastFeedConfig = async () => {
     const hasRequiredValues =
       podcastFeedConfig.provider.trim().length > 0 &&
       isValidHttpUrl(podcastFeedConfig.feedUrl) &&
       isValidHttpUrl(podcastFeedConfig.websiteUrl) &&
-      podcastFeedConfig.author.trim().length > 0 &&
-      podcastFeedConfig.userId.trim().length > 0 &&
-      podcastFeedConfig.apiKey.trim().length > 0;
+      podcastFeedConfig.author.trim().length > 0;
 
     if (!hasRequiredValues) {
       setPodcastFeedTestState({
         status: "error",
-        message: "Add provider, feed URL, website URL, user ID, and API key before testing.",
+        message: "Add provider, feed URL, website URL, and author before testing.",
       });
       toast.error("Podcast Feed test failed");
       return;
     }
 
-    setPodcastFeedTestState({
-      status: "success",
-      message:
-        "Captivate credentials and feed details look valid. Live publishing still needs a confirmed Captivate API base endpoint, so the current worker remains in dry-run mode.",
-    });
-    toast.success("Podcast Feed test passed", {
-      description: "Credentials are present, but live endpoint discovery still needs confirmation.",
-    });
+    if (!podcastRuntime.credentialsConfigured) {
+      setPodcastFeedTestState({
+        status: "error",
+        message: `Add ${podcastRuntime.credentialEnvKeys.userIdEnv} and ${podcastRuntime.credentialEnvKeys.apiKeyEnv} to server env before live publishing.`,
+      });
+      toast.error("Podcast Feed server env missing");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/publish-runtime?validate=1");
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.ok || !payload.captivate) {
+        throw new Error(payload?.error || "Unable to validate Captivate runtime.");
+      }
+
+      const nextRuntime = payload.captivate as PodcastRuntimeState;
+      setPodcastRuntime(nextRuntime);
+
+      if (!nextRuntime.credentialsValidated) {
+        setPodcastFeedTestState({
+          status: "error",
+          message: nextRuntime.validationMessage || "Captivate server env is configured but authentication failed.",
+        });
+        toast.error("Podcast Feed test failed", {
+          description: nextRuntime.validationMessage || "Captivate runtime validation failed.",
+        });
+        return;
+      }
+
+      setPodcastFeedTestState({
+        status: "success",
+        message: nextRuntime.validationMessage || "Captivate feed details and server credentials are ready for live publishing.",
+      });
+      toast.success("Podcast Feed test passed", {
+        description: nextRuntime.showCount
+          ? `Captivate API access verified for ${nextRuntime.showCount} show${nextRuntime.showCount === 1 ? "" : "s"}.`
+          : "Captivate API access verified.",
+      });
+      return;
+    } catch (error) {
+      setPodcastFeedTestState({
+        status: "error",
+        message: error instanceof Error ? error.message : "Unable to validate Captivate runtime.",
+      });
+      toast.error("Podcast Feed test failed", {
+        description: error instanceof Error ? error.message : "Unable to validate Captivate runtime.",
+      });
+      return;
+    }
+
   };
 
   return (
@@ -348,17 +439,19 @@ export const SettingsContent = () => {
           onSave={savePodcastFeedConfig}
           onTest={testPodcastFeedConfig}
         >
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-2xl border border-border/50 bg-secondary/20 px-4 py-3">
+            <span className={cn("inline-flex rounded-full border px-3 py-1 text-xs font-semibold", podcastRuntimeBadge.className)}>
+              {podcastRuntimeBadge.label}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {podcastRuntime.validationMessage || "Run Test to verify whether Captivate can publish live."}
+            </span>
+          </div>
           <ConfigField
             label="Provider"
             value={podcastFeedConfig.provider}
             onChange={(value) => setPodcastFeedConfig(current => ({ ...current, provider: value }))}
             placeholder="Captivate"
-          />
-          <ConfigField
-            label="User ID"
-            value={podcastFeedConfig.userId}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, userId: value }))}
-            placeholder="Captivate user ID"
           />
           <ConfigField
             label="Feed URL"
@@ -378,15 +471,17 @@ export const SettingsContent = () => {
             onChange={(value) => setPodcastFeedConfig(current => ({ ...current, author: value }))}
             placeholder="Masjid Al Hilal"
           />
-          <ConfigField
-            label="Captivate API Key"
-            value={podcastFeedConfig.apiKey}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, apiKey: value }))}
-            placeholder="Paste API key"
-            type="password"
-          />
-          <div className="sm:col-span-2 rounded-2xl border border-info/30 bg-info/10 px-4 py-3 text-xs leading-5 text-info">
-            Use this for local setup and testing only. For production, the Captivate API key should move to backend secret storage instead of staying in the browser.
+          <div className="sm:col-span-2 rounded-2xl border border-blue-700/20 bg-blue-700/10 px-4 py-3 text-xs leading-5 text-blue-800">
+            Captivate credentials now load from server env keys:
+            {" "}
+            {podcastRuntime.credentialEnvKeys.userIdEnv}
+            {" "}
+            and
+            {" "}
+            {podcastRuntime.credentialEnvKeys.apiKeyEnv}
+            .
+            {" "}
+            This keeps podcast secrets out of the browser and allows live publish mode when the runtime is configured.
           </div>
         </ConfigurationBlock>
       </div>

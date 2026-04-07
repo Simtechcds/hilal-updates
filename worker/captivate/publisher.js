@@ -1,4 +1,10 @@
-import { createProviderEpisodeId, getTimestamp } from "./shared.js";
+import { createWriteStream } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { createProviderEpisodeId, getTimestamp, normalizeValue } from "./shared.js";
+const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
 
 const buildPayload = ({ job, config, route, credentials }) => ({
   provider: config.provider,
@@ -26,45 +32,221 @@ const publishDryRun = ({ job, config, route, credentials }) => ({
   },
 });
 
-const publishLive = async ({ job, config, route, credentials }) => {
-  const apiBaseUrl = process.env.CAPTIVATE_API_BASE_URL;
-  const publishPath = process.env.CAPTIVATE_EPISODE_CREATE_PATH ?? "/episodes";
+const normalizeUrl = (value) => normalizeValue(String(value ?? "").replace(/\/+$/, ""));
 
-  if (!apiBaseUrl) {
-    throw new Error("CAPTIVATE_API_BASE_URL is required for live publishing.");
+const getShowIdFromMap = ({ route, showIdMap }) => {
+  const mappedId = showIdMap?.[route.routeId] ?? showIdMap?.[route.feedUrl];
+  return typeof mappedId === "string" && mappedId.trim().length > 0 ? mappedId.trim() : undefined;
+};
+
+const getFeedCandidates = (show) =>
+  [
+    show?.feedUrl,
+    show?.feed_url,
+    show?.rssFeed,
+    show?.rss_feed,
+    show?.rss,
+    show?.feed,
+  ]
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+
+const resolveShowId = ({ route, shows, showIdMap }) => {
+  const mappedShowId = getShowIdFromMap({ route, showIdMap });
+
+  if (mappedShowId) {
+    return mappedShowId;
   }
 
-  const payload = buildPayload({ job, config, route, credentials });
-  const response = await fetch(new URL(publishPath, apiBaseUrl), {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-captivate-user-id": credentials.userId,
-      "x-captivate-api-key": credentials.apiKey,
-    },
-    body: JSON.stringify(payload),
+  const matchingShow = shows.find((show) => {
+    const feedCandidates = getFeedCandidates(show);
+    return feedCandidates.some((candidate) => normalizeUrl(candidate) === normalizeUrl(route.feedUrl));
   });
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Captivate publish failed (${response.status}): ${text}`);
+  const showId = matchingShow?.id ?? matchingShow?.showId ?? matchingShow?.shows_id;
+  if (typeof showId === "string" && showId.trim().length > 0) {
+    return showId.trim();
   }
 
-  const data = await response.json();
+  throw new Error(
+    `Unable to resolve a Captivate show for route "${route.routeId}". Add CAPTIVATE_SHOW_ID_MAP with a route-to-show mapping if the feed URL does not match automatically.`,
+  );
+};
+
+const downloadAudioToTempFile = async (audioUrl) => {
+  if (!audioUrl) {
+    throw new Error("Audio URL is required for live Captivate publishing.");
+  }
+
+  const response = await fetch(audioUrl);
+  if (!response.ok || !response.body) {
+    throw new Error(`Unable to download source audio (${response.status}).`);
+  }
+
+  const extensionFromUrl = path.extname(new URL(audioUrl).pathname) || ".mp3";
+  const tempDirectory = await mkdtemp(path.join(os.tmpdir(), "hilal-captivate-"));
+  const filePath = path.join(tempDirectory, `episode${extensionFromUrl}`);
+
+  await pipeline(response.body, createWriteStream(filePath));
 
   return {
-    mode: "live",
-    request: payload,
-    response: {
-      providerEpisodeId: data.providerEpisodeId ?? data.id ?? createProviderEpisodeId(job.jobId),
-      publishedAt: data.publishedAt ?? getTimestamp(),
-      status: data.status ?? "published",
-      raw: data,
-    },
+    filePath,
+    cleanup: () => rm(tempDirectory, { recursive: true, force: true }),
   };
 };
 
-export const publishToCaptivate = async ({ job, config, route, credentials, live }) =>
+const getPublishDate = (job) => {
+  const sourceDate = job.approvedAt ?? job.createdAt ?? getTimestamp();
+  return new Date(sourceDate).toISOString().slice(0, 10);
+};
+
+const getEpisodeNumber = (job) => {
+  const sourceDate = new Date(job.approvedAt ?? job.createdAt ?? getTimestamp());
+  return Number(sourceDate.toISOString().slice(0, 10).replaceAll("-", ""));
+};
+
+const parseCaptivateResponse = async (response) => {
+  const contentType = response.headers.get("content-type") ?? "";
+
+  if (contentType.includes("application/json")) {
+    return response.json();
+  }
+
+  return response.text();
+};
+
+const assertCaptivateResponse = async (response, message) => {
+  const data = await parseCaptivateResponse(response);
+
+  if (!response.ok) {
+    const detail = typeof data === "string" ? data : JSON.stringify(data);
+    throw new Error(`${message} (${response.status}): ${detail}`);
+  }
+
+  return data;
+};
+
+const authenticateCaptivate = async (credentials) => {
+  const formData = new FormData();
+  formData.append("username", credentials.userId);
+  formData.append("token", credentials.apiKey);
+
+  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
+    method: "POST",
+    body: formData,
+  });
+  const data = await assertCaptivateResponse(response, "Captivate authentication failed");
+
+  const token = data?.user?.token;
+  if (typeof token !== "string" || token.trim().length === 0) {
+    throw new Error("Captivate authentication did not return a bearer token.");
+  }
+
+  return token;
+};
+
+const getCaptivateShows = async ({ credentials, token }) => {
+  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/users/${credentials.userId}/shows`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  const data = await assertCaptivateResponse(response, "Unable to load Captivate shows");
+  return Array.isArray(data?.shows) ? data.shows : [];
+};
+
+const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
+  const audioBuffer = await readFile(filePath);
+  const formData = new FormData();
+  formData.append(
+    "file",
+    new Blob([audioBuffer], { type: "audio/mpeg" }),
+    path.basename(filePath),
+  );
+
+  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  const data = await assertCaptivateResponse(response, "Captivate media upload failed");
+
+  const mediaId = data?.media?.id;
+  if (typeof mediaId !== "string" || mediaId.trim().length === 0) {
+    throw new Error("Captivate media upload did not return a media id.");
+  }
+
+  return mediaId;
+};
+
+const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) => {
+  const formData = new FormData();
+  formData.append("shows_id", showId);
+  formData.append("title", payload.metadata.title);
+  formData.append("itunes_title", payload.metadata.title);
+  formData.append("media_id", mediaId);
+  formData.append("date", getPublishDate(job));
+  formData.append("episode_number", String(getEpisodeNumber(job)));
+  formData.append("episode_type", "full");
+  formData.append("shownotes", payload.metadata.notes || payload.metadata.title);
+  formData.append("summary", payload.metadata.notes || payload.metadata.title);
+  formData.append("status", job.publishing?.episodeStatus ?? "draft");
+  formData.append("author", payload.defaults.author ?? "");
+  formData.append("explicit", String(Boolean(payload.defaults.explicit)));
+  formData.append("link", payload.defaults.websiteUrl ?? "");
+
+  if (payload.metadata.thumbnail) {
+    formData.append("episode_art", payload.metadata.thumbnail);
+  }
+
+  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/episodes`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  return assertCaptivateResponse(response, "Captivate episode creation failed");
+};
+
+const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
+  const payload = buildPayload({ job, config, route, credentials });
+  const token = await authenticateCaptivate(credentials);
+  const shows = await getCaptivateShows({ credentials, token });
+  if (!Array.isArray(shows) || shows.length === 0) {
+    throw new Error("Captivate returned no available shows for this account.");
+  }
+
+  const showId = resolveShowId({ route, shows, showIdMap });
+  const { filePath, cleanup } = await downloadAudioToTempFile(job.sourceItem.audioUrl);
+
+  try {
+    const mediaId = await uploadCaptivateMedia({
+      token,
+      showId,
+      filePath,
+    });
+    const data = await createCaptivateEpisode({ token, payload, showId, mediaId, job });
+
+    return {
+      mode: "live",
+      request: payload,
+      response: {
+        providerEpisodeId: data?.episode?.id ?? data?.id ?? createProviderEpisodeId(job.jobId),
+        publishedAt: data?.episode?.created_at ?? data?.publishedAt ?? getTimestamp(),
+        status: "published",
+        raw: data,
+      },
+    };
+  } finally {
+    await cleanup();
+  }
+};
+
+export const publishToCaptivate = async ({ job, config, route, credentials, live, showIdMap }) =>
   live
-    ? publishLive({ job, config, route, credentials })
+    ? publishLive({ job, config, route, credentials, showIdMap })
     : publishDryRun({ job, config, route, credentials });

@@ -2,6 +2,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { publishToCaptivate } from "./publisher.js";
 import { resolvePublishingRoute } from "./routing.js";
+import { readCaptivateRuntime } from "./runtime.js";
 import {
   getOutputResultPath,
   getTimestamp,
@@ -22,16 +23,6 @@ const configPath = configArg
 const jobPath = jobArg
   ? resolveFromRoot(jobArg.slice("--job=".length))
   : resolveFromRoot("data", "publish-jobs", "example-approved-audio.json");
-
-const ensureCredentials = (config) => {
-  const userId = process.env[config.credentials?.userIdEnv ?? "CAPTIVATE_USER_ID"];
-  const apiKey = process.env[config.credentials?.apiKeyEnv ?? "CAPTIVATE_API_KEY"];
-
-  return {
-    userId: userId ?? "dry-run-user",
-    apiKey: apiKey ?? "dry-run-key",
-  };
-};
 
 const createResultPayload = ({ job, route, publishResult, config, jobFilePath }) => ({
   jobId: job.jobId,
@@ -66,20 +57,21 @@ export const runPublishJob = async ({
   configPath = resolveFromRoot("config", "captivate-publishing.json"),
   live = false,
 }) => {
-  const [config, job] = await Promise.all([readJson(configPath), readJson(jobPath)]);
+  const [runtime, job] = await Promise.all([readCaptivateRuntime(configPath), readJson(jobPath)]);
+  const { config, credentials, showIdMap, livePublishReady } = runtime;
 
   if (!config.enabled) {
     throw new Error("Captivate publishing is disabled in config.");
   }
 
   const route = resolvePublishingRoute({ config, metadata: job.metadata });
-  const credentials = ensureCredentials(config);
   const publishResult = await publishToCaptivate({
     job,
     config,
     route,
     credentials,
-    live,
+    showIdMap,
+    live: live && livePublishReady,
   });
 
   const resultPayload = createResultPayload({

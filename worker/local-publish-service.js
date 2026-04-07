@@ -1,5 +1,6 @@
 import path from "node:path";
 import { runPublishJob } from "./captivate/run.js";
+import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js";
 
 const sanitizeSlug = (value) =>
@@ -129,7 +130,6 @@ export const executeLocalPublish = async ({
   destinations,
   cloudDriveConfig,
   podcastFeedConfig,
-  livePodcast = false,
 }) => {
   const records = [];
 
@@ -165,6 +165,7 @@ export const executeLocalPublish = async ({
   }
 
   if (destinations.podcastEnabled) {
+    const captivateRuntimeStatus = await validateCaptivateRuntime();
     const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
     const podcastJob = createPodcastJobPayload({
       jobId: podcastJobId,
@@ -174,7 +175,10 @@ export const executeLocalPublish = async ({
     });
     const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
     await writeJson(podcastJobPath, podcastJob);
-    const publishSummary = await runPublishJob({ jobPath: podcastJobPath, live: livePodcast });
+    const publishSummary = await runPublishJob({
+      jobPath: podcastJobPath,
+      live: Boolean(captivateRuntimeStatus.credentialsValidated),
+    });
 
     records.push(
       toPublishedRecord({

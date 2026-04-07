@@ -240,7 +240,6 @@ const Index = () => {
             destinations: publishDestinations,
             cloudDriveConfig,
             podcastFeedConfig,
-            livePodcast: false,
           }),
         });
 
@@ -316,7 +315,6 @@ const Index = () => {
             },
             cloudDriveConfig,
             podcastFeedConfig,
-            livePodcast: false,
           }),
         });
 

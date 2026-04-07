@@ -9,8 +9,6 @@ export type PodcastFeedConfig = {
   feedUrl: string;
   websiteUrl: string;
   author: string;
-  userId: string;
-  apiKey: string;
 };
 
 export const PUBLISH_CONFIG_STORAGE_KEYS = {
@@ -29,8 +27,6 @@ export const defaultPodcastFeedConfig: PodcastFeedConfig = {
   feedUrl: "https://feeds.captivate.fm/miscellaneous/",
   websiteUrl: "https://www.ihilal.durban",
   author: "Musjid Al Hilal",
-  userId: "403cdcb2-e24d-48b7-b9b2-8cdaf3430e39",
-  apiKey: "JBJikJazEZ21odKl8bteY2uChsjGEXszoCKGxfjI",
 };
 
 export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T) => {

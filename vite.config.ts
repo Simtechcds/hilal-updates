@@ -2,8 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
-import { executeLocalPublish } from "./worker/local-publish-service.js";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
+import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
+import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
 
 const readRequestBody = async (request: NodeJS.ReadableStream) => {
   const chunks: Buffer[] = [];
@@ -27,19 +28,43 @@ const localPublishBridge = () => ({
 
       try {
         const payload = await readRequestBody(req);
-        const records = await executeLocalPublish({
-          reviewItemId: payload.reviewItemId,
-          metadata: payload.metadata,
-          audioUrl: payload.audioUrl,
-          destinations: payload.destinations,
-          cloudDriveConfig: payload.cloudDriveConfig,
-          podcastFeedConfig: payload.podcastFeedConfig,
-          livePodcast: payload.livePodcast === true,
-        });
+        const records = await runPublishBridge(payload);
 
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ ok: true, records }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
+const publishRuntimeBridge = () => ({
+  name: "publish-runtime-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/publish-runtime", async (req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(req.url ?? "/api/publish-runtime", "http://127.0.0.1");
+        const shouldValidate = requestUrl.searchParams.get("validate") === "1";
+        const runtime = shouldValidate
+          ? { captivate: await validateCaptivateRuntime() }
+          : await readPublishBridgeRuntime();
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, ...runtime }));
       } catch (error) {
         res.statusCode = 500;
         res.setHeader("Content-Type", "application/json");
@@ -99,6 +124,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === "development" && componentTagger(),
     mode === "development" && localPublishBridge(),
+    mode === "development" && publishRuntimeBridge(),
     mode === "development" && megaScanBridge(),
   ].filter(Boolean),
   resolve: {
