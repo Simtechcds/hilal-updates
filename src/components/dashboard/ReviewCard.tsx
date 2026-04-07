@@ -236,10 +236,10 @@ export const ReviewCard = ({
       <div className="glass-card overflow-hidden">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border/30 bg-secondary/20">
-          <h3 className="text-sm font-medium text-muted-foreground">Awaiting review (1)</h3>
-          <Badge className="bg-pink-500/10 text-pink-600 border-pink-500/30 hover:bg-pink-500/10">
-            <Check className="h-3 w-3 mr-1" />
+        <div className="flex items-center justify-between px-3 py-2 lg:px-5 lg:py-3 border-b border-border/30 bg-secondary/20">
+          <h3 className="text-xs lg:text-sm font-medium text-muted-foreground">Awaiting review (1)</h3>
+          <Badge className="bg-pink-500/10 text-pink-600 border-pink-500/30 hover:bg-pink-500/10 h-6 lg:h-auto text-[10px] lg:text-xs">
+            <Check className="h-2.5 w-2.5 lg:h-3 lg:w-3 mr-1" />
             Ready for review
           </Badge>
         </div>
@@ -247,70 +247,113 @@ export const ReviewCard = ({
         <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-0">
           
           {/* Left: Artwork + Metadata */}
-          <div className="p-3 sm:p-5 border-r border-border/30 bg-secondary/10">
-            {/* Artwork - Smaller on mobile */}
-            <div className="rounded-2xl overflow-hidden mb-3 sm:mb-4 aspect-square max-w-[180px] sm:max-w-none mx-auto bg-primary/10 flex items-center justify-center border border-border/30">
-              <img src={artworkUrl} alt="Artwork" className="w-full h-full object-cover" />
-            </div>
-
-            {/* Publish Metadata */}
-            <div className="space-y-3 mb-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Publish Metadata</h4>
-              <div className="space-y-0">
-                <MetaRow label="Album" value={draft.album} />
-                <MetaRow label="Category" value={draft.category} />
-                <MetaRow label="Year" value={draft.year} />
-                <MetaRow label="Genre" value={draft.genre} />
-                <MetaRow label="Bitrate" value={draft.bitrate} />
+          <div className="p-2 lg:p-5 border-r border-border/30 bg-secondary/10">
+            {/* Mobile: Horizontal compact layout */}
+            <div className="lg:hidden flex items-start gap-2.5">
+              {/* Small artwork thumbnail */}
+              <div className="rounded-xl overflow-hidden w-20 h-20 shrink-0 bg-primary/10 flex items-center justify-center border border-border/30">
+                <img src={artworkUrl} alt="Artwork" className="w-full h-full object-cover" />
+              </div>
+              
+              {/* Inline metadata badges */}
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex flex-wrap gap-1">
+                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-border/50 bg-background/60">
+                    {draft.album || "No Album"}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-border/50 bg-background/60">
+                    {draft.category || "No Category"}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-border/50 bg-background/60">
+                    {draft.year || "No Year"}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-border/50 bg-background/60">
+                    {draft.genre || "No Genre"}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-border/50 bg-background/60">
+                    {draft.bitrate || "No Bitrate"}
+                  </Badge>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-lg border-blue-600/40 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 text-[10px] px-2"
+                  onClick={() => setMetadataOpen(true)}
+                >
+                  <Edit className="h-3 w-3 mr-1" />
+                  Edit
+                </Button>
               </div>
             </div>
 
-            {/* Edit Metadata Button */}
-            <Button
-              variant="outline"
-              className="w-full h-10 rounded-xl border-blue-600/40 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20"
-              onClick={() => setMetadataOpen(true)}
-            >
-              <Edit className="h-4 w-4 mr-2" />
-              Edit metadata
-            </Button>
+            {/* Desktop: Vertical layout (unchanged) */}
+            <div className="hidden lg:block">
+              {/* Artwork */}
+              <div className="rounded-2xl overflow-hidden mb-4 aspect-square bg-primary/10 flex items-center justify-center border border-border/30">
+                <img src={artworkUrl} alt="Artwork" className="w-full h-full object-cover" />
+              </div>
+
+              {/* Publish Metadata */}
+              <div className="space-y-3 mb-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Publish Metadata</h4>
+                <div className="space-y-0">
+                  <MetaRow label="Album" value={draft.album} />
+                  <MetaRow label="Category" value={draft.category} />
+                  <MetaRow label="Year" value={draft.year} />
+                  <MetaRow label="Genre" value={draft.genre} />
+                  <MetaRow label="Bitrate" value={draft.bitrate} />
+                </div>
+              </div>
+
+              {/* Edit Metadata Button */}
+              <Button
+                variant="outline"
+                className="w-full h-10 rounded-xl border-blue-600/40 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20"
+                onClick={() => setMetadataOpen(true)}
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Edit metadata
+              </Button>
+            </div>
           </div>
 
           {/* Right: Player + Preview */}
           <div className="flex flex-col">
-            <div className="p-3 sm:p-4 space-y-2 sm:space-y-3 flex-1">
+            <div className="p-2 lg:p-4 space-y-2 lg:space-y-3 flex-1">
               
               {/* Title + Duration */}
-              <div className="flex items-start justify-between gap-2 sm:gap-3">
+              <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-base sm:text-lg font-bold text-foreground truncate">{draft.title || "No title set"}</h2>
-                  <p className="text-xs sm:text-sm text-muted-foreground">{draft.speaker || "Unknown speaker"} · {duration}</p>
+                  <h2 className="text-sm lg:text-lg font-bold text-foreground truncate">{draft.title || "No title set"}</h2>
+                  <p className="text-[11px] lg:text-sm text-muted-foreground">{draft.speaker || "Unknown speaker"} · {duration}</p>
                 </div>
-                <span className="text-xs sm:text-sm font-semibold text-muted-foreground shrink-0">{duration}</span>
+                <span className="text-[11px] lg:text-sm font-semibold text-muted-foreground shrink-0">{duration}</span>
               </div>
 
               {/* Audio Player */}
-              <div className="rounded-2xl border border-border/30 bg-secondary/20 p-2.5 sm:p-3 space-y-2">
+              <div className="rounded-xl lg:rounded-2xl border border-border/30 bg-secondary/20 p-2 lg:p-3 space-y-1.5 lg:space-y-2">
                 {audioUrl && <audio ref={audioRef} src={audioUrl} preload="metadata" />}
                 
                 {/* Waveform */}
                 <WaveformVisualizer progress={progress} onClick={handleSeek} />
 
                 {/* Time + Controls */}
-                <div className="flex items-center justify-between gap-2 sm:gap-4">
-                  <span className="text-[10px] sm:text-xs text-muted-foreground">{fmt(currentTime)}</span>
+                <div className="flex items-center justify-between gap-2 lg:gap-4">
+                  <span className="text-[10px] lg:text-xs text-muted-foreground">{fmt(currentTime)}</span>
                   
                   <div className="flex items-center gap-2">
                     <Button
                       size="icon"
-                      className="h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-primary shadow-md hover:bg-primary/90"
+                      className="h-8 w-8 lg:h-10 lg:w-10 rounded-full bg-primary shadow-md hover:bg-primary/90"
                       onClick={() => void togglePlay()}
                     >
-                      {isPlaying ? <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4 ml-0.5" />}
+                      {isPlaying ? <Pause className="h-3 w-3 lg:h-4 lg:w-4" /> : <Play className="h-3 w-3 lg:h-4 lg:w-4 ml-0.5" />}
                     </Button>
                   </div>
 
-                  <div className="hidden sm:flex items-center gap-2 w-32">
+                  <div className="hidden lg:flex items-center gap-2 w-32">
                     <Volume2 className="h-4 w-4 text-muted-foreground shrink-0" />
                     <Slider
                       value={[volume]}
@@ -321,28 +364,28 @@ export const ReviewCard = ({
                     />
                   </div>
                   
-                  <span className="text-[10px] sm:text-xs text-muted-foreground">{fmt(totalDuration)}</span>
+                  <span className="text-[10px] lg:text-xs text-muted-foreground">{fmt(totalDuration)}</span>
                 </div>
               </div>
 
-              {/* Podcast Preview - Compact on mobile */}
-              <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 p-3 sm:p-4">
-                <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 sm:mb-3">Podcast Publish Preview</h4>
-                <div className="flex items-start gap-2.5 sm:gap-4">
-                  <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden border-2 border-primary/30 shadow-md">
+              {/* Podcast Preview - Hidden on mobile/tablet */}
+              <div className="hidden lg:block rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 p-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Podcast Publish Preview</h4>
+                <div className="flex items-start gap-4">
+                  <div className="h-20 w-20 rounded-2xl bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden border-2 border-primary/30 shadow-md">
                     <img src={artworkUrl} alt="Preview" className="w-full h-full object-cover" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm sm:text-base font-bold text-foreground leading-tight line-clamp-2">{draft.title || "No title set"}</p>
-                    <p className="text-xs sm:text-sm text-muted-foreground truncate">{draft.speaker || "Unknown speaker"}</p>
-                    <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
-                      <Badge variant="outline" className="text-[10px] sm:text-xs border-border/50 bg-background/60 h-5 sm:h-auto px-1.5 sm:px-2">
+                    <p className="text-base font-bold text-foreground leading-tight line-clamp-2">{draft.title || "No title set"}</p>
+                    <p className="text-sm text-muted-foreground truncate">{draft.speaker || "Unknown speaker"}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
                         {draft.album || "Miscellaneous"}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] sm:text-xs border-border/50 bg-background/60 h-5 sm:h-auto px-1.5 sm:px-2">
+                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
                         {draft.genre || "Lecture"}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] sm:text-xs border-border/50 bg-background/60 h-5 sm:h-auto px-1.5 sm:px-2">
+                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
                         {draft.year || "2026"}
                       </Badge>
                     </div>
@@ -352,49 +395,50 @@ export const ReviewCard = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="mx-3 sm:mx-4 mb-3 sm:mb-4 rounded-2xl border-2 border-green-900/40 bg-white/55 backdrop-blur-2xl p-3 sm:p-4 shadow-sm">
-              <div className="flex flex-col gap-2">
+            <div className="mx-2 mb-2 lg:mx-4 lg:mb-4 rounded-xl lg:rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/5 via-background/45 to-blue-500/5 p-2 lg:p-4 shadow-sm backdrop-blur-2xl">
+              <div className="flex flex-col gap-1.5 lg:gap-2">
                 {missingCount > 0 && (
-                  <Badge variant="outline" className="border-amber-600/40 bg-amber-600/10 text-amber-700 h-8 sm:h-10 px-3 sm:px-4 w-fit text-xs sm:text-sm">
-                    <AlertTriangle className="h-3 w-3 sm:h-4 sm:w-4 mr-1.5 sm:mr-2" />
+                  <Badge variant="outline" className="border-amber-600/40 bg-amber-600/10 text-amber-700 h-6 lg:h-10 px-2 lg:px-4 w-fit text-[10px] lg:text-sm">
+                    <AlertTriangle className="h-2.5 w-2.5 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
                     {missingCount} fields missing
                   </Badge>
                 )}
                 
                 {/* Destination Indicators */}
                 {canApprovePublish && (
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                  <div className="flex flex-wrap gap-1 lg:gap-2">
                     <Badge 
                       variant="outline" 
                       className={cn(
-                        "h-7 px-2.5 text-[11px] font-medium",
+                        "h-5 lg:h-7 px-1.5 lg:px-2.5 text-[10px] lg:text-[11px] font-medium",
                         publishDestinations.podcastEnabled 
                           ? "border-green-600/40 bg-green-600/10 text-green-700" 
                           : "border-slate-300/40 bg-slate-100/50 text-slate-500"
                       )}
                     >
-                      <div className={cn("w-1.5 h-1.5 rounded-full mr-1.5", publishDestinations.podcastEnabled ? "bg-green-600" : "bg-slate-400")} />
+                      <div className={cn("w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full mr-1 lg:mr-1.5", publishDestinations.podcastEnabled ? "bg-green-600" : "bg-slate-400")} />
                       Podcast
                     </Badge>
                     <Badge 
                       variant="outline" 
                       className={cn(
-                        "h-7 px-2.5 text-[11px] font-medium",
+                        "h-5 lg:h-7 px-1.5 lg:px-2.5 text-[10px] lg:text-[11px] font-medium",
                         publishDestinations.cloudDriveEnabled 
                           ? "border-blue-600/40 bg-blue-600/10 text-blue-700" 
                           : "border-slate-300/40 bg-slate-100/50 text-slate-500"
                       )}
                     >
-                      <div className={cn("w-1.5 h-1.5 rounded-full mr-1.5", publishDestinations.cloudDriveEnabled ? "bg-blue-600" : "bg-slate-400")} />
+                      <div className={cn("w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full mr-1 lg:mr-1.5", publishDestinations.cloudDriveEnabled ? "bg-blue-600" : "bg-slate-400")} />
                       Cloud Drive
                     </Badge>
                   </div>
                 )}
                 
-                <div className="grid grid-cols-2 gap-2">
+                {/* Mobile: 3-column compact buttons */}
+                <div className="grid grid-cols-3 gap-1.5 lg:hidden">
                   <Button
                     variant="outline"
-                    className="h-10 sm:h-11 rounded-xl border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-sm"
+                    className="h-9 rounded-lg border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-[11px] px-2"
                     onClick={() => {
                       if (id !== undefined && onReject) {
                         onReject(id);
@@ -405,55 +449,114 @@ export const ReviewCard = ({
                       }
                     }}
                   >
-                    <XCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1.5 sm:mr-2" />
+                    <XCircle className="h-3.5 w-3.5 mr-1" />
                     Reject
                   </Button>
                   
                   <Button
                     variant="outline"
-                    className="h-10 sm:h-11 rounded-xl border-purple-600/40 bg-purple-600/10 text-purple-700 hover:bg-purple-600/20 font-medium text-sm"
+                    className="h-9 rounded-lg border-purple-600/40 bg-purple-600/10 text-purple-700 hover:bg-purple-600/20 font-medium text-[11px] px-2"
                     onClick={handleDownload}
                     disabled={isDownloading || !audioUrl}
                   >
                     {isDownloading ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1.5 sm:mr-2 animate-spin" />
-                        <span className="hidden sm:inline">Downloading...</span>
-                        <span className="sm:hidden">...</span>
-                      </>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <>
-                        <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1.5 sm:mr-2" />
-                        Download
-                      </>
+                      <Download className="h-3.5 w-3.5" />
                     )}
+                  </Button>
+                  
+                  <Button
+                    className="h-9 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md text-[11px] px-2"
+                    disabled={!canApprovePublish || missingCount > 0}
+                    onClick={() => {
+                      if (id !== undefined && onApprovePublish) {
+                        if (!audioUrl) {
+                          toast.error("Cannot publish", {
+                            description: "Audio URL is missing. Please scan for real audio from sources.",
+                          });
+                          return;
+                        }
+                        if (missingCount > 0) {
+                          toast.error("Cannot publish", {
+                            description: `Please fill in all required fields: ${missingFields.map(f => f.label).join(", ")}`,
+                          });
+                          return;
+                        }
+                        onApprovePublish(id, draft, audioUrl);
+                      }
+                    }}
+                  >
+                    <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                    Approve
                   </Button>
                 </div>
                 
-                <Button
-                  className="w-full h-11 sm:h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md text-sm sm:text-base"
-                  disabled={!canApprovePublish || missingCount > 0}
-                  onClick={() => {
-                    if (id !== undefined && onApprovePublish) {
-                      if (!audioUrl) {
-                        toast.error("Cannot publish", {
-                          description: "Audio URL is missing. Please scan for real audio from sources.",
-                        });
-                        return;
+                {/* Desktop: 2-column + full-width approve button (unchanged) */}
+                <div className="hidden lg:block space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      className="h-11 rounded-xl border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-sm"
+                      onClick={() => {
+                        if (id !== undefined && onReject) {
+                          onReject(id);
+                          toast.error("Audio Rejected", {
+                            description: `${draft.title} was removed from the review queue.`,
+                            duration: 4000,
+                          });
+                        }
+                      }}
+                    >
+                      <XCircle className="h-4 w-4 mr-2" />
+                      Reject
+                    </Button>
+                    
+                    <Button
+                      variant="outline"
+                      className="h-11 rounded-xl border-purple-600/40 bg-purple-600/10 text-purple-700 hover:bg-purple-600/20 font-medium text-sm"
+                      onClick={handleDownload}
+                      disabled={isDownloading || !audioUrl}
+                    >
+                      {isDownloading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  
+                  <Button
+                    className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md text-base"
+                    disabled={!canApprovePublish || missingCount > 0}
+                    onClick={() => {
+                      if (id !== undefined && onApprovePublish) {
+                        if (!audioUrl) {
+                          toast.error("Cannot publish", {
+                            description: "Audio URL is missing. Please scan for real audio from sources.",
+                          });
+                          return;
+                        }
+                        if (missingCount > 0) {
+                          toast.error("Cannot publish", {
+                            description: `Please fill in all required fields: ${missingFields.map(f => f.label).join(", ")}`,
+                          });
+                          return;
+                        }
+                        onApprovePublish(id, draft, audioUrl);
                       }
-                      if (missingCount > 0) {
-                        toast.error("Cannot publish", {
-                          description: `Please fill in all required fields: ${missingFields.map(f => f.label).join(", ")}`,
-                        });
-                        return;
-                      }
-                      onApprovePublish(id, draft, audioUrl);
-                    }
-                  }}
-                >
-                  <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-                  {!canApprovePublish ? "Publishing Disabled" : missingCount > 0 ? "Complete Metadata" : "Approve & Publish"}
-                </Button>
+                    }}
+                  >
+                    <CheckCircle className="h-5 w-5 mr-2" />
+                    {!canApprovePublish ? "Publishing Disabled" : missingCount > 0 ? "Complete Metadata" : "Approve & Publish"}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
