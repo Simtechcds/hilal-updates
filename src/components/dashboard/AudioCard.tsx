@@ -72,7 +72,7 @@ const buildPendingMetadata = (title: string, source: string, detectedTime: strin
   album: inferPendingCategory(title),
   year: getDetectedYear(detectedTime),
   genre: "Lecture",
-  notes: `Detected from ${source}`,
+  
   thumbnail: getCategoryThumbnail(inferPendingCategory(title)),
 });
 
