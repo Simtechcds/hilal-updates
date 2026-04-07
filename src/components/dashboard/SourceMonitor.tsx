@@ -1067,7 +1067,10 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
         <div className="mt-auto pt-2">
           <button
             type="button"
-            onClick={() => scrollToSourceResults(source.provider)}
+            onClick={(event) => {
+              event.stopPropagation();
+              scrollToSourceResults(source.provider);
+            }}
             className="w-full rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
           >
             {getSourceActionLabel(newFileCount)}
@@ -1083,7 +1086,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
     const Icon = iconMap[source.icon];
     const isLive = source.type === "live";
     const isMegaDrive = source.provider === "mega-drive";
-    const isLinkableSource = isMegaDrive && Boolean(source.scanUrl);
+    const isJumpableSource = Boolean(source.provider);
     const scanResult = source.provider ? scanResultsByProvider.get(source.provider) : undefined;
     const newFileCount = scanResult?.items.length ?? source.newFiles ?? 0;
     
@@ -1092,21 +1095,21 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
         className={cn(
           "flex flex-col p-4 rounded-2xl bg-secondary/30 hover:bg-secondary/50 transition-colors",
           GLASS_BORDER,
-          isLinkableSource && "cursor-pointer hover:border-primary/40",
+          isJumpableSource && "cursor-pointer hover:border-primary/40",
         )}
-        onClick={() => isLinkableSource && openSourceLink(source.scanUrl)}
+        onClick={() => scrollToSourceResults(source.provider)}
         onKeyDown={(event) => {
-          if (!isLinkableSource) {
+          if (!isJumpableSource) {
             return;
           }
 
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            openSourceLink(source.scanUrl);
+            scrollToSourceResults(source.provider);
           }
         }}
-        role={isLinkableSource ? "button" : undefined}
-        tabIndex={isLinkableSource ? 0 : undefined}
+        role={isJumpableSource ? "button" : undefined}
+        tabIndex={isJumpableSource ? 0 : undefined}
       >
         {/* Header with icon and name */}
         <div className="flex items-center gap-3 mb-3">

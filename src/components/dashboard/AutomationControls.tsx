@@ -1,8 +1,8 @@
-import { RefreshCw, Pause, FileText, Power } from "lucide-react";
+import { RefreshCw, Pause, FileText, Power, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
@@ -11,7 +11,39 @@ export const AutomationControls = () => {
   const [autoProcess, setAutoProcess] = useState(false);
   const [autoApprove, setAutoApprove] = useState(false);
   const [scanInterval, setScanInterval] = useState("disabled");
+  const [countdown, setCountdown] = useState<number | null>(null);
   const isScanDisabled = scanInterval === "disabled";
+  
+  // Next-scan countdown timer
+  useEffect(() => {
+    if (isScanDisabled) {
+      setCountdown(null);
+      return;
+    }
+
+    const intervalMinutes = parseInt(scanInterval);
+    const intervalMs = intervalMinutes * 60 * 1000;
+    let remaining = intervalMs;
+
+    setCountdown(remaining);
+
+    const timer = setInterval(() => {
+      remaining -= 1000;
+      if (remaining <= 0) {
+        remaining = intervalMs; // Reset countdown
+      }
+      setCountdown(remaining);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [scanInterval, isScanDisabled]);
+
+  const formatCountdown = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
   
   return (
     <div className="glass-card">
@@ -20,6 +52,17 @@ export const AutomationControls = () => {
           <Power className="h-4 w-4 text-primary" />
         </div>
         <h2 className="text-base sm:text-lg font-semibold text-foreground">Automation Controls</h2>
+        {!isScanDisabled && countdown !== null && (
+          <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20">
+            <Clock className="h-3.5 w-3.5 text-primary" />
+            <span className="text-xs font-semibold text-primary">Next scan: {formatCountdown(countdown)}</span>
+          </div>
+        )}
+        {isScanDisabled && (
+          <div className="ml-auto px-3 py-1.5 rounded-full bg-slate-100 border border-slate-300/60">
+            <span className="text-xs font-semibold text-slate-600">Manual mode</span>
+          </div>
+        )}
       </div>
       
       <div className="flex flex-col gap-3 sm:gap-4">

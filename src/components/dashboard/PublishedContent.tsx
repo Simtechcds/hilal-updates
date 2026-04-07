@@ -1,7 +1,17 @@
-import { Cloud, ExternalLink, FileJson, RefreshCw, Rss } from "lucide-react";
+import { Cloud, ExternalLink, FileJson, RefreshCw, Rss, Search, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
 import type { PublishRecord } from "@/lib/publish-history";
+import { useState, useMemo } from "react";
+import { cn } from "@/lib/utils";
+import { toast } from "@/components/ui/sonner";
+
+type PublishedContentProps = {
+  items: PublishRecord[];
+  retryingItemId?: string | null;
+  onRetryPublish: (item: PublishRecord) => void;
+};
 
 type PublishedContentProps = {
   items: PublishRecord[];
@@ -47,66 +57,194 @@ const PublishedItemCard = ({
   item: PublishRecord;
   retryingItemId?: string | null;
   onRetryPublish: (item: PublishRecord) => void;
-}) => (
-  <div className="rounded-2xl border border-border/50 bg-secondary/20 p-4">
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="truncate font-medium text-foreground">{item.title}</p>
-        <p className="text-sm text-muted-foreground">{item.provider} · {item.targetLabel}</p>
+}) => {
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    toast.success("Copied to clipboard");
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const getFileName = (path: string) => {
+    return path.split('/').pop()?.replace('.json', '') || path;
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/50 bg-secondary/20 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium text-foreground">{item.title}</p>
+          <p className="text-sm text-muted-foreground">{item.provider} · {item.targetLabel}</p>
+        </div>
+        <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[item.status] ?? statusStyles.published}`}>
+          {item.status === "dry-run" ? "Dry Run" : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+        </span>
       </div>
-      <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[item.status] ?? statusStyles.published}`}>
-        {item.status === "dry-run" ? "Dry Run" : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-      </span>
-    </div>
 
-    <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-      {item.jobFilePath && (
-        <div className="flex items-start gap-2">
-          <FileJson className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span className="break-all">Job: {item.jobFilePath}</span>
-        </div>
-      )}
-      {item.resultFilePath && (
-        <div className="flex items-start gap-2">
-          <FileJson className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span className="break-all">Result: {item.resultFilePath}</span>
-        </div>
-      )}
-      {item.errorMessage && <p className="text-red-700">{item.errorMessage}</p>}
-    </div>
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+        {item.jobFilePath && (
+          <div className="flex items-center gap-2 group">
+            <FileJson className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Job: {getFileName(item.jobFilePath)}</span>
+            <button
+              onClick={() => copyToClipboard(item.jobFilePath, 'job')}
+              className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-secondary rounded"
+              title="Copy full path"
+            >
+              {copiedField === 'job' ? (
+                <Check className="h-3 w-3 text-green-600" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        )}
+        {item.resultFilePath && (
+          <div className="flex items-center gap-2 group">
+            <FileJson className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Result: {getFileName(item.resultFilePath)}</span>
+            <button
+              onClick={() => copyToClipboard(item.resultFilePath, 'result')}
+              className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-secondary rounded"
+              title="Copy full path"
+            >
+              {copiedField === 'result' ? (
+                <Check className="h-3 w-3 text-green-600" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        )}
+        {item.errorMessage && <p className="text-red-700">{item.errorMessage}</p>}
+      </div>
 
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      {item.targetUrl && (
-        <a
-          href={item.targetUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold text-inherit"
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {item.targetUrl && (
+          <a
+            href={item.targetUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold text-inherit"
+          >
+            Open Target
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className="rounded-full border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 hover:text-blue-800"
+          onClick={() => onRetryPublish(item)}
+          disabled={retryingItemId === item.id}
         >
-          Open Target
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      )}
-      <Button
-        variant="outline"
-        size="sm"
-        className="rounded-full border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 hover:text-blue-800"
-        onClick={() => onRetryPublish(item)}
-        disabled={retryingItemId === item.id}
-      >
-        <RefreshCw className={`h-3.5 w-3.5 ${retryingItemId === item.id ? "animate-spin" : ""}`} />
-        {retryingItemId === item.id ? "Retrying..." : "Retry Publish"}
-      </Button>
+          <RefreshCw className={`h-3.5 w-3.5 ${retryingItemId === item.id ? "animate-spin" : ""}`} />
+          {retryingItemId === item.id ? "Retrying..." : "Retry Publish"}
+        </Button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const PublishedContent = ({ items, retryingItemId, onRetryPublish }: PublishedContentProps) => {
-  const cloudItems = items.filter((item) => item.destination === "cloudDrive");
-  const podcastItems = items.filter((item) => item.destination === "podcast");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const filteredItems = useMemo(() => {
+    return items.filter(item => {
+      // Status filter
+      if (statusFilter !== "all" && item.status !== statusFilter) {
+        return false;
+      }
+
+      // Search filter
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        return (
+          item.title.toLowerCase().includes(query) ||
+          item.provider.toLowerCase().includes(query) ||
+          item.targetLabel.toLowerCase().includes(query)
+        );
+      }
+
+      return true;
+    });
+  }, [items, searchQuery, statusFilter]);
+
+  const cloudItems = filteredItems.filter((item) => item.destination === "cloudDrive");
+  const podcastItems = filteredItems.filter((item) => item.destination === "podcast");
+  const failedItems = items.filter(item => item.status === "failed");
+
+  const retryAllFailed = () => {
+    failedItems.forEach(item => onRetryPublish(item));
+    toast.success(`Retrying ${failedItems.length} failed publish${failedItems.length > 1 ? 'es' : ''}`);
+  };
 
   return (
     <>
+      {/* Search and Filter Bar */}
+      <div className="glass-card mb-4">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by title, provider, or target..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-10 rounded-full"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "rounded-full",
+                statusFilter === "all" ? "bg-primary text-primary-foreground" : ""
+              )}
+              onClick={() => setStatusFilter("all")}
+            >
+              All
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "rounded-full",
+                statusFilter === "published" ? "bg-green-600 text-white" : ""
+              )}
+              onClick={() => setStatusFilter("published")}
+            >
+              Published
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "rounded-full",
+                statusFilter === "failed" ? "bg-red-700 text-white" : ""
+              )}
+              onClick={() => setStatusFilter("failed")}
+            >
+              Failed
+            </Button>
+            {failedItems.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full border-orange-600/40 bg-orange-600/10 text-orange-700 hover:bg-orange-600/20"
+                onClick={retryAllFailed}
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-1" />
+                Retry All Failed ({failedItems.length})
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="glass-card">
         <h2 className="mb-5 font-semibold text-foreground">Export Summary</h2>
 

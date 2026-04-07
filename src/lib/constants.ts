@@ -45,30 +45,43 @@ export const SYSTEM_STATUS_STYLES = {
 } as const;
 
 // Category -> Thumbnail mapping (iHilal_webp)
-const CATEGORY_THUMBNAIL_FILES: Record<string, string> = {
-  jumuah: "jumuah.webp",
-  morning: "morning.webp",
-  special: "special.webp",
-  nikah: "nikah.webp",
-  shubguzari: "shubguzari.webp",
-  ramadaan: "ramadaan.webp",
-  taraweeh: "taraweeh.webp",
-  jalsa: "jalsa.webp",
-  miscellaneous: "miscellaneous.webp",
-  salaah: "salaah.webp",
+const CATEGORY_THUMBNAIL_MAP: Record<string, string> = {
+  // Exact matches
+  "jumuah": "01iHilalJumuah.webp",
+  "morning program": "02iHilalMorning.webp",
+  "morning": "02iHilalMorning.webp",
+  "special program": "03iHilalSpecial.webp",
+  "special": "03iHilalSpecial.webp",
+  "nikah collection": "04iHilalNikah.webp",
+  "nikah": "04iHilalNikah.webp",
+  "shubguzari": "05iHilalShubguzari.webp",
+  "ramadaan": "06iHilalRamadaan.webp",
+  "ramadan": "06iHilalRamadaan.webp",
+  "taraweeh": "07iHilalTaraweeh.webp",
+  "jalsa collection": "08iHilalJalsa.webp",
+  "jalsa": "08iHilalJalsa.webp",
+  "miscellaneous": "09iHilalMiscellaneous.webp",
 };
 
 export const getCategoryThumbnail = (value: string | undefined) => {
-  const normalized = (value ?? "")
-    .toLowerCase()
-    .replace(/\b20\d{2}\b/g, "")
-    .trim();
-  const key = normalized.replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-  const file =
-    CATEGORY_THUMBNAIL_FILES[normalized] ||
-    CATEGORY_THUMBNAIL_FILES[key] ||
-    CATEGORY_THUMBNAIL_FILES.miscellaneous;
-  return `/audio/iHilal_webp/${file}`;
+  if (!value) return `/audio/iHilal_webp/09iHilalMiscellaneous.webp`;
+  
+  const normalized = value.toLowerCase().trim();
+  
+  // Direct match
+  if (CATEGORY_THUMBNAIL_MAP[normalized]) {
+    return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[normalized]}`;
+  }
+  
+  // Partial match (check if any key is contained in the value)
+  for (const [key, file] of Object.entries(CATEGORY_THUMBNAIL_MAP)) {
+    if (normalized.includes(key)) {
+      return `/audio/iHilal_webp/${file}`;
+    }
+  }
+  
+  // Default fallback
+  return `/audio/iHilal_webp/09iHilalMiscellaneous.webp`;
 };
 
 // Scan interval options

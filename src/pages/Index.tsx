@@ -405,12 +405,12 @@ const Index = () => {
           {/* Quick Stats - Only show on dashboard */}
           {showDashboard && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4 mb-6 md:mb-8">
-              <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" />
-              <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" />
-              <StatsCard title="Review" value={counts.review} icon={Eye} status="review" />
-              <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" />
-              <StatsCard title="Mega" value={backupCount} icon={HardDrive} status="backup" />
-              <StatsCard title="Errors" value={publishErrorCount} icon={AlertCircle} status="error" />
+              <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" onClick={() => setActiveTab("pending")} />
+              <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" onClick={() => setActiveTab("processing")} />
+              <StatsCard title="Review" value={counts.review} icon={Eye} status="review" onClick={() => setActiveTab("review")} />
+              <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" onClick={() => setActiveTab("published")} />
+              <StatsCard title="Mega" value={backupCount} icon={HardDrive} status="backup" onClick={() => setActiveTab("published")} />
+              <StatsCard title="Errors" value={publishErrorCount} icon={AlertCircle} status="error" onClick={() => setActiveTab("published")} />
             </div>
           )}
 
