@@ -172,7 +172,7 @@ const embedMetadataBridge = () => ({
         }
 
         // Embed metadata
-        const result = await embedMetadataIntoAudio(
+        const result: any = await embedMetadataIntoAudio(
           audioBuffer,
           metadata,
           artworkBuffer
