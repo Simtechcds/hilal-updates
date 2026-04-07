@@ -137,7 +137,7 @@ const embedMetadataBridge = () => ({
       try {
         const form = new multiparty.Form();
         
-        const { fields, files } = await new Promise((resolve, reject) => {
+        const { fields, files } = await new Promise<any>((resolve, reject) => {
           form.parse(req, (err, fields, files) => {
             if (err) reject(err);
             else resolve({ fields, files });
@@ -172,7 +172,7 @@ const embedMetadataBridge = () => ({
         }
 
         // Embed metadata
-        const result = await embedMetadataIntoAudio(
+        const result: any = await embedMetadataIntoAudio(
           audioBuffer,
           metadata,
           artworkBuffer

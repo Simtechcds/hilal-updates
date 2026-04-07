@@ -619,7 +619,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
         ...result,
         items: result.items.map((item) => ({
           ...item,
-          state: hasExistingAudioMatch(item, existingMatchRecords) ? "duplicate" : "new",
+          state: hasExistingAudioMatch(item, existingMatchRecords) ? "duplicate" as const : "new" as const,
         })),
       })),
     [existingMatchRecords, scanResults],

@@ -370,8 +370,8 @@ export function buildLiveMasjidAudioUrl(
 
   const [year, month, day] = datePart.split("-").map(Number);
   const weekday = weekdayFormatter.format(new Date(Date.UTC(year, month - 1, day)));
-  const compactDate = datePart.replaceAll("-", "");
-  const compactTime = timePart.replaceAll(":", "");
+  const compactDate = datePart.split("-").join("");
+  const compactTime = timePart.split(":").join("");
   const cdnBaseUrl = source.cdnBaseUrl.replace(/\/$/, "");
 
   return `${cdnBaseUrl}/${source.slug}-${compactDate}-${weekday}-${compactTime}.mp3`;
