@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Temporary files
+data/temp
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

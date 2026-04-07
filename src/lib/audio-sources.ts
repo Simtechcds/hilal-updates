@@ -220,18 +220,51 @@ Date (Africa/Johannesburg)SizeDurationGet
 2026-04-06 05:45:248.58 MB00:29:58
 2026-04-06 12:16:131.56 MB00:05:27
 2026-04-06 12:30:223.27 MB00:09:32
+2026-04-07 05:45:308.25 MB00:28:50
+2026-04-07 12:16:201.42 MB00:04:58
+2026-04-07 12:31:152.89 MB00:10:06
+2026-04-07 16:46:151.68 MB00:04:54
+2026-04-07 17:01:082.95 MB00:10:19
+2026-04-07 17:54:284.12 MB00:12:01
+2026-04-07 19:21:051.19 MB00:04:09
+2026-04-07 19:31:183.94 MB00:11:29
 `;
 
 const MASJID_SITE_FALLBACK_ITEMS: SourceScanItem[] = [
   {
+    id: "masjid-site-fajr-2026-04-07",
+    title: "Fajr • 07 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-fajr-2026-04-06",
+    title: "Fajr • 06 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/06-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-fajr-2026-04-05",
+    title: "Fajr • 05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+  },
+  {
     id: "masjid-site-fajr-2026-04-03",
-    title: "Fajr • 03-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    title: "Fajr • 03 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/03-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
   },
   {
     id: "masjid-site-fajr-2026-04-02",
-    title: "Fajr • 02-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    title: "Fajr • 02 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/02-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-fajr-2026-04-01",
+    title: "Fajr • 01 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/01-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-fajr-2026-03-31",
+    title: "Fajr • 31 March 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/31-March-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
   },
   {
     id: "masjid-site-jumuah-2026-04-03",
@@ -242,11 +275,6 @@ const MASJID_SITE_FALLBACK_ITEMS: SourceScanItem[] = [
     id: "masjid-site-special-2026-03-21",
     title: "Special • 21-March-2026-Eid-Ul-Fitr-Gah-Moulana-A.S-Khatani.mp3",
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/21-March-2026-Eid-Ul-Fitr-Gah-Moulana-A.S-Khatani.mp3",
-  },
-  {
-    id: "masjid-site-special-2026-02-03",
-    title: "Special • 03-February-2026-Laylatul-Baraah-Moulana-A.S-Khatani.mp3",
-    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/02/03-February-2026-Laylatul-Baraah-Moulana-A.S-Khatani.mp3",
   },
 ];
 

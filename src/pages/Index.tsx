@@ -13,6 +13,7 @@ import { PublishedContent } from "@/components/dashboard/PublishedContent";
 import { NotificationsContent } from "@/components/dashboard/NotificationsContent";
 import { HelpContent } from "@/components/dashboard/HelpContent";
 import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
+import { detectAudioBitrate } from "@/lib/audio-utils";
 import { usePendingItems } from "@/hooks/use-pending-items";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -89,7 +90,7 @@ const Index = () => {
   }, []);
 
   // Handle "Process Now" from AudioCard
-  const handleProcessItem = useCallback((id: number | string, metadata?: PendingMetadataDraft) => {
+  const handleProcessItem = useCallback(async (id: number | string, metadata?: PendingMetadataDraft) => {
     const itemToProcess = pendingItems.find((item) => String(item.id) === String(id));
     if (!itemToProcess) return;
 
@@ -140,27 +141,31 @@ const Index = () => {
 
       // When done, move to review
       if (currentProgress === 100) {
-        setTimeout(() => {
-          setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
-          setReviewItems((prev) => [
-            ...prev,
-            {
-              id: itemToProcess.id,
-              title: updatedTitle,
-              artist: metadata?.speaker || "Unknown Speaker",
-              album: metadata?.album || "Unknown Album",
-              year: metadata?.year || new Date().getFullYear().toString(),
-              genre: metadata?.genre || "Lecture",
-              bitrate: "128kbps",
-              duration: itemToProcess.duration,
-              currentTime: "0:00",
-              audioUrl: itemToProcess.audioUrl,
-            },
-          ]);
-          toast.success("Processing Complete", {
-            description: `${updatedTitle} is ready for review.`,
-          });
-        }, 500);
+        // Detect actual bitrate from audio file
+        detectAudioBitrate(itemToProcess.audioUrl).then((detectedBitrate) => {
+          setTimeout(() => {
+            setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
+            setReviewItems((prev) => [
+              ...prev,
+              {
+                id: itemToProcess.id,
+                title: updatedTitle,
+                artist: metadata?.speaker || "Unknown Speaker",
+                album: metadata?.album || "Unknown Album",
+                year: metadata?.year || new Date().getFullYear().toString(),
+                genre: metadata?.genre || "Lecture",
+                bitrate: detectedBitrate,
+                duration: itemToProcess.duration,
+                currentTime: "0:00",
+                audioUrl: itemToProcess.audioUrl,
+              },
+            ]);
+            toast.success("Processing Complete", {
+              description: `${updatedTitle} is ready for review. Check the Review tab to approve and publish.`,
+              duration: 5000,
+            });
+          }, 500);
+        });
       }
     }, 800);
   }, [pendingItems, removePendingItem]);
@@ -221,11 +226,25 @@ const Index = () => {
       const reviewId = String(id);
 
       if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
-        toast.error("Publishing disabled", {
+        toast.error("Publishing Disabled", {
           description: "Enable Cloud Drive or Podcast in Settings before publishing.",
+          duration: 5000,
         });
         return;
       }
+
+      if (!audioUrl) {
+        toast.error("Audio URL Missing", {
+          description: "Cannot publish without a valid audio file. Please scan for real audio from configured sources.",
+          duration: 6000,
+        });
+        return;
+      }
+
+      // Show loading toast
+      const loadingToast = toast.loading("Publishing...", {
+        description: `Preparing ${metadata.title} for publishing`,
+      });
 
       try {
         const response = await fetch("/api/local-publish", {
@@ -265,17 +284,42 @@ const Index = () => {
           publishDestinations.podcastEnabled ? "Podcast" : null,
         ].filter(Boolean);
 
-        toast.success("Published", {
-          description: `${metadata.title} was sent to ${destinations.join(" and ")}.`,
+        // Dismiss loading toast
+        toast.dismiss(loadingToast);
+
+        // Show success toast with details
+        toast.success("Published Successfully", {
+          description: `${metadata.title} was published to ${destinations.join(" and ")}. Check the Published tab for details.`,
+          duration: 6000,
         });
       } catch (error) {
-        toast.error("Publish failed", {
-          description: error instanceof Error ? error.message : "Unable to reach the local publish worker.",
+        // Dismiss loading toast
+        toast.dismiss(loadingToast);
+        
+        // Show detailed error toast
+        const errorMsg = error instanceof Error ? error.message : "Unable to reach the local publish worker.";
+        toast.error("Publish Failed", {
+          description: `${metadata.title}: ${errorMsg}`,
+          duration: 8000,
         });
       }
     },
     [cloudDriveConfig, podcastFeedConfig, publishDestinations],
   );
+
+  const handleDeletePublished = useCallback((item: PublishRecord) => {
+    setPublishedItems((prev) => {
+      const updated = prev.filter((record) => record.id !== item.id);
+      persistPublishHistory(updated);
+      return updated;
+    });
+    
+    toast.success("Deleted", {
+      description: `${item.title} removed from published records.`,
+      duration: 4000,
+    });
+  }, []);
+
   const handleRetryPublish = useCallback(
     async (item: PublishRecord) => {
       setRetryingPublishId(item.id);
@@ -288,6 +332,10 @@ const Index = () => {
         );
         persistPublishHistory(updated);
         return updated;
+      });
+
+      const loadingToast = toast.loading("Retrying Publish...", {
+        description: `Attempting to republish ${item.title}`,
       });
 
       try {
@@ -336,8 +384,12 @@ const Index = () => {
           return updated;
         });
 
-        toast.success("Publish retried", {
-          description: `${item.title} was retried for ${item.destination === "cloudDrive" ? "Cloud Drive" : "Podcast"}.`,
+        toast.dismiss(loadingToast);
+        
+        const destName = item.destination === "cloudDrive" ? "Cloud Drive" : "Podcast";
+        toast.success("Retry Successful", {
+          description: `${item.title} was successfully republished to ${destName}.`,
+          duration: 5000,
         });
       } catch (error) {
         setPublishedItems((prev) => {
@@ -354,8 +406,12 @@ const Index = () => {
           return updated;
         });
 
-        toast.error("Retry failed", {
-          description: error instanceof Error ? error.message : "Unable to retry publishing.",
+        toast.dismiss(loadingToast);
+        
+        const errorMsg = error instanceof Error ? error.message : "Unable to retry publishing.";
+        toast.error("Retry Failed", {
+          description: `${item.title}: ${errorMsg}`,
+          duration: 8000,
         });
       } finally {
         setRetryingPublishId(null);
@@ -384,7 +440,7 @@ const Index = () => {
       {/* Sidebar */}
       <Sidebar 
         activeTab={activeTab} 
-        onTabChange={setActiveTab} 
+        onTabChange={(tab) => setActiveTab(tab as TabId)} 
         counts={counts}
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
@@ -445,6 +501,7 @@ const Index = () => {
                 items={publishedItems}
                 retryingItemId={retryingPublishId}
                 onRetryPublish={handleRetryPublish}
+                onDeletePublished={handleDeletePublished}
               />
             </div>
           )}
@@ -497,6 +554,7 @@ const Index = () => {
                     key={String(item.id ?? item.title)}
                     {...item}
                     canApprovePublish={canApprovePublish}
+                    publishDestinations={publishDestinations}
                     onApprovePublish={handleApprovePublish}
                     onReject={(id) => {
                       setReviewItems((prev) => prev.filter((it) => String(it.id ?? it.title) !== String(id)));

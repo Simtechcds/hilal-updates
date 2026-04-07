@@ -1,0 +1,26 @@
+{
+  "jobId": "pub_1775604116758_cloud",
+  "destination": "cloudDrive",
+  "status": "queued",
+  "createdAt": "2026-04-07T23:21:56.758Z",
+  "approvedAt": "2026-04-07T23:21:56.758Z",
+  "sourceItem": {
+    "id": "masjid-site:masjid-site-fajr-2026-04-07",
+    "source": "Review Queue",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3"
+  },
+  "metadata": {
+    "title": "Fajr • 07 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    "speaker": "Unknown Speaker",
+    "category": "Morning",
+    "album": "Morning",
+    "year": "2026",
+    "genre": "Lecture",
+    "bitrate": "Unknown"
+  },
+  "archive": {
+    "provider": "MEGA",
+    "shareUrl": "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw",
+    "archiveFolder": "/IHILAL"
+  }
+}

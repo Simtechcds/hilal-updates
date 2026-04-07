@@ -2,6 +2,8 @@ export type CloudDriveConfig = {
   provider: string;
   shareUrl: string;
   archiveFolder: string;
+  email: string;
+  password: string;
 };
 
 export type PodcastFeedConfig = {
@@ -20,6 +22,8 @@ export const defaultCloudDriveConfig: CloudDriveConfig = {
   provider: "MEGA",
   shareUrl: "https://mega.nz/folder/pgdylAqC#rDkFm-2q47L3LZujtOkw1w",
   archiveFolder: "/Masjid Audio Archive",
+  email: "",
+  password: "",
 };
 
 export const defaultPodcastFeedConfig: PodcastFeedConfig = {

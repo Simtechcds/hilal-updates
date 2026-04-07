@@ -192,7 +192,9 @@ const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) 
   formData.append("episode_type", "full");
   formData.append("shownotes", payload.metadata.notes || payload.metadata.title);
   formData.append("summary", payload.metadata.notes || payload.metadata.title);
-  formData.append("status", job.publishing?.episodeStatus ?? "draft");
+  // Captivate expects capitalized status values: Draft, Published, Scheduled, etc.
+  const episodeStatus = job.publishing?.episodeStatus ?? "draft";
+  formData.append("status", episodeStatus.charAt(0).toUpperCase() + episodeStatus.slice(1));
   formData.append("author", payload.defaults.author ?? "");
   formData.append("explicit", String(Boolean(payload.defaults.explicit)));
   formData.append("link", payload.defaults.websiteUrl ?? "");

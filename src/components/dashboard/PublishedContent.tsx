@@ -1,4 +1,4 @@
-import { Cloud, ExternalLink, FileJson, RefreshCw, Rss, Search, Copy, Check } from "lucide-react";
+import { Cloud, ExternalLink, FileJson, RefreshCw, Rss, Search, Copy, Check, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
@@ -11,12 +11,7 @@ type PublishedContentProps = {
   items: PublishRecord[];
   retryingItemId?: string | null;
   onRetryPublish: (item: PublishRecord) => void;
-};
-
-type PublishedContentProps = {
-  items: PublishRecord[];
-  retryingItemId?: string | null;
-  onRetryPublish: (item: PublishRecord) => void;
+  onDeletePublished?: (item: PublishRecord) => void;
 };
 
 const statusStyles: Record<string, string> = {
@@ -53,10 +48,12 @@ const PublishedItemCard = ({
   item,
   retryingItemId,
   onRetryPublish,
+  onDeletePublished,
 }: {
   item: PublishRecord;
   retryingItemId?: string | null;
   onRetryPublish: (item: PublishRecord) => void;
+  onDeletePublished?: (item: PublishRecord) => void;
 }) => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -127,7 +124,7 @@ const PublishedItemCard = ({
             href={item.targetUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold text-inherit"
+            className="inline-flex items-center gap-1 rounded-full border border-green-600/30 bg-green-600/10 px-3 py-1 text-xs font-semibold text-green-700 hover:bg-green-600/20"
           >
             Open Target
             <ExternalLink className="h-3 w-3" />
@@ -140,15 +137,28 @@ const PublishedItemCard = ({
           onClick={() => onRetryPublish(item)}
           disabled={retryingItemId === item.id}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${retryingItemId === item.id ? "animate-spin" : ""}`} />
-          {retryingItemId === item.id ? "Retrying..." : "Retry Publish"}
+          <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${retryingItemId === item.id ? "animate-spin" : ""}`} />
+          {retryingItemId === item.id ? "Retrying..." : "Retry"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="rounded-full border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 hover:text-red-800"
+          onClick={() => {
+            if (confirm(`Delete "${item.title}" from published records?\n\nThis will only remove it from the dashboard, not from the actual destination.`)) {
+              onDeletePublished?.(item);
+            }
+          }}
+        >
+          <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+          Delete
         </Button>
       </div>
     </div>
   );
 };
 
-export const PublishedContent = ({ items, retryingItemId, onRetryPublish }: PublishedContentProps) => {
+export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDeletePublished }: PublishedContentProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -245,72 +255,138 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish }: Publ
         </div>
       </div>
 
-      <div className="glass-card">
-        <h2 className="mb-5 font-semibold text-foreground">Export Summary</h2>
+      {/* Stats Cards - Dashboard Style */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        {/* Podcast Feed Card */}
+        <div className="glass-card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="rounded-2xl bg-violet-500/10 p-3 text-violet-700">
+              <Rss className="h-6 w-6" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-semibold text-foreground">Podcast Feed</h3>
+              <p className="text-sm text-muted-foreground">Captivate episodes</p>
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-bold text-foreground">{podcastItems.length}</div>
+              <div className="text-xs text-muted-foreground">published</div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold border",
+              podcastItems.length > 0 
+                ? "bg-green-500/15 text-green-700 border-green-500/30" 
+                : "bg-slate-100 text-slate-600 border-slate-300/50"
+            )}>
+              <div className={cn("w-2 h-2 rounded-full", podcastItems.length > 0 ? "bg-green-600 animate-pulse" : "bg-slate-400")} />
+              {podcastItems.length > 0 ? "Active" : "No items"}
+            </span>
+            {podcastItems.length > 0 && (
+              <span className="text-muted-foreground">
+                Latest: {new Date(podcastItems[0].publishedAt).toLocaleDateString()}
+              </span>
+            )}
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {cloudItems.length === 0 ? (
-            <EmptyStatePanel
-              icon={Cloud}
-              title="Drive Archive"
-              description="No exported archive files yet."
-              detail="Approved and exported audio files will appear here once the publishing flow is active."
-            />
-          ) : (
-            <div className="rounded-3xl border border-border/60 bg-background/90 p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-full bg-sky-500/10 p-3 text-sky-700">
-                  <Cloud className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-foreground">Drive Archive</h3>
-                  <p className="text-sm text-muted-foreground">{cloudItems.length} exported item{cloudItems.length > 1 ? "s" : ""}</p>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {cloudItems.slice(0, 3).map((item) => (
-                  <PublishedItemCard
-                    key={item.id}
-                    item={item}
-                    retryingItemId={retryingItemId}
-                    onRetryPublish={onRetryPublish}
-                  />
-                ))}
-              </div>
+        {/* Cloud Drive Card */}
+        <div className="glass-card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="rounded-2xl bg-sky-500/10 p-3 text-sky-700">
+              <Cloud className="h-6 w-6" />
             </div>
-          )}
-          {podcastItems.length === 0 ? (
-            <EmptyStatePanel
-              icon={Rss}
-              title="Podcast Feed"
-              description="No published feed items yet."
-              detail="The latest published episode and feed activity will show here after your first successful publish."
-            />
-          ) : (
-            <div className="rounded-3xl border border-border/60 bg-background/90 p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-full bg-violet-500/10 p-3 text-violet-700">
-                  <Rss className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-foreground">Podcast Feed</h3>
-                  <p className="text-sm text-muted-foreground">{podcastItems.length} published item{podcastItems.length > 1 ? "s" : ""}</p>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {podcastItems.slice(0, 3).map((item) => (
-                  <PublishedItemCard
-                    key={item.id}
-                    item={item}
-                    retryingItemId={retryingItemId}
-                    onRetryPublish={onRetryPublish}
-                  />
-                ))}
-              </div>
+            <div className="flex-1">
+              <h3 className="font-semibold text-foreground">Cloud Drive</h3>
+              <p className="text-sm text-muted-foreground">MEGA archive</p>
             </div>
-          )}
+            <div className="text-right">
+              <div className="text-2xl font-bold text-foreground">{cloudItems.length}</div>
+              <div className="text-xs text-muted-foreground">exported</div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold border",
+              cloudItems.length > 0 
+                ? "bg-green-500/15 text-green-700 border-green-500/30" 
+                : "bg-slate-100 text-slate-600 border-slate-300/50"
+            )}>
+              <div className={cn("w-2 h-2 rounded-full", cloudItems.length > 0 ? "bg-green-600 animate-pulse" : "bg-slate-400")} />
+              {cloudItems.length > 0 ? "Active" : "No items"}
+            </span>
+            {cloudItems.length > 0 && (
+              <span className="text-muted-foreground">
+                Latest: {new Date(cloudItems[0].publishedAt).toLocaleDateString()}
+              </span>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Podcast Feed Items - Stacked Vertically */}
+      {podcastItems.length > 0 && (
+        <div className="glass-card mb-4">
+          <div className="flex items-center gap-3 mb-4 pb-3 border-b border-border/30">
+            <div className="rounded-full bg-violet-500/10 p-2 text-violet-700">
+              <Rss className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-foreground">Podcast Feed Items</h3>
+              <p className="text-xs text-muted-foreground">{podcastItems.length} published episode{podcastItems.length > 1 ? "s" : ""}</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {podcastItems.map((item) => (
+              <PublishedItemCard
+                key={item.id}
+                item={item}
+                retryingItemId={retryingItemId}
+                onRetryPublish={onRetryPublish}
+                onDeletePublished={onDeletePublished}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Cloud Drive Items - Stacked Below */}
+      {cloudItems.length > 0 && (
+        <div className="glass-card mb-4">
+          <div className="flex items-center gap-3 mb-4 pb-3 border-b border-border/30">
+            <div className="rounded-full bg-sky-500/10 p-2 text-sky-700">
+              <Cloud className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-foreground">Cloud Drive Items</h3>
+              <p className="text-xs text-muted-foreground">{cloudItems.length} exported file{cloudItems.length > 1 ? "s" : ""}</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {cloudItems.map((item) => (
+              <PublishedItemCard
+                key={item.id}
+                item={item}
+                retryingItemId={retryingItemId}
+                onRetryPublish={onRetryPublish}
+                onDeletePublished={onDeletePublished}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {podcastItems.length === 0 && cloudItems.length === 0 && (
+        <div className="glass-card">
+          <EmptyStatePanel
+            icon={Rss}
+            title="No Published Items"
+            description="No published content yet."
+            detail="Approved and published audio files will appear here once the publishing flow is active."
+          />
+        </div>
+      )}
 
       <div className="glass-card mt-4 bg-background/95 shadow-lg backdrop-blur-xl">
         <div className="mb-3">

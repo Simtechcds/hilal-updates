@@ -1,0 +1,28 @@
+{
+  "jobId": "pub_1775603245588_07-april-2026-morning-discourses-moulana-a-s-khatani",
+  "status": "queued",
+  "createdAt": "2026-04-07T23:07:25.588Z",
+  "approvedAt": "2026-04-07T23:07:25.588Z",
+  "sourceItem": {
+    "id": "masjid-site:masjid-site-fajr-2026-04-07",
+    "source": "Review Queue",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "duration": "00:00:00",
+    "size": "Unknown"
+  },
+  "metadata": {
+    "title": "07 April 2026 - Morning Discourses - Moulana A.S Khatani",
+    "artist": "Moulana A.S Khatani",
+    "album": "Morning",
+    "category": "Morning",
+    "year": "2026",
+    "genre": "Lecture"
+  },
+  "publishing": {
+    "provider": "captivate",
+    "publishMode": "immediate",
+    "episodeStatus": "draft",
+    "shouldTagAudioBeforeUpload": true,
+    "shouldEmbedArtwork": true
+  }
+}

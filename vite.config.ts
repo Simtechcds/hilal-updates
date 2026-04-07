@@ -5,6 +5,10 @@ import { componentTagger } from "lovable-tagger";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
 import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
+import { embedMetadataIntoAudio } from "./worker/embed-metadata-service.js";
+import { testMegaCredentials } from "./worker/mega-upload-service.js";
+import { getMegaRuntimeConfig, validateMegaRuntime } from "./worker/mega-runtime.js";
+import multiparty from "multiparty";
 
 const readRequestBody = async (request: NodeJS.ReadableStream) => {
   const chunks: Buffer[] = [];
@@ -60,8 +64,14 @@ const publishRuntimeBridge = () => ({
         const requestUrl = new URL(req.url ?? "/api/publish-runtime", "http://127.0.0.1");
         const shouldValidate = requestUrl.searchParams.get("validate") === "1";
         const runtime = shouldValidate
-          ? { captivate: await validateCaptivateRuntime() }
-          : await readPublishBridgeRuntime();
+          ? { 
+              captivate: await validateCaptivateRuntime(),
+              mega: validateMegaRuntime(),
+            }
+          : { 
+              ...await readPublishBridgeRuntime(),
+              mega: validateMegaRuntime(),
+            };
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ ok: true, ...runtime }));
@@ -115,6 +125,117 @@ const megaScanBridge = () => ({
   },
 });
 
+const embedMetadataBridge = () => ({
+  name: "embed-metadata-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/embed-metadata", async (req, res, next) => {
+      if (req.method !== "POST") {
+        next();
+        return;
+      }
+
+      try {
+        const form = new multiparty.Form();
+        
+        const { fields, files } = await new Promise((resolve, reject) => {
+          form.parse(req, (err, fields, files) => {
+            if (err) reject(err);
+            else resolve({ fields, files });
+          });
+        });
+
+        // Extract metadata from fields
+        const metadata = {
+          title: fields.title?.[0],
+          artist: fields.artist?.[0],
+          album: fields.album?.[0],
+          year: fields.year?.[0],
+          genre: fields.genre?.[0],
+          category: fields.category?.[0],
+        };
+
+        // Get audio file
+        const audioFile = files.audio?.[0];
+        if (!audioFile) {
+          throw new Error("No audio file provided");
+        }
+
+        // Read audio buffer
+        const fs = await import("fs");
+        const audioBuffer = await fs.promises.readFile(audioFile.path);
+
+        // Get artwork if provided
+        let artworkBuffer = null;
+        const artworkFile = files.artwork?.[0];
+        if (artworkFile) {
+          artworkBuffer = await fs.promises.readFile(artworkFile.path);
+        }
+
+        // Embed metadata
+        const result = await embedMetadataIntoAudio(
+          audioBuffer,
+          metadata,
+          artworkBuffer
+        );
+
+        // Clean up temp files
+        await fs.promises.unlink(audioFile.path);
+        if (artworkFile) {
+          await fs.promises.unlink(artworkFile.path);
+        }
+
+        // Send the tagged audio file with bitrate info in headers
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "audio/mpeg");
+        res.setHeader("Content-Disposition", `attachment; filename="${metadata.title || 'audio'}.mp3"`);
+        if (result.bitrate) {
+          res.setHeader("X-Audio-Bitrate", result.bitrate.toString());
+        }
+        res.end(result.audioBuffer);
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
+const testMegaCredentialsBridge = () => ({
+  name: "test-mega-credentials-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/test-mega-credentials", async (req, res, next) => {
+      if (req.method !== "POST") {
+        next();
+        return;
+      }
+
+      try {
+        const payload = await readRequestBody(req);
+        const result = await testMegaCredentials(payload.email, payload.password);
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            success: false,
+            message: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
@@ -126,6 +247,8 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && localPublishBridge(),
     mode === "development" && publishRuntimeBridge(),
     mode === "development" && megaScanBridge(),
+    mode === "development" && embedMetadataBridge(),
+    mode === "development" && testMegaCredentialsBridge(),
   ].filter(Boolean),
   resolve: {
     alias: {

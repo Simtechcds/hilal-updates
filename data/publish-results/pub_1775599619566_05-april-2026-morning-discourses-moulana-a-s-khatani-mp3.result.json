@@ -1,0 +1,67 @@
+{
+  "jobId": "pub_1775599619566_05-april-2026-morning-discourses-moulana-a-s-khatani-mp3",
+  "status": "published",
+  "publishedAt": "2026-04-07T22:07:10.000Z",
+  "provider": "captivate",
+  "feedUrl": "https://feeds.captivate.fm/morning-program/",
+  "routeId": "morning-program",
+  "matchedBy": "feed",
+  "sourceJobFile": "data/publish-jobs/pub_1775599619566_05-april-2026-morning-discourses-moulana-a-s-khatani-mp3.json",
+  "episode": {
+    "providerEpisodeId": "b8e7f118-f4f1-4622-a91a-276d6eca2ce4",
+    "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "artworkUrl": "/audio/iHilal_webp/02iHilalMorning.webp"
+  },
+  "tagging": {
+    "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+    "artist": "Moulana A.S Khatani",
+    "album": "Morning",
+    "category": "Morning",
+    "year": "2026",
+    "genre": "Lecture",
+    "thumbnail": "/audio/iHilal_webp/02iHilalMorning.webp"
+  },
+  "publishRequest": {
+    "provider": "captivate",
+    "authentication": {
+      "userId": "403cdcb2-e24d-48b7-b9b2-8cdaf3430e39",
+      "apiKey": "RCOnaw4VMyRYclF9vVaI02EDC3xlQaqPFLRvTsDk"
+    },
+    "feedUrl": "https://feeds.captivate.fm/morning-program/",
+    "defaults": {
+      "author": "Musjid Al Hilal",
+      "source": "iHilal",
+      "genre": "Lecture",
+      "language": "en",
+      "websiteUrl": "https://www.ihilal.durban",
+      "producedBy": "Simtech Productions",
+      "publishStatus": "immediate",
+      "explicit": false
+    },
+    "sourceItem": {
+      "id": "masjid-site:masjid-site-fajr-2026-04-05",
+      "source": "Review Queue",
+      "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+      "duration": "00:00:00",
+      "size": "Unknown"
+    },
+    "metadata": {
+      "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
+      "artist": "Moulana A.S Khatani",
+      "album": "Morning",
+      "category": "Morning",
+      "year": "2026",
+      "genre": "Lecture",
+      "thumbnail": "/audio/iHilal_webp/02iHilalMorning.webp"
+    },
+    "publishing": {
+      "provider": "captivate",
+      "publishMode": "immediate",
+      "episodeStatus": "draft",
+      "shouldTagAudioBeforeUpload": true,
+      "shouldEmbedArtwork": true
+    }
+  },
+  "updatedAt": "2026-04-07T22:07:12.489Z"
+}

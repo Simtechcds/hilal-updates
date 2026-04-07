@@ -1,14 +1,14 @@
 {
   "jobId": "pub_2026_04_06_0001",
   "status": "dry-run",
-  "publishedAt": "2026-04-06T21:13:29.190Z",
+  "publishedAt": "2026-04-07T21:20:21.975Z",
   "provider": "captivate",
   "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
   "routeId": "miscellaneous",
   "matchedBy": "feed",
   "sourceJobFile": "data/publish-jobs/example-approved-audio.json",
   "episode": {
-    "providerEpisodeId": "captivate_pub_2026_04_06_0001_1775510009190",
+    "providerEpisodeId": "captivate_pub_2026_04_06_0001_1775596821974",
     "title": "Dhuhr Salaah 4 Apr 26",
     "audioUrl": "https://cdn.example.com/audio/dhuhr-salaah-4-apr-26.mp3",
     "artworkUrl": "/audio/iHilal_webp/09iHilalMiscellaneous.webp"
@@ -25,8 +25,8 @@
   "publishRequest": {
     "provider": "captivate",
     "authentication": {
-      "userId": "dry-run-user",
-      "apiKey": "dry-run-key"
+      "userId": "403cdcb2-e24d-48b7-b9b2-8cdaf3430e39",
+      "apiKey": "RCOnaw4VMyRYclF9vVaI02EDC3xlQaqPFLRvTsDk"
     },
     "feedUrl": "https://feeds.captivate.fm/miscellaneous/",
     "defaults": {
@@ -64,5 +64,5 @@
       "shouldEmbedArtwork": true
     }
   },
-  "updatedAt": "2026-04-06T21:13:29.190Z"
+  "updatedAt": "2026-04-07T21:20:21.976Z"
 }

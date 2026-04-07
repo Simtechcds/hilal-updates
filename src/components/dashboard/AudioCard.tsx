@@ -137,17 +137,17 @@ export const AudioCard = ({
   return (
     <>
       <div className="glass-card group">
-        <div className="flex items-start gap-4">
-        <div className={cn("p-3 rounded-xl shrink-0", styles.badge)}>
-          <Music className="h-5 w-5" />
+        <div className="flex items-start gap-3 sm:gap-4">
+        <div className={cn("p-2.5 sm:p-3 rounded-xl shrink-0", styles.badge)}>
+          <Music className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
         
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <div className="min-w-0">
-              <h3 className="font-medium text-foreground truncate">{displayTitle}</h3>
+          <div className="flex items-start justify-between gap-2 sm:gap-3 mb-1.5 sm:mb-2">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-medium text-sm sm:text-base text-foreground line-clamp-2 sm:truncate">{displayTitle}</h3>
               {isPending && (pendingMetadata.category || pendingMetadata.speaker) && (
-                <p className="mt-1 truncate text-xs text-muted-foreground">
+                <p className="mt-0.5 sm:mt-1 truncate text-[11px] sm:text-xs text-muted-foreground">
                   {[pendingMetadata.category, pendingMetadata.speaker].filter(Boolean).join(" • ")}
                 </p>
               )}
@@ -155,17 +155,17 @@ export const AudioCard = ({
             <StatusBadge status={status} className="shrink-0" />
           </div>
           
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mb-3">
-            <span className="flex items-center gap-1.5">
-              <FolderOpen className="h-3.5 w-3.5" />
-              {source}
+          <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-0.5 sm:gap-y-1 text-xs sm:text-sm text-muted-foreground mb-2 sm:mb-3">
+            <span className="flex items-center gap-1">
+              <FolderOpen className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              <span className="truncate max-w-[100px] sm:max-w-none">{source}</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1">
+              <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {duration}
             </span>
-            <span className="flex items-center gap-1.5">
-              <HardDrive className="h-3.5 w-3.5" />
+            <span className="hidden sm:flex items-center gap-1">
+              <HardDrive className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {size}
             </span>
           </div>
@@ -186,48 +186,49 @@ export const AudioCard = ({
             </div>
           ) : (
             <>
-              <p className="text-xs text-muted-foreground mb-3">
+              <p className="text-[11px] sm:text-xs text-muted-foreground mb-2 sm:mb-3">
                 Detected {detectedTime}
               </p>
               
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
                 {isPending ? (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="rounded-lg gap-1.5 h-8 border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 hover:text-blue-800"
+                    className="rounded-lg gap-1 sm:gap-1.5 h-8 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3 border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 hover:text-blue-800"
                     onClick={() => setMetadataOpen(true)}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                    View / Edit Metadata
+                    <Pencil className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline">View / Edit Metadata</span>
+                    <span className="sm:hidden">Edit</span>
                   </Button>
                 ) : (
                   <Button 
                     size="sm" 
                     variant="outline" 
-                    className={cn("rounded-lg gap-1.5 h-8", BUTTON_STYLES.softSlate)}
+                    className={cn("rounded-lg gap-1 sm:gap-1.5 h-8 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3", BUTTON_STYLES.softSlate)}
                     onClick={handlePreview}
                   >
-                    <Eye className="h-3.5 w-3.5" />
+                    <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     Preview
                   </Button>
                 )}
                 <Button 
                   size="sm" 
-                  className={cn("rounded-lg gap-1.5 h-8", BUTTON_STYLES.polishedPrimary)}
+                  className={cn("rounded-lg gap-1 sm:gap-1.5 h-8 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3", BUTTON_STYLES.polishedPrimary)}
                   onClick={handleProcess}
                 >
-                  <Play className="h-3.5 w-3.5" />
+                  <Play className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   {status === "pending" ? "Process Now" : status === "review" ? "Approve" : "Play"}
                 </Button>
                 {isPending && (
                   <Button 
                     size="sm" 
                     variant="outline" 
-                    className="rounded-lg gap-1.5 h-8 border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
+                    className="rounded-lg gap-1 sm:gap-1.5 h-8 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3 border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
                     onClick={handleIgnore}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     Ignore
                   </Button>
                 )}

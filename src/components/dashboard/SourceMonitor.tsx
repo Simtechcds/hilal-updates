@@ -497,10 +497,18 @@ const hasExistingAudioMatch = (item: SourceScanItem, existingMatchRecords: Exist
         (existingValue.length >= 18 && existingValue.includes(candidate)),
       );
 
+      // If there's a variant match (similar title), also check if dates match
+      // This prevents marking different recordings with same title but different dates as duplicates
       if (hasVariantMatch) {
+        // If we have date information for both items, they must match
+        if (sourceDateToken && existingRecord.dateToken) {
+          return sourceDateToken === existingRecord.dateToken;
+        }
+        // If no date info available, consider it a match based on title alone
         return true;
       }
 
+      // Fallback: match by speaker + date combination
       return Boolean(
         sourceSpeakerToken &&
         sourceDateToken &&

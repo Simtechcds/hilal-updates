@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle, HardDrive, Rss, Save, TestTube2 } from "lucide-react";
+import { AlertCircle, CheckCircle, Eye, EyeOff, HardDrive, Rss, Save, TestTube2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -45,6 +45,15 @@ type PodcastRuntimeState = {
   validationMessage?: string;
 };
 
+type MegaRuntimeState = {
+  configured: boolean;
+  valid: boolean;
+  email?: string;
+  uploadFolder?: string;
+  shareUrl?: string;
+  message: string;
+};
+
 type ConfigurationBlockProps = {
   title: string;
   subtitle: string;
@@ -70,7 +79,7 @@ const isValidHttpUrl = (value: string) => {
 };
 
 const testStateStyles: Record<TestState["status"], string> = {
-  idle: "border-border/60 bg-background/80 text-muted-foreground",
+  idle: "border-orange-600/30 bg-orange-600/10 text-orange-700",
   success: "border-success/30 bg-success/10 text-success",
   error: "border-destructive/30 bg-destructive/10 text-destructive",
 };
@@ -101,6 +110,7 @@ const ConfigField = ({
   onChange,
   type = "text",
   fullWidth = false,
+  showPasswordToggle = false,
 }: {
   label: string;
   value: string;
@@ -108,18 +118,35 @@ const ConfigField = ({
   onChange: (value: string) => void;
   type?: string;
   fullWidth?: boolean;
-}) => (
-  <div className={cn("space-y-2", fullWidth && "sm:col-span-2")}>
-    <label className="text-xs font-medium text-muted-foreground">{label}</label>
-    <Input
-      type={type}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder={placeholder}
-      className="rounded-xl"
-    />
-  </div>
-);
+  showPasswordToggle?: boolean;
+}) => {
+  const [showPassword, setShowPassword] = useState(false);
+  const inputType = showPasswordToggle ? (showPassword ? "text" : "password") : type;
+
+  return (
+    <div className={cn("space-y-1", fullWidth && "sm:col-span-2")}>
+      <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</label>
+      <div className="relative">
+        <Input
+          type={inputType}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          className="h-10 rounded-full border border-slate-300/60 bg-slate-200/50 text-sm text-slate-700 font-medium shadow-sm px-4 focus:bg-white focus:border-slate-400"
+        />
+        {showPasswordToggle && (
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const ConfigurationBlock = ({
   title,
@@ -135,62 +162,63 @@ const ConfigurationBlock = ({
   onSave,
   onTest,
 }: ConfigurationBlockProps) => (
-  <div className={cn("rounded-3xl bg-background/92 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+  <div className={cn("rounded-2xl bg-background/92 p-4 sm:p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+    {/* Header */}
     <div className="flex items-start justify-between gap-3 mb-4">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="rounded-full bg-primary/12 p-3 text-primary shadow-sm">
-          <Icon className="h-5 w-5" />
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="rounded-xl bg-primary/10 p-2 text-primary">
+          <Icon className="h-4 w-4" />
         </div>
         <div className="min-w-0">
-          <h3 className="font-semibold text-foreground">{title}</h3>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+          <p className="text-xs text-muted-foreground hidden sm:block">{subtitle}</p>
         </div>
       </div>
-      <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-secondary/20 px-3 py-2">
-        <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{statusLabel}</p>
-          <p className={cn("text-xs font-medium", enabled ? "text-green-700" : "text-slate-600")}>
-            {enabled ? enabledLabel : "Disabled"}
-          </p>
-        </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className={cn("text-xs font-medium", enabled ? "text-green-700" : "text-slate-500")}>
+          {enabled ? enabledLabel : "Off"}
+        </span>
         <Switch checked={enabled} onCheckedChange={onEnabledChange} />
       </div>
     </div>
 
+    {/* Input Fields */}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-4">
       {children}
     </div>
 
-    <div className="rounded-2xl border border-border/50 bg-secondary/20 p-4 mb-4">
-      <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+    {/* Summary Grid */}
+    <div className="rounded-xl bg-slate-50/60 border border-border/20 p-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
         {summary.map((item) => (
-          <div key={item.label} className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">{item.label}</span>
-            <span className="font-medium text-foreground text-right">{item.value}</span>
+          <div key={item.label} className="flex items-center justify-between gap-2 rounded-full border border-slate-300/60 bg-slate-200/50 px-4 py-2">
+            <span className="text-slate-500 font-medium">{item.label}</span>
+            <span className="font-bold text-slate-700 truncate">{item.value}</span>
           </div>
         ))}
       </div>
     </div>
 
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium", testStateStyles[testState.status])}>
+    {/* Test State + Actions */}
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium", testStateStyles[testState.status])}>
         {testState.status === "success" ? (
-          <CheckCircle className="h-4 w-4" />
+          <CheckCircle className="h-3.5 w-3.5" />
         ) : testState.status === "error" ? (
-          <AlertCircle className="h-4 w-4" />
+          <AlertCircle className="h-3.5 w-3.5" />
         ) : (
-          <TestTube2 className="h-4 w-4" />
+          <TestTube2 className="h-3.5 w-3.5" />
         )}
-        <span>{testState.message}</span>
+        <span className="line-clamp-1">{testState.message}</span>
       </div>
 
-      <div className="flex gap-2">
-        <Button variant="outline" className="rounded-xl" onClick={onTest}>
-          <TestTube2 className="mr-2 h-4 w-4" />
+      <div className="flex gap-2 shrink-0">
+        <Button variant="outline" size="sm" className="rounded-full border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 px-5" onClick={onTest}>
+          <TestTube2 className="mr-1.5 h-3.5 w-3.5" />
           Test
         </Button>
-        <Button className="rounded-xl" onClick={onSave}>
-          <Save className="mr-2 h-4 w-4" />
+        <Button size="sm" className="rounded-full px-5" onClick={onSave}>
+          <Save className="mr-1.5 h-3.5 w-3.5" />
           Save
         </Button>
       </div>
@@ -218,6 +246,11 @@ export const SettingsContent = () => {
       apiKeyEnv: "CAPTIVATE_API_KEY",
     },
   });
+  const [megaRuntime, setMegaRuntime] = useState<MegaRuntimeState>({
+    configured: false,
+    valid: false,
+    message: "Loading MEGA configuration...",
+  });
 
   useEffect(() => {
     setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
@@ -227,22 +260,39 @@ export const SettingsContent = () => {
     fetch("/api/publish-runtime")
       .then((response) => response.json())
       .then((payload) => {
-        if (payload?.ok && payload.captivate) {
-          setPodcastRuntime(payload.captivate as PodcastRuntimeState);
+        if (payload?.ok) {
+          if (payload.captivate) {
+            setPodcastRuntime(payload.captivate as PodcastRuntimeState);
+          }
+          if (payload.mega) {
+            setMegaRuntime(payload.mega as MegaRuntimeState);
+            // Pre-fill form with .env values if available
+            if (payload.mega.configured) {
+              setCloudDriveConfig(current => ({
+                ...current,
+                email: payload.mega.email || current.email,
+                uploadFolder: payload.mega.uploadFolder || current.archiveFolder,
+                shareUrl: payload.mega.shareUrl || current.shareUrl,
+              }));
+            }
+          }
         }
       })
       .catch(() => {
         setPodcastRuntime((current) => current);
+        setMegaRuntime((current) => current);
       });
   }, []);
 
   const cloudDriveSummary = useMemo<SummaryItem[]>(
     () => [
       { label: "Provider", value: cloudDriveConfig.provider || "Not set" },
-      { label: "Archive Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
+      { label: "Upload Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
+      { label: "MEGA Account", value: cloudDriveConfig.email || "Not configured" },
+      { label: "Server Credentials", value: megaRuntime.configured ? "In .env file" : "Not in .env" },
       { label: "Publishing", value: publishDestinations.cloudDriveEnabled ? "Enabled" : "Disabled" },
     ],
-    [cloudDriveConfig, publishDestinations.cloudDriveEnabled],
+    [cloudDriveConfig, publishDestinations.cloudDriveEnabled, megaRuntime.configured],
   );
 
   const podcastFeedSummary = useMemo<SummaryItem[]>(
@@ -286,26 +336,56 @@ export const SettingsContent = () => {
     toast.success("Podcast Feed configuration saved");
   };
 
-  const testCloudDriveConfig = () => {
+  const testCloudDriveConfig = async () => {
+    setCloudDriveTestState({ status: "idle", message: "Testing MEGA credentials..." });
+
     const hasRequiredValues =
       cloudDriveConfig.provider.trim().length > 0 &&
       cloudDriveConfig.archiveFolder.trim().length > 0 &&
-      isValidHttpUrl(cloudDriveConfig.shareUrl);
+      cloudDriveConfig.email.trim().length > 0 &&
+      cloudDriveConfig.password.trim().length > 0;
 
     if (!hasRequiredValues) {
       setCloudDriveTestState({
         status: "error",
-        message: "Add a valid share URL, provider, and archive folder before testing.",
+        message: "Add provider, archive folder, email, and password before testing.",
       });
       toast.error("Cloud Drive test failed");
       return;
     }
 
-    setCloudDriveTestState({
-      status: "success",
-      message: "Cloud drive configuration looks valid and ready for backend connection.",
-    });
-    toast.success("Cloud Drive test passed");
+    try {
+      const response = await fetch("/api/test-mega-credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cloudDriveConfig.email,
+          password: cloudDriveConfig.password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setCloudDriveTestState({
+          status: "success",
+          message: `MEGA credentials verified. Account: ${result.accountInfo?.email || 'Connected'}`,
+        });
+        toast.success("Cloud Drive test passed");
+      } else {
+        setCloudDriveTestState({
+          status: "error",
+          message: result.message || "MEGA authentication failed",
+        });
+        toast.error("Cloud Drive test failed");
+      }
+    } catch (error) {
+      setCloudDriveTestState({
+        status: "error",
+        message: "Unable to test MEGA credentials. Check your connection.",
+      });
+      toast.error("Cloud Drive test failed");
+    }
   };
 
   const testPodcastFeedConfig = async () => {
@@ -407,21 +487,44 @@ export const SettingsContent = () => {
             label="Provider"
             value={cloudDriveConfig.provider}
             onChange={(value) => setCloudDriveConfig(current => ({ ...current, provider: value }))}
-            placeholder="MEGA, Google Drive, Dropbox..."
+            placeholder="MEGA"
           />
           <ConfigField
-            label="Share URL"
-            value={cloudDriveConfig.shareUrl}
-            onChange={(value) => setCloudDriveConfig(current => ({ ...current, shareUrl: value }))}
-            placeholder="https://mega.nz/folder/..."
-          />
-          <ConfigField
-            label="Archive Folder"
+            label="Upload Folder Path"
             value={cloudDriveConfig.archiveFolder}
             onChange={(value) => setCloudDriveConfig(current => ({ ...current, archiveFolder: value }))}
             placeholder="/Masjid Audio Archive"
+          />
+          <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
+            {megaRuntime.configured 
+              ? `✓ MEGA credentials loaded from .env.local file (${megaRuntime.email})`
+              : "Add MEGA_EMAIL and MEGA_PASSWORD to .env.local file for secure storage. Browser values are for testing only."}
+          </div>
+          <ConfigField
+            label="MEGA Email"
+            value={cloudDriveConfig.email}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, email: value }))}
+            placeholder="your-email@example.com"
+            type="email"
+          />
+          <ConfigField
+            label="MEGA Password"
+            value={cloudDriveConfig.password}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, password: value }))}
+            placeholder="Your MEGA password"
+            type="password"
+            showPasswordToggle={true}
+          />
+          <ConfigField
+            label="Share URL (Folder where files are uploaded)"
+            value={cloudDriveConfig.shareUrl}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, shareUrl: value }))}
+            placeholder="https://mega.nz/folder/..."
             fullWidth
           />
+          <div className="sm:col-span-2 rounded-full border border-amber-300/60 bg-amber-100/50 px-4 py-2 text-[11px] text-amber-700 font-medium">
+            Share URL should point to the same folder as Upload Folder Path. Get this by right-clicking your MEGA folder → "Get MEGA link".
+          </div>
         </ConfigurationBlock>
 
         <ConfigurationBlock
@@ -439,11 +542,11 @@ export const SettingsContent = () => {
           onSave={savePodcastFeedConfig}
           onTest={testPodcastFeedConfig}
         >
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-2xl border border-border/50 bg-secondary/20 px-4 py-3">
-            <span className={cn("inline-flex rounded-full border px-3 py-1 text-xs font-semibold", podcastRuntimeBadge.className)}>
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-full border border-slate-300/60 bg-slate-200/50 px-4 py-2">
+            <span className={cn("inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold", podcastRuntimeBadge.className)}>
               {podcastRuntimeBadge.label}
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-[11px] text-slate-600 font-medium">
               {podcastRuntime.validationMessage || "Run Test to verify whether Captivate can publish live."}
             </span>
           </div>
@@ -471,17 +574,8 @@ export const SettingsContent = () => {
             onChange={(value) => setPodcastFeedConfig(current => ({ ...current, author: value }))}
             placeholder="Masjid Al Hilal"
           />
-          <div className="sm:col-span-2 rounded-2xl border border-blue-700/20 bg-blue-700/10 px-4 py-3 text-xs leading-5 text-blue-800">
-            Captivate credentials now load from server env keys:
-            {" "}
-            {podcastRuntime.credentialEnvKeys.userIdEnv}
-            {" "}
-            and
-            {" "}
-            {podcastRuntime.credentialEnvKeys.apiKeyEnv}
-            .
-            {" "}
-            This keeps podcast secrets out of the browser and allows live publish mode when the runtime is configured.
+          <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
+            Credentials load from server env: <span className="font-bold">{podcastRuntime.credentialEnvKeys.userIdEnv}</span> and <span className="font-bold">{podcastRuntime.credentialEnvKeys.apiKeyEnv}</span>. This keeps secrets out of the browser.
           </div>
         </ConfigurationBlock>
       </div>
