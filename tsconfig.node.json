@@ -13,11 +13,16 @@
     "moduleDetection": "force",
     "noEmit": true,
 
+    /* Paths */
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
     /* Linting */
     "strict": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "worker/**/*.js"]
+  "include": ["vite.config.ts", "worker/**/*.js", "src/types/**/*.ts", "src/lib/audio-sources.ts"]
 }

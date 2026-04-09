@@ -12,8 +12,8 @@ import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 import multiparty from "multiparty";
 
 type ParsedMultipartForm = {
-  fields: multiparty.Fields;
-  files: multiparty.Files;
+  fields: Record<string, string[]>;
+  files: Record<string, multiparty.File[]>;
 };
 
 type EmbeddedAudioResult = {

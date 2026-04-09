@@ -1,4 +1,4 @@
-import type { Source } from "@/types/dashboard";
+import type { Source, SourceProvider } from "@/types/dashboard";
 
 export interface LiveMasjidSourceConfig {
   name: string;
@@ -74,7 +74,7 @@ interface SourceFetchResponse {
 
 type SourceFetcher = (input: string) => Promise<SourceFetchResponse>;
 
-const isBrowserRuntime = typeof window !== "undefined";
+const isBrowserRuntime = typeof globalThis.window !== "undefined";
 const DEFAULT_SCAN_LIMIT = 5;
 
 const LIVE_MASJID_ROW_PATTERN =
@@ -328,7 +328,7 @@ const createSourceScanSummary = ({
   status,
   message,
   items,
-}: SourceScanSummary) => ({
+}: SourceScanSummary): SourceScanSummary => ({
   sourceName,
   provider,
   scanUrl,
@@ -813,7 +813,7 @@ export async function scanMegaDriveSource({
   if (!isBrowserRuntime) {
     try {
       const { scanMegaSharedFolder } = await import("../../worker/mega-scan-service.js");
-      return await scanMegaSharedFolder({ shareUrl: MEGA_DRIVE_SHARE_URL, limit });
+      return await scanMegaSharedFolder({ shareUrl: MEGA_DRIVE_SHARE_URL, limit }) as SourceScanSummary;
     } catch (error) {
       return createSourceScanSummary({
         sourceName: "Mega Drive",
