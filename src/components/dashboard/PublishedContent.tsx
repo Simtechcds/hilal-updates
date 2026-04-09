@@ -131,6 +131,7 @@ const PublishedItemCard = ({
           </a>
         )}
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="rounded-full border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/15 hover:text-blue-800"
@@ -141,14 +142,11 @@ const PublishedItemCard = ({
           {retryingItemId === item.id ? "Retrying..." : "Retry"}
         </Button>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="rounded-full border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 hover:text-red-800"
-          onClick={() => {
-            if (confirm(`Delete "${item.title}" from published records?\n\nThis will only remove it from the dashboard, not from the actual destination.`)) {
-              onDeletePublished?.(item);
-            }
-          }}
+          onClick={() => onDeletePublished?.(item)}
         >
           <Trash2 className="h-3.5 w-3.5 mr-1.5" />
           Delete

@@ -9,16 +9,21 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const envLocalPath = path.resolve(__dirname, '../.env.local');
 
-dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
+const reloadDropboxEnv = () => {
+  dotenv.config({ path: envLocalPath, override: true });
+};
 
 /**
  * Get Dropbox configuration from environment variables
  */
 export function getDropboxRuntimeConfig() {
+  reloadDropboxEnv();
+
   return {
     accessToken: process.env.DROPBOX_ACCESS_TOKEN || '',
-    uploadFolder: process.env.DROPBOX_UPLOAD_FOLDER || '/Masjid Audio Archive',
+    uploadFolder: process.env.DROPBOX_UPLOAD_FOLDER || '/iHilal',
     shareUrl: process.env.DROPBOX_SHARE_URL || '',
     configured: Boolean(process.env.DROPBOX_ACCESS_TOKEN),
   };

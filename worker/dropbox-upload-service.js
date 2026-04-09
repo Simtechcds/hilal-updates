@@ -9,6 +9,51 @@ import path from 'path';
 const DROPBOX_UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
 const DROPBOX_SHARE_URL = 'https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings';
 const DROPBOX_ACCOUNT_URL = 'https://api.dropboxapi.com/2/users/get_current_account';
+const DROPBOX_CREATE_FOLDER_URL = 'https://api.dropboxapi.com/2/files/create_folder_v2';
+const DROPBOX_GET_METADATA_URL = 'https://api.dropboxapi.com/2/files/get_metadata';
+
+async function ensureDropboxFolder({ accessToken, targetFolder }) {
+  if (!targetFolder || targetFolder === "/") {
+    return;
+  }
+
+  const metadataResponse = await fetch(DROPBOX_GET_METADATA_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      path: targetFolder,
+    }),
+  });
+
+  if (metadataResponse.ok) {
+    return;
+  }
+
+  if (metadataResponse.status !== 409) {
+    const metadataError = await metadataResponse.text();
+    throw new Error(`Dropbox folder lookup failed (${metadataResponse.status}): ${metadataError}`);
+  }
+
+  const createFolderResponse = await fetch(DROPBOX_CREATE_FOLDER_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      path: targetFolder,
+      autorename: false,
+    }),
+  });
+
+  if (!createFolderResponse.ok) {
+    const createFolderError = await createFolderResponse.text();
+    throw new Error(`Dropbox folder creation failed (${createFolderResponse.status}): ${createFolderError}`);
+  }
+}
 
 /**
  * Upload a file to Dropbox
@@ -23,6 +68,8 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
 
     console.log(`[Dropbox Upload] File size: ${(fileSize / 1024 / 1024).toFixed(2)} MB`);
     console.log(`[Dropbox Upload] Target path: ${dropboxPath}`);
+
+    await ensureDropboxFolder({ accessToken, targetFolder });
 
     // Upload file
     const uploadResponse = await fetch(DROPBOX_UPLOAD_URL, {

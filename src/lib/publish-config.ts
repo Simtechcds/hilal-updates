@@ -22,7 +22,7 @@ export const PUBLISH_CONFIG_STORAGE_KEYS = {
 export const defaultCloudDriveConfig: CloudDriveConfig = {
   provider: "Dropbox",
   shareUrl: "",
-  archiveFolder: "/Masjid Audio Archive",
+  archiveFolder: "/iHilal",
   accessToken: "",
   email: "",
   password: "",

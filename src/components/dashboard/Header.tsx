@@ -1,6 +1,5 @@
-import { Search, Bell, ChevronDown, CheckCircle } from "lucide-react";
+import { Bell, ChevronDown, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -103,14 +102,6 @@ export const Header = ({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </div>
-
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search audio files..."
-            className="h-11 w-full rounded-2xl border-slate-400/70 bg-background/85 pl-9 focus:bg-background"
-          />
         </div>
       </div>
     </header>

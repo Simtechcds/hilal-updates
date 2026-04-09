@@ -1,0 +1,28 @@
+{
+  "jobId": "pub_1775736900396_fajr-08-april-2026-morning-discourses-moulana-zahir-karim-mp3",
+  "status": "queued",
+  "createdAt": "2026-04-09T12:15:00.396Z",
+  "approvedAt": "2026-04-09T12:15:00.396Z",
+  "sourceItem": {
+    "id": "masjid-site:https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "source": "Review Queue",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "duration": "00:00:00",
+    "size": "Unknown"
+  },
+  "metadata": {
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "artist": "ml zahir karrim",
+    "album": "Morning",
+    "category": "Morning",
+    "year": "2026",
+    "genre": "Lecture"
+  },
+  "publishing": {
+    "provider": "captivate",
+    "publishMode": "immediate",
+    "episodeStatus": "draft",
+    "shouldTagAudioBeforeUpload": true,
+    "shouldEmbedArtwork": true
+  }
+}

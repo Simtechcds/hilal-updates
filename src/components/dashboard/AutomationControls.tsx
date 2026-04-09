@@ -97,7 +97,7 @@ export const AutomationControls = () => {
                 className={cn(
                   "h-10 rounded-full px-4 transition-colors shadow-sm",
                   isScanDisabled
-                    ? "bg-slate-100 border border-slate-300/60 text-slate-700 hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-slate-300/60"
+                    ? "bg-slate-200/80 border border-slate-200/80 text-slate-500 hover:bg-slate-200/80 focus-visible:ring-0 shadow-none"
                     : "bg-green-50 border border-green-600/60 text-green-700 hover:bg-green-100/60 focus-visible:ring-2 focus-visible:ring-green-500/60",
                 )}
               >
@@ -123,11 +123,11 @@ export const AutomationControls = () => {
               Scan Now
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" className={cn("rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm", BUTTON_STYLES.softSlate)}>
+              <Button variant="outline" className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-pink-500/30 bg-pink-500/10 text-pink-600 hover:bg-pink-500/20 hover:text-pink-700">
                 <Pause className="h-3.5 w-3.5" />
                 <span className="hidden xs:inline">Pause</span>
               </Button>
-              <Button variant="outline" className={cn("rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm", BUTTON_STYLES.softSlate)}>
+              <Button variant="outline" className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 hover:text-blue-800">
                 <FileText className="h-3.5 w-3.5" />
                 <span className="hidden xs:inline">Logs</span>
               </Button>

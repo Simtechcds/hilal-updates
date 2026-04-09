@@ -67,7 +67,7 @@ const createCloudJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, cloudD
 
 const createCloudResultPayload = ({ job, resultPath, uploadResult }) => ({
   jobId: job.jobId,
-  status: "published",
+  status: uploadResult ? "published" : "failed",
   publishedAt: getTimestamp(),
   provider: job.archive.provider,
   destination: "cloudDrive",
@@ -80,6 +80,7 @@ const createCloudResultPayload = ({ job, resultPath, uploadResult }) => ({
     uploadedAt: uploadResult?.uploadedAt,
     locationVerified: uploadResult?.locationVerified,
     bitrate: uploadResult?.bitrate,
+    uploadError: uploadResult ? undefined : "Dropbox upload did not complete.",
   },
   episode: {
     title: job.metadata.title,
@@ -158,6 +159,7 @@ export const executeLocalPublish = async ({
     await writeJson(cloudJobPath, cloudJob);
 
     let uploadResult = null;
+    let uploadErrorMessage = null;
 
     // Check if Dropbox credentials are available (either from .env or browser config)
     const dropboxEnvConfig = getDropboxRuntimeConfig();
@@ -235,7 +237,7 @@ export const executeLocalPublish = async ({
         console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
       } catch (error) {
         console.error(`[Cloud Drive] Upload failed: ${error.message}`);
-        // Continue with result creation even if upload fails
+        uploadErrorMessage = error.message;
       }
     }
 
@@ -244,6 +246,9 @@ export const executeLocalPublish = async ({
       resultPath: cloudResultPath,
       uploadResult,
     });
+    if (!uploadResult && uploadErrorMessage) {
+      cloudResult.archive.uploadError = uploadErrorMessage;
+    }
     await writeJson(cloudResultPath, cloudResult);
 
     records.push(

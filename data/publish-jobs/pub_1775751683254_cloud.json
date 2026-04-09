@@ -1,0 +1,27 @@
+{
+  "jobId": "pub_1775751683254_cloud",
+  "destination": "cloudDrive",
+  "status": "queued",
+  "createdAt": "2026-04-09T16:21:23.254Z",
+  "approvedAt": "2026-04-09T16:21:23.259Z",
+  "sourceItem": {
+    "id": "pub_1775751503039_cloud_retry",
+    "source": "Review Queue",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3"
+  },
+  "metadata": {
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "speaker": "ddd",
+    "category": "Morning",
+    "album": "Morning",
+    "year": "2026",
+    "genre": "Lecture",
+    "notes": "",
+    "thumbnail": "/audio/iHilal_webp/02iHilalMorning.webp"
+  },
+  "archive": {
+    "provider": "Dropbox",
+    "shareUrl": "",
+    "archiveFolder": "/iHilal Updates"
+  }
+}

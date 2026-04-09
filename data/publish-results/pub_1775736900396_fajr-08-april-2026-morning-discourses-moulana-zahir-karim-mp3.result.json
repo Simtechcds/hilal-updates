@@ -1,21 +1,21 @@
 {
-  "jobId": "pub_1775599619566_05-april-2026-morning-discourses-moulana-a-s-khatani-mp3",
+  "jobId": "pub_1775736900396_fajr-08-april-2026-morning-discourses-moulana-zahir-karim-mp3",
   "status": "published",
-  "publishedAt": "2026-04-07T22:07:10.000Z",
+  "publishedAt": "2026-04-09T12:15:14.000Z",
   "provider": "captivate",
   "feedUrl": "https://feeds.captivate.fm/morning-program/",
   "routeId": "morning-program",
   "matchedBy": "feed",
-  "sourceJobFile": "data/publish-jobs/pub_1775599619566_05-april-2026-morning-discourses-moulana-a-s-khatani-mp3.json",
+  "sourceJobFile": "data/publish-jobs/pub_1775736900396_fajr-08-april-2026-morning-discourses-moulana-zahir-karim-mp3.json",
   "episode": {
-    "providerEpisodeId": "b8e7f118-f4f1-4622-a91a-276d6eca2ce4",
-    "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
-    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "providerEpisodeId": "05997b7e-7303-4213-bf08-d881275885a5",
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
     "artworkUrl": "/audio/iHilal_webp/02iHilalMorning.webp"
   },
   "tagging": {
-    "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
-    "artist": "Moulana A.S Khatani",
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "artist": "ml zahir karrim",
     "album": "Morning",
     "category": "Morning",
     "year": "2026",
@@ -40,15 +40,15 @@
       "explicit": false
     },
     "sourceItem": {
-      "id": "masjid-site:masjid-site-fajr-2026-04-05",
+      "id": "masjid-site:https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
       "source": "Review Queue",
-      "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+      "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
       "duration": "00:00:00",
       "size": "Unknown"
     },
     "metadata": {
-      "title": "05 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
-      "artist": "Moulana A.S Khatani",
+      "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+      "artist": "ml zahir karrim",
       "album": "Morning",
       "category": "Morning",
       "year": "2026",
@@ -63,5 +63,5 @@
       "shouldEmbedArtwork": true
     }
   },
-  "updatedAt": "2026-04-07T22:07:12.489Z"
+  "updatedAt": "2026-04-09T12:15:16.281Z"
 }

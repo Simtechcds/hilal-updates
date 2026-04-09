@@ -27,6 +27,7 @@ import {
 import {
   defaultPublishDestinationSettings,
   PUBLISH_DESTINATIONS_EVENT,
+  persistPublishDestinationSettings,
   readPublishDestinationSettings,
   type PublishDestinationSettings,
 } from "@/lib/publish-destinations";
@@ -307,18 +308,65 @@ const Index = () => {
     [cloudDriveConfig, podcastFeedConfig, publishDestinations],
   );
 
-  const handleDeletePublished = useCallback((item: PublishRecord) => {
+  const handleDeletePublished = useCallback(async (item: PublishRecord) => {
+    const matchesRecord = (record: PublishRecord) =>
+      record.id === item.id ||
+      (record.jobFilePath && item.jobFilePath && record.jobFilePath === item.jobFilePath) ||
+      (record.resultFilePath && item.resultFilePath && record.resultFilePath === item.resultFilePath);
+
     setPublishedItems((prev) => {
-      const updated = prev.filter((record) => record.id !== item.id);
+      const updated = prev.filter((record) => !matchesRecord(record));
       persistPublishHistory(updated);
       return updated;
     });
-    
-    toast.success("Deleted", {
-      description: `${item.title} removed from published records.`,
-      duration: 4000,
-    });
+
+    try {
+      const response = await fetch("/api/delete-published-record", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          jobFilePath: item.jobFilePath,
+          resultFilePath: item.resultFilePath,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        ok: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || "Unable to delete the published record files.");
+      }
+
+      toast.success("Deleted", {
+        description: `${item.title} removed from published records.`,
+        duration: 4000,
+      });
+    } catch (error) {
+      toast.success("Removed from Dashboard", {
+        description: `${item.title} was removed, but local publish files could not be deleted.`,
+        duration: 5000,
+      });
+    }
   }, []);
+
+  const handleTogglePublishDestination = useCallback(
+    (destination: keyof PublishDestinationSettings) => {
+      setPublishDestinations((prev) => {
+        const updated = { ...prev, [destination]: !prev[destination] };
+        persistPublishDestinationSettings(updated);
+        toast.success(destination === "podcastEnabled" ? "Captivate updated" : "Dropbox updated", {
+          description: `${destination === "podcastEnabled" ? "Captivate" : "Dropbox"} is now ${updated[destination] ? "enabled" : "disabled"}.`,
+          duration: 3000,
+        });
+        return updated;
+      });
+    },
+    [],
+  );
 
   const handleRetryPublish = useCallback(
     async (item: PublishRecord) => {
@@ -555,6 +603,7 @@ const Index = () => {
                     {...item}
                     canApprovePublish={canApprovePublish}
                     publishDestinations={publishDestinations}
+                    onToggleDestination={handleTogglePublishDestination}
                     onApprovePublish={handleApprovePublish}
                     onReject={(id) => {
                       setReviewItems((prev) => prev.filter((it) => String(it.id ?? it.title) !== String(id)));

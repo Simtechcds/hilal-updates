@@ -277,9 +277,29 @@ const MASJID_SITE_FALLBACK_ITEMS: SourceScanItem[] = [
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/03-April-2026-Jummuah-Moulana-Ilyas-Patel.mp3",
   },
   {
+    id: "masjid-site-jumuah-2026-03-27",
+    title: "Jumuah • 27-March-2026-Jummuah-Moulana-A.S-Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/27-March-2026-Jummuah-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-nikah-2026-04-05",
+    title: "Nikah • 05-April-2026-Nikah-Khuthbah-Moulana-A.S-Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Nikah-Khuthbah-Moulana-A.S-Khatani.mp3",
+  },
+  {
     id: "masjid-site-special-2026-03-21",
     title: "Special • 21-March-2026-Eid-Ul-Fitr-Gah-Moulana-A.S-Khatani.mp3",
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/21-March-2026-Eid-Ul-Fitr-Gah-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-special-2026-03-20",
+    title: "Special • 20-March-2026-Khatmul-Quran-Moulana-A.S-Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/20-March-2026-Khatmul-Quran-Moulana-A.S-Khatani.mp3",
+  },
+  {
+    id: "masjid-site-ramadaan-2026-03-29",
+    title: "Ramadaan • 29-March-2026-Ramadaan-Program-Moulana-A.S-Khatani.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/03/29-March-2026-Ramadaan-Program-Moulana-A.S-Khatani.mp3",
   },
 ];
 
@@ -673,7 +693,7 @@ export async function scanMasjidSiteSource({
       transport: "snapshot",
       status: "success",
       message: "Loaded browser-safe Masjid Site snapshot (server scan unavailable).",
-      items: MASJID_SITE_FALLBACK_ITEMS.slice(0, Math.max(limit, 20)).map((item) => ({
+      items: MASJID_SITE_FALLBACK_ITEMS.slice(0, Math.max(limit * MASJID_SITE_SOURCE_CONFIG.pages.length, 20)).map((item) => ({
         ...item,
         section: item.title.split("•")[0]?.trim(),
         recordedAt: item.recordedAt ?? extractMasjidSiteRecordedAt(item.audioUrl ?? item.title),
@@ -684,13 +704,10 @@ export async function scanMasjidSiteSource({
   const sourceFetcher: SourceFetcher = fetcher ?? defaultSourceFetcher;
 
   const items: SourceScanItem[] = [];
+  const itemsBySection = new Map<string, number>();
   const seenAudioUrls = new Set<string>();
 
   for (const page of MASJID_SITE_SOURCE_CONFIG.pages) {
-    if (items.length >= limit) {
-      break;
-    }
-
     const pageUrl = buildMasjidSitePageUrl(page, MASJID_SITE_SOURCE_CONFIG);
     const pageResponse = await sourceFetcher(pageUrl);
 
@@ -715,7 +732,9 @@ export async function scanMasjidSiteSource({
     const audioUrls = extractMp3Urls(iframeContent);
 
     for (const audioUrl of audioUrls) {
-      if (items.length >= limit) {
+      const currentSectionCount = itemsBySection.get(page.label) ?? 0;
+
+      if (currentSectionCount >= limit) {
         break;
       }
 
@@ -725,7 +744,36 @@ export async function scanMasjidSiteSource({
 
       seenAudioUrls.add(audioUrl);
       items.push(createMasjidSiteItem(page, audioUrl));
+      itemsBySection.set(page.label, currentSectionCount + 1);
     }
+  }
+
+  const discoveredSections = new Set(items.map((item) => item.section));
+  const fallbackItems = MASJID_SITE_FALLBACK_ITEMS.map((item) => ({
+    ...item,
+    section: item.title.split("•")[0]?.trim(),
+    recordedAt: item.recordedAt ?? extractMasjidSiteRecordedAt(item.audioUrl ?? item.title),
+  }));
+
+  for (const fallbackItem of fallbackItems) {
+    if (!fallbackItem.section || discoveredSections.has(fallbackItem.section)) {
+      continue;
+    }
+
+    const currentSectionCount = itemsBySection.get(fallbackItem.section) ?? 0;
+
+    if (currentSectionCount >= limit) {
+      continue;
+    }
+
+    if (seenAudioUrls.has(fallbackItem.audioUrl ?? fallbackItem.id)) {
+      continue;
+    }
+
+    seenAudioUrls.add(fallbackItem.audioUrl ?? fallbackItem.id);
+    items.push(fallbackItem);
+    itemsBySection.set(fallbackItem.section, currentSectionCount + 1);
+    discoveredSections.add(fallbackItem.section);
   }
 
   return createSourceScanSummary({

@@ -1,0 +1,31 @@
+{
+  "jobId": "pub_1775736889159_cloud",
+  "status": "published",
+  "publishedAt": "2026-04-09T12:14:57.631Z",
+  "provider": "Dropbox",
+  "destination": "cloudDrive",
+  "archive": {
+    "targetUrl": "",
+    "targetLabel": "/Masjid Audio Archive",
+    "fileName": "fajr-08-april-2026-morning-discourses-moulana-zahir-karim-mp3.mp3",
+    "fileSize": 7374372,
+    "fileShareLink": "https://www.dropbox.com/scl/fi/ff24wgbut22846w0o2iea/fajr-08-april-2026-morning-discourses-moulana-zahir-karim-mp3.mp3?rlkey=3lc3xvc503ongi1mhqlj9qeyw&dl=0",
+    "uploadedAt": "2026-04-09T12:14:57.628Z",
+    "locationVerified": true,
+    "bitrate": 64
+  },
+  "episode": {
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3"
+  },
+  "tagging": {
+    "title": "Fajr • 08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+    "artist": "ml zahir karrim",
+    "album": "Morning",
+    "category": "Morning",
+    "year": "2026",
+    "genre": "Lecture",
+    "bitrate": 64
+  },
+  "resultPath": "data/publish-results/pub_1775736889159_cloud.result.json"
+}

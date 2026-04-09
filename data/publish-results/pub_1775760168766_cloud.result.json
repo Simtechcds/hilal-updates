@@ -1,0 +1,27 @@
+{
+  "jobId": "pub_1775760168766_cloud",
+  "status": "failed",
+  "publishedAt": "2026-04-09T18:42:53.460Z",
+  "provider": "Dropbox",
+  "destination": "cloudDrive",
+  "archive": {
+    "targetUrl": "",
+    "targetLabel": "/iHilal Updates",
+    "uploadError": "Dropbox upload failed: Dropbox folder lookup failed (401): {\"error\":{\".tag\":\"expired_access_token\"},\"error_summary\":\"expired_access_token/\"}"
+  },
+  "episode": {
+    "title": "Fajr • 05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "artworkUrl": "/audio/iHilal_webp/02iHilalMorning.webp"
+  },
+  "tagging": {
+    "title": "Fajr • 05-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
+    "artist": "xxx",
+    "album": "Morning",
+    "category": "Morning",
+    "year": "2026",
+    "genre": "Lecture",
+    "thumbnail": "/audio/iHilal_webp/02iHilalMorning.webp"
+  },
+  "resultPath": "data/publish-results/pub_1775760168766_cloud.result.json"
+}

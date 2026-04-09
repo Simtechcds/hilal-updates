@@ -4,7 +4,7 @@ import { Toaster as Sonner, toast } from "sonner";
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const baseToastClass =
-  "group toast relative group-[.toaster]:rounded-2xl group-[.toaster]:border group-[.toaster]:px-4 group-[.toaster]:py-4 group-[.toaster]:pr-14 group-[.toaster]:text-white group-[.toaster]:shadow-2xl group-[.toaster]:backdrop-blur-md";
+  "group toast relative group-[.toaster]:rounded-2xl group-[.toaster]:border group-[.toaster]:px-4 group-[.toaster]:py-4 group-[.toaster]:pr-12 group-[.toaster]:text-white group-[.toaster]:shadow-2xl group-[.toaster]:backdrop-blur-md";
 const toastToneClasses = {
   default: "group-[.toaster]:border-slate-200/80 group-[.toaster]:bg-slate-900/85",
   success: "group-[.toaster]:border-green-200/80 group-[.toaster]:bg-green-950/85",
@@ -21,6 +21,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       closeButton
+      gap={8}
+      visibleToasts={5}
+      expand={true}
       toastOptions={{
         classNames: {
           toast: `${baseToastClass} ${toastToneClasses.default}`,
@@ -35,7 +38,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           cancelButton:
             "group-[.toast]:rounded-xl group-[.toast]:border group-[.toast]:border-white/20 group-[.toast]:bg-white/10 group-[.toast]:text-white/80",
           closeButton:
-            "absolute left-auto right-0 top-0 z-10 h-7 w-7 translate-x-1/3 -translate-y-1/3 rounded-full border border-white/10 bg-black/70 p-0 text-white/90 shadow-md hover:bg-black/85 hover:text-white",
+            "absolute left-auto right-3 top-3 z-10 h-7 w-7 rounded-full border border-white/10 bg-black/70 p-0 text-white/90 shadow-md hover:bg-black/85 hover:text-white",
         },
       }}
       {...props}

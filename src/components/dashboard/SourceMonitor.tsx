@@ -629,7 +629,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
   const [existingAudioLookback, setExistingAudioLookback] = useState("5");
   const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
-  const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Jumuah");
+  const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Fajr");
   const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("7");
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
@@ -1480,27 +1480,6 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
                           </Select>
                         </div>
                       </div>
-                      {scopedMasjidSiteDates.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {scopedMasjidSiteDates.map((date, index) => (
-                            <button
-                              key={date}
-                              type="button"
-                              onClick={() =>
-                                setSelectedMasjidSiteDate((current) => (current === date ? "all" : date))
-                              }
-                              className={cn(
-                                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
-                                selectedMasjidSiteDate === date
-                                  ? masjidSiteFilterButtonStyles.active
-                                  : masjidSiteFilterButtonStyles.inactive,
-                              )}
-                            >
-                              Last {index + 1}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}

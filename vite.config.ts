@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import fs from "node:fs/promises";
 import { componentTagger } from "lovable-tagger";
 import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
 import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
@@ -30,6 +31,47 @@ const readRequestBody = async (request: NodeJS.ReadableStream) => {
   const body = Buffer.concat(chunks).toString("utf8");
   return body ? JSON.parse(body) : {};
 };
+
+const deletePublishedRecordBridge = () => ({
+  name: "delete-published-record-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/delete-published-record", async (req, res, next) => {
+      if (req.method !== "POST") {
+        next();
+        return;
+      }
+
+      try {
+        const payload = await readRequestBody(req);
+        const rootDirectory = path.resolve(__dirname);
+        const candidatePaths = [payload?.jobFilePath, payload?.resultFilePath]
+          .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+          .map((value) => path.resolve(rootDirectory, value));
+
+        for (const candidatePath of candidatePaths) {
+          if (!candidatePath.startsWith(rootDirectory)) {
+            throw new Error("Refusing to delete a file outside the project directory.");
+          }
+
+          await fs.rm(candidatePath, { force: true });
+        }
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
 
 const localPublishBridge = () => ({
   name: "local-publish-bridge",
@@ -285,6 +327,7 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     mode === "development" && localPublishBridge(),
     mode === "development" && publishRuntimeBridge(),
+    mode === "development" && deletePublishedRecordBridge(),
     mode === "development" && masjidSiteScanBridge(),
     mode === "development" && megaScanBridge(),
     mode === "development" && embedMetadataBridge(),

@@ -1,11 +1,11 @@
 {
-  "jobId": "pub_1775603206315_cloud",
+  "jobId": "pub_1775765747094_cloud",
   "destination": "cloudDrive",
   "status": "queued",
-  "createdAt": "2026-04-07T23:06:46.315Z",
-  "approvedAt": "2026-04-07T23:06:46.315Z",
+  "createdAt": "2026-04-09T20:15:47.094Z",
+  "approvedAt": "2026-04-09T20:15:47.094Z",
   "sourceItem": {
-    "id": "masjid-site:masjid-site-fajr-2026-04-07",
+    "id": "masjid-site:https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
     "source": "Review Queue",
     "audioUrl": "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3"
   },
@@ -16,11 +16,12 @@
     "album": "Morning",
     "year": "2026",
     "genre": "Lecture",
-    "bitrate": "Unknown"
+    "bitrate": "Unknown",
+    "thumbnail": "/audio/iHilal_webp/02iHilalMorning.webp"
   },
   "archive": {
-    "provider": "MEGA",
-    "shareUrl": "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw",
-    "archiveFolder": "/IHILAL"
+    "provider": "DROPBOX",
+    "shareUrl": "https://www.dropbox.com/home/iHilal",
+    "archiveFolder": "/iHilal Updates"
   }
 }

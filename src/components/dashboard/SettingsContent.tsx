@@ -489,7 +489,7 @@ export const SettingsContent = () => {
             label="Upload Folder Path"
             value={cloudDriveConfig.archiveFolder}
             onChange={(value) => setCloudDriveConfig(current => ({ ...current, archiveFolder: value }))}
-            placeholder="/Masjid Audio Archive"
+            placeholder="/iHilal"
           />
           <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
             {dropboxRuntime.configured 
