@@ -1,4 +1,4 @@
-import type { Source } from "@/types/dashboard";
+import type { Source, SourceProvider } from "@/types/dashboard";
 
 export interface LiveMasjidSourceConfig {
   name: string;
@@ -328,7 +328,7 @@ const createSourceScanSummary = ({
   status,
   message,
   items,
-}: SourceScanSummary) => ({
+}: SourceScanSummary): SourceScanSummary => ({
   sourceName,
   provider,
   scanUrl,
