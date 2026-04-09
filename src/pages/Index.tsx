@@ -142,31 +142,70 @@ const Index = () => {
 
       // When done, move to review
       if (currentProgress === 100) {
-        // Detect actual bitrate from audio file
-        detectAudioBitrate(itemToProcess.audioUrl).then((detectedBitrate) => {
-          setTimeout(() => {
-            setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
-            setReviewItems((prev) => [
-              ...prev,
-              {
-                id: itemToProcess.id,
-                title: updatedTitle,
-                artist: metadata?.speaker || "Unknown Speaker",
-                album: metadata?.album || "Unknown Album",
-                year: metadata?.year || new Date().getFullYear().toString(),
-                genre: metadata?.genre || "Lecture",
-                bitrate: detectedBitrate,
-                duration: itemToProcess.duration,
-                currentTime: "0:00",
-                audioUrl: itemToProcess.audioUrl,
-              },
-            ]);
-            toast.success("Processing Complete", {
-              description: `${updatedTitle} is ready for review. Check the Review tab to approve and publish.`,
-              duration: 5000,
-            });
-          }, 500);
-        });
+        const moveToReview = (finalBitrate: string) => {
+          setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
+          setReviewItems((prev) => [
+            ...prev,
+            {
+              id: itemToProcess.id,
+              title: updatedTitle,
+              artist: metadata?.speaker || "Unknown Speaker",
+              album: metadata?.album || "Unknown Album",
+              year: metadata?.year || new Date().getFullYear().toString(),
+              genre: metadata?.genre || "Lecture",
+              bitrate: finalBitrate,
+              duration: itemToProcess.duration,
+              currentTime: "0:00",
+              audioUrl: itemToProcess.audioUrl,
+            },
+          ]);
+          toast.success("Processing Complete", {
+            description: `${updatedTitle} is ready for review. Check the Review tab to approve and publish.`,
+            duration: 5000,
+          });
+        };
+
+        // Use bitrate from pending metadata if already detected
+        const pendingBitrate = metadata?.bitrate;
+        if (pendingBitrate && pendingBitrate !== "Unknown" && pendingBitrate !== "") {
+          setTimeout(() => moveToReview(pendingBitrate), 500);
+        } else {
+          // Try header-based detection, fall back to Audio element estimation
+          detectAudioBitrate(itemToProcess.audioUrl).then((kbps) => {
+            if (kbps !== "Unknown") {
+              setTimeout(() => moveToReview(kbps), 500);
+              return;
+            }
+            // Fallback: use Audio element for duration + size estimation
+            if (itemToProcess.audioUrl) {
+              const audio = new Audio();
+              audio.preload = "metadata";
+              audio.addEventListener("loadedmetadata", () => {
+                const dur = audio.duration;
+                if (dur && isFinite(dur)) {
+                  const sizeMatch = itemToProcess.size?.match(/([\d.]+)\s*(KB|MB|GB)/i);
+                  if (sizeMatch) {
+                    const bytes = parseFloat(sizeMatch[1]) *
+                      (sizeMatch[2].toUpperCase() === "GB" ? 1024 ** 3 :
+                       sizeMatch[2].toUpperCase() === "MB" ? 1024 ** 2 : 1024);
+                    const est = Math.round((bytes * 8) / dur / 1000);
+                    const standards = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+                    const nearest = standards.reduce((a, b) => Math.abs(b - est) < Math.abs(a - est) ? b : a);
+                    setTimeout(() => moveToReview(`~${nearest}kbps`), 500);
+                    return;
+                  }
+                }
+                setTimeout(() => moveToReview("Unknown"), 500);
+              }, { once: true });
+              audio.addEventListener("error", () => {
+                setTimeout(() => moveToReview("Unknown"), 500);
+              }, { once: true });
+              audio.src = itemToProcess.audioUrl;
+            } else {
+              setTimeout(() => moveToReview("Unknown"), 500);
+            }
+          });
+        }
       }
     }, 800);
   }, [pendingItems, removePendingItem]);

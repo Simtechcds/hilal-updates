@@ -183,16 +183,17 @@ export const executeLocalPublish = async ({
         }
         const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
         
-        // Download artwork if available
+        // Load artwork from local public directory
         let artworkBuffer = null;
         if (metadata.thumbnail) {
           try {
-            const artworkResponse = await fetch(metadata.thumbnail);
-            if (artworkResponse.ok) {
-              artworkBuffer = Buffer.from(await artworkResponse.arrayBuffer());
-            }
+            // thumbnail is a relative URL like "/audio/iHilal_webp/02iHilalMorning.webp"
+            // Resolve it to the local public/ directory
+            const artworkPath = resolveFromRoot("public", metadata.thumbnail.replace(/^\//, ""));
+            artworkBuffer = await fs.readFile(artworkPath);
+            console.log(`[Cloud Drive] Loaded artwork from: ${artworkPath}`);
           } catch (error) {
-            console.warn(`[Cloud Drive] Could not download artwork: ${error.message}`);
+            console.warn(`[Cloud Drive] Could not load artwork: ${error.message}`);
           }
         }
 

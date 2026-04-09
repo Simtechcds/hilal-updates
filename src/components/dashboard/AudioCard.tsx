@@ -98,34 +98,61 @@ export const AudioCard = ({
     if (!isPending || !audioUrl) return;
     let cancelled = false;
 
-    // Try header-based detection first, fall back to size/duration estimate
+    const updateBitrate = (value: string) => {
+      if (cancelled) return;
+      setDraft((d) => ({ ...d, bitrate: value }));
+      setSavedDraft((d) => ({ ...d, bitrate: value }));
+    };
+
+    // Strategy 1: Try MP3 header parsing via fetch
     detectAudioBitrate(audioUrl).then((kbps) => {
       if (cancelled) return;
       if (kbps !== "Unknown") {
-        setDraft((d) => ({ ...d, bitrate: kbps }));
-        setSavedDraft((d) => ({ ...d, bitrate: kbps }));
+        updateBitrate(kbps);
         return;
       }
-      // Fallback: estimate from size and duration strings
-      const sizeMatch = size.match(/([\d.]+)\s*(KB|MB|GB)/i);
-      const durMatch = duration.match(/(\d+):(\d+)/);
-      if (sizeMatch && durMatch) {
-        const bytes =
-          parseFloat(sizeMatch[1]) *
-          (sizeMatch[2].toUpperCase() === "GB" ? 1024 ** 3 :
-           sizeMatch[2].toUpperCase() === "MB" ? 1024 ** 2 : 1024);
-        const secs = parseInt(durMatch[1]) * 60 + parseInt(durMatch[2]);
-        if (secs > 0) {
-          const kbpsEst = Math.round((bytes * 8) / secs / 1000);
-          // Round to nearest standard bitrate
+
+      // Strategy 2: Use Audio element to get real duration, then estimate from file size
+      const audio = new Audio();
+      audio.preload = "metadata";
+
+      const onMeta = () => {
+        if (cancelled) return;
+        const realDuration = audio.duration;
+        if (!realDuration || !isFinite(realDuration)) return;
+
+        // Try size from props first
+        const sizeMatch = size.match(/([\d.]+)\s*(KB|MB|GB)/i);
+        if (sizeMatch) {
+          const bytes =
+            parseFloat(sizeMatch[1]) *
+            (sizeMatch[2].toUpperCase() === "GB" ? 1024 ** 3 :
+             sizeMatch[2].toUpperCase() === "MB" ? 1024 ** 2 : 1024);
+          const kbpsEst = Math.round((bytes * 8) / realDuration / 1000);
           const standards = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
           const nearest = standards.reduce((a, b) => Math.abs(b - kbpsEst) < Math.abs(a - kbpsEst) ? b : a);
-          const estimated = `~${nearest}kbps`;
-          setDraft((d) => ({ ...d, bitrate: estimated }));
-          setSavedDraft((d) => ({ ...d, bitrate: estimated }));
+          updateBitrate(`~${nearest}kbps`);
+          return;
         }
-      }
+
+        // Strategy 3: Fetch Content-Length header and compute
+        fetch(audioUrl, { method: "HEAD" }).then((res) => {
+          if (cancelled) return;
+          const cl = res.headers.get("content-length");
+          if (cl) {
+            const bytes = parseInt(cl, 10);
+            const kbpsEst = Math.round((bytes * 8) / realDuration / 1000);
+            const standards = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+            const nearest = standards.reduce((a, b) => Math.abs(b - kbpsEst) < Math.abs(a - kbpsEst) ? b : a);
+            updateBitrate(`~${nearest}kbps`);
+          }
+        }).catch(() => {});
+      };
+
+      audio.addEventListener("loadedmetadata", onMeta, { once: true });
+      audio.src = audioUrl;
     });
+
     return () => { cancelled = true; };
   }, [isPending, audioUrl, size, duration]);
 
