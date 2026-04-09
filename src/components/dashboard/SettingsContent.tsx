@@ -45,10 +45,9 @@ type PodcastRuntimeState = {
   validationMessage?: string;
 };
 
-type MegaRuntimeState = {
+type DropboxRuntimeState = {
   configured: boolean;
   valid: boolean;
-  email?: string;
   uploadFolder?: string;
   shareUrl?: string;
   message: string;
@@ -246,10 +245,10 @@ export const SettingsContent = () => {
       apiKeyEnv: "CAPTIVATE_API_KEY",
     },
   });
-  const [megaRuntime, setMegaRuntime] = useState<MegaRuntimeState>({
+  const [dropboxRuntime, setMegaRuntime] = useState<DropboxRuntimeState>({
     configured: false,
     valid: false,
-    message: "Loading MEGA configuration...",
+    message: "Loading Dropbox configuration...",
   });
 
   useEffect(() => {
@@ -264,15 +263,14 @@ export const SettingsContent = () => {
           if (payload.captivate) {
             setPodcastRuntime(payload.captivate as PodcastRuntimeState);
           }
-          if (payload.mega) {
-            setMegaRuntime(payload.mega as MegaRuntimeState);
+          if (payload.dropbox) {
+            setMegaRuntime(payload.dropbox as DropboxRuntimeState);
             // Pre-fill form with .env values if available
-            if (payload.mega.configured) {
+            if (payload.dropbox.configured) {
               setCloudDriveConfig(current => ({
                 ...current,
-                email: payload.mega.email || current.email,
-                uploadFolder: payload.mega.uploadFolder || current.archiveFolder,
-                shareUrl: payload.mega.shareUrl || current.shareUrl,
+                uploadFolder: payload.dropbox.uploadFolder || current.archiveFolder,
+                shareUrl: payload.dropbox.shareUrl || current.shareUrl,
               }));
             }
           }
@@ -288,11 +286,11 @@ export const SettingsContent = () => {
     () => [
       { label: "Provider", value: cloudDriveConfig.provider || "Not set" },
       { label: "Upload Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
-      { label: "MEGA Account", value: cloudDriveConfig.email || "Not configured" },
-      { label: "Server Credentials", value: megaRuntime.configured ? "In .env file" : "Not in .env" },
+      { label: "Dropbox Token", value: cloudDriveConfig.accessToken ? "Configured" : "Not configured" },
+      { label: "Server Credentials", value: dropboxRuntime.configured ? "In .env file" : "Not in .env" },
       { label: "Publishing", value: publishDestinations.cloudDriveEnabled ? "Enabled" : "Disabled" },
     ],
-    [cloudDriveConfig, publishDestinations.cloudDriveEnabled, megaRuntime.configured],
+    [cloudDriveConfig, publishDestinations.cloudDriveEnabled, dropboxRuntime.configured],
   );
 
   const podcastFeedSummary = useMemo<SummaryItem[]>(
@@ -337,30 +335,28 @@ export const SettingsContent = () => {
   };
 
   const testCloudDriveConfig = async () => {
-    setCloudDriveTestState({ status: "idle", message: "Testing MEGA credentials..." });
+    setCloudDriveTestState({ status: "idle", message: "Testing Dropbox credentials..." });
 
     const hasRequiredValues =
       cloudDriveConfig.provider.trim().length > 0 &&
       cloudDriveConfig.archiveFolder.trim().length > 0 &&
-      cloudDriveConfig.email.trim().length > 0 &&
-      cloudDriveConfig.password.trim().length > 0;
+      cloudDriveConfig.accessToken.trim().length > 0;
 
     if (!hasRequiredValues) {
       setCloudDriveTestState({
         status: "error",
-        message: "Add provider, archive folder, email, and password before testing.",
+        message: "Add provider, upload folder, and access token before testing.",
       });
       toast.error("Cloud Drive test failed");
       return;
     }
 
     try {
-      const response = await fetch("/api/test-mega-credentials", {
+      const response = await fetch("/api/test-dropbox-credentials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: cloudDriveConfig.email,
-          password: cloudDriveConfig.password,
+          accessToken: cloudDriveConfig.accessToken,
         }),
       });
 
@@ -369,20 +365,20 @@ export const SettingsContent = () => {
       if (result.success) {
         setCloudDriveTestState({
           status: "success",
-          message: `MEGA credentials verified. Account: ${result.accountInfo?.email || 'Connected'}`,
+          message: `Dropbox credentials verified. Account: ${result.accountInfo?.name || 'Connected'}`,
         });
         toast.success("Cloud Drive test passed");
       } else {
         setCloudDriveTestState({
           status: "error",
-          message: result.message || "MEGA authentication failed",
+          message: result.message || "Dropbox authentication failed",
         });
         toast.error("Cloud Drive test failed");
       }
     } catch (error) {
       setCloudDriveTestState({
         status: "error",
-        message: "Unable to test MEGA credentials. Check your connection.",
+        message: "Unable to test Dropbox credentials. Check your connection.",
       });
       toast.error("Cloud Drive test failed");
     }
@@ -487,7 +483,7 @@ export const SettingsContent = () => {
             label="Provider"
             value={cloudDriveConfig.provider}
             onChange={(value) => setCloudDriveConfig(current => ({ ...current, provider: value }))}
-            placeholder="MEGA"
+            placeholder="Dropbox"
           />
           <ConfigField
             label="Upload Folder Path"
@@ -496,34 +492,28 @@ export const SettingsContent = () => {
             placeholder="/Masjid Audio Archive"
           />
           <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
-            {megaRuntime.configured 
-              ? `✓ MEGA credentials loaded from .env.local file (${megaRuntime.email})`
-              : "Add MEGA_EMAIL and MEGA_PASSWORD to .env.local file for secure storage. Browser values are for testing only."}
+            {dropboxRuntime.configured 
+              ? `✓ Dropbox access token loaded from .env.local file`
+              : "Add DROPBOX_ACCESS_TOKEN to .env.local file for secure storage. Browser values are for testing only."}
           </div>
           <ConfigField
-            label="MEGA Email"
-            value={cloudDriveConfig.email}
-            onChange={(value) => setCloudDriveConfig(current => ({ ...current, email: value }))}
-            placeholder="your-email@example.com"
-            type="email"
-          />
-          <ConfigField
-            label="MEGA Password"
-            value={cloudDriveConfig.password}
-            onChange={(value) => setCloudDriveConfig(current => ({ ...current, password: value }))}
-            placeholder="Your MEGA password"
+            label="Dropbox Access Token"
+            value={cloudDriveConfig.accessToken}
+            onChange={(value) => setCloudDriveConfig(current => ({ ...current, accessToken: value }))}
+            placeholder="Your Dropbox access token"
             type="password"
             showPasswordToggle={true}
+            fullWidth
           />
           <ConfigField
-            label="Share URL (Folder where files are uploaded)"
+            label="Share URL (Optional — shared folder link)"
             value={cloudDriveConfig.shareUrl}
             onChange={(value) => setCloudDriveConfig(current => ({ ...current, shareUrl: value }))}
-            placeholder="https://mega.nz/folder/..."
+            placeholder="https://www.dropbox.com/scl/fo/..."
             fullWidth
           />
           <div className="sm:col-span-2 rounded-full border border-amber-300/60 bg-amber-100/50 px-4 py-2 text-[11px] text-amber-700 font-medium">
-            Share URL should point to the same folder as Upload Folder Path. Get this by right-clicking your MEGA folder → "Get MEGA link".
+            Generate an access token from the Dropbox App Console at dropbox.com/developers/apps.
           </div>
         </ConfigurationBlock>
 

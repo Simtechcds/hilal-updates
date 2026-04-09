@@ -41,6 +41,7 @@ export interface SourceScanItem {
   size?: string;
   duration?: string;
   audioUrl?: string;
+  section?: string;
   state?: "new" | "duplicate";
 }
 
@@ -85,7 +86,8 @@ const weekdayFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 export const MIXLR_RECORDINGS_URL = "https://ihilal.mixlr.com/recordings";
-export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/pgdylAqC#rDkFm-2q47L3LZujtOkw1w";
+export const DROPBOX_SHARE_URL = "";
+export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw";
 const MASJID_SITE_SCAN_URL = "https://alhilal.co.za/2026.html";
 export const MIXLR_SOURCE_CONFIG = {
   name: "Mixlr",
@@ -108,11 +110,9 @@ export const MASJID_SITE_SOURCE_CONFIG: MasjidSiteSourceConfig = {
   pages: [
     { label: "Fajr", slug: "fajr", pattern: "{year}{slug}.html" },
     { label: "Jumuah", slug: "jumuah", pattern: "{year}{slug}.html" },
-    { label: "Special", slug: "special", pattern: "{year}{slug}.html" },
     { label: "Nikah", slug: "nikahs", pattern: "{year}{slug}.html" },
-    { label: "Ramadaan Special", slug: "ramadaan_special_programmes", pattern: "{year}_{slug}.html" },
-    { label: "Ramadaan Last 10", slug: "ramadaan_last_10_days", pattern: "{year}_{slug}.html" },
-    { label: "Ramadaan Morning", slug: "ramadaan_morning_discourses", pattern: "{year}_{slug}.html" },
+    { label: "Special", slug: "special", pattern: "{year}{slug}.html" },
+    { label: "Ramadaan", slug: "ramadaan", pattern: "{year}{slug}.html" },
   ],
 };
 
@@ -232,6 +232,11 @@ Date (Africa/Johannesburg)SizeDurationGet
 
 const MASJID_SITE_FALLBACK_ITEMS: SourceScanItem[] = [
   {
+    id: "masjid-site-fajr-2026-04-08",
+    title: "Fajr • 08 April 2026 - Morning Discourses - Moulana Zahir Karim.mp3",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/08-April-2026-Morning-Discourses-Moulana-Zahir-Karim.mp3",
+  },
+  {
     id: "masjid-site-fajr-2026-04-07",
     title: "Fajr • 07 April 2026 - Morning Discourses - Moulana A.S Khatani.mp3",
     audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/04/07-April-2026-Morning-Discourses-Moulana-A.S-Khatani.mp3",
@@ -333,9 +338,9 @@ export const DASHBOARD_SOURCES: Source[] = [
     status: "active",
     provider: "mega-drive",
     lastSync: "1 hour ago",
-    newFiles: 0,
+    newFiles: 5,
     scanUrl: MEGA_DRIVE_SHARE_URL,
-    scannerMode: "manual",
+    scannerMode: "live-folder",
   },
   {
     name: "Mixlr",
@@ -475,6 +480,60 @@ function extractMp3Urls(pageContent: string) {
   return getUniqueMatches(pageContent, /https?:\/\/[^\s"'`]+\.mp3/gi);
 }
 
+function extractMasjidSiteRecordedAt(audioUrl: string) {
+  const fileName = audioUrl.split("/").pop() ?? audioUrl;
+  const match = fileName.match(/(\d{1,2})[-\s]([A-Za-z]{3,9})[-\s](\d{4})/);
+
+  if (!match) {
+    return undefined;
+  }
+
+  const [, day, monthValue, year] = match;
+  const monthIndex = {
+    january: 0,
+    jan: 0,
+    february: 1,
+    feb: 1,
+    march: 2,
+    mar: 2,
+    april: 3,
+    apr: 3,
+    may: 4,
+    june: 5,
+    jun: 5,
+    july: 6,
+    jul: 6,
+    august: 7,
+    aug: 7,
+    september: 8,
+    sep: 8,
+    october: 9,
+    oct: 9,
+    november: 10,
+    nov: 10,
+    december: 11,
+    dec: 11,
+  }[monthValue.toLowerCase()];
+
+  if (monthIndex === undefined) {
+    return undefined;
+  }
+
+  return new Date(Date.UTC(Number(year), monthIndex, Number(day))).toISOString().slice(0, 10);
+}
+
+function createMasjidSiteItem(page: MasjidSitePageConfig, audioUrl: string): SourceScanItem {
+  const fileName = audioUrl.split("/").pop() ?? audioUrl;
+
+  return {
+    id: audioUrl,
+    title: `${page.label} • ${fileName}`,
+    audioUrl,
+    section: page.label,
+    recordedAt: extractMasjidSiteRecordedAt(fileName),
+  };
+}
+
 async function fetchSourcePage(
   url: string,
   fallbackPageContent: string,
@@ -589,6 +648,23 @@ export async function scanMasjidSiteSource({
   limit = DEFAULT_SCAN_LIMIT,
 }: ScanSourceOptions & { limit?: number } = {}): Promise<SourceScanSummary> {
   if (isBrowserRuntime) {
+    // Try live server-side scan via proxy first
+    try {
+      const response = await fetch(`/api/scan-masjid-site?limit=${limit}`);
+      const payload = (await response.json()) as {
+        ok: boolean;
+        error?: string;
+        summary?: SourceScanSummary;
+      };
+
+      if (response.ok && payload.ok && payload.summary) {
+        return payload.summary;
+      }
+    } catch {
+      // Fall through to fallback
+    }
+
+    // Fallback to embedded snapshot if server proxy unavailable
     return createSourceScanSummary({
       sourceName: MASJID_SITE_SOURCE_CONFIG.name,
       provider: "masjid-site",
@@ -596,8 +672,12 @@ export async function scanMasjidSiteSource({
       scannedAt: new Date().toISOString(),
       transport: "snapshot",
       status: "success",
-      message: "Loaded browser-safe Masjid Site snapshot from the embedded iframe audio pages.",
-      items: MASJID_SITE_FALLBACK_ITEMS.slice(0, limit),
+      message: "Loaded browser-safe Masjid Site snapshot (server scan unavailable).",
+      items: MASJID_SITE_FALLBACK_ITEMS.slice(0, Math.max(limit, 20)).map((item) => ({
+        ...item,
+        section: item.title.split("•")[0]?.trim(),
+        recordedAt: item.recordedAt ?? extractMasjidSiteRecordedAt(item.audioUrl ?? item.title),
+      })),
     });
   }
 
@@ -644,11 +724,7 @@ export async function scanMasjidSiteSource({
       }
 
       seenAudioUrls.add(audioUrl);
-      items.push({
-        id: audioUrl,
-        title: `${page.label} • ${audioUrl.split("/").pop() ?? audioUrl}`,
-        audioUrl,
-      });
+      items.push(createMasjidSiteItem(page, audioUrl));
     }
   }
 
@@ -667,20 +743,41 @@ export async function scanMasjidSiteSource({
   });
 }
 
+export async function scanDropboxSource({
+  limit = DEFAULT_SCAN_LIMIT,
+}: { limit?: number } = {}): Promise<SourceScanSummary> {
+  // Dropbox scanning not yet implemented — placeholder for future integration
+  return createSourceScanSummary({
+    sourceName: "Dropbox",
+    provider: "dropbox",
+    scanUrl: DROPBOX_SHARE_URL,
+    scannedAt: new Date().toISOString(),
+    transport: "snapshot",
+    status: "empty",
+    message: "Dropbox scanning is not yet configured. Add your Dropbox access token in Settings to enable uploads.",
+    items: [],
+  });
+}
+
 export async function scanMegaDriveSource({
   limit = DEFAULT_SCAN_LIMIT,
 }: { limit?: number } = {}): Promise<SourceScanSummary> {
   if (!isBrowserRuntime) {
-    return createSourceScanSummary({
-      sourceName: "Mega Drive",
-      provider: "mega-drive",
-      scanUrl: MEGA_DRIVE_SHARE_URL,
-      scannedAt: new Date().toISOString(),
-      transport: "snapshot",
-      status: "empty",
-      message: "Mega Drive scanning is available from the local dashboard runtime.",
-      items: [],
-    });
+    try {
+      const { scanMegaSharedFolder } = await import("../../worker/mega-scan-service.js");
+      return await scanMegaSharedFolder({ shareUrl: MEGA_DRIVE_SHARE_URL, limit });
+    } catch (error) {
+      return createSourceScanSummary({
+        sourceName: "Mega Drive",
+        provider: "mega-drive",
+        scanUrl: MEGA_DRIVE_SHARE_URL,
+        scannedAt: new Date().toISOString(),
+        transport: "snapshot",
+        status: "error",
+        message: error instanceof Error ? `Mega Drive scan failed: ${error.message}` : "Mega Drive scan failed.",
+        items: [],
+      });
+    }
   }
 
   try {

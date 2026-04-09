@@ -2,6 +2,7 @@ export type CloudDriveConfig = {
   provider: string;
   shareUrl: string;
   archiveFolder: string;
+  accessToken: string;
   email: string;
   password: string;
 };
@@ -19,9 +20,10 @@ export const PUBLISH_CONFIG_STORAGE_KEYS = {
 } as const;
 
 export const defaultCloudDriveConfig: CloudDriveConfig = {
-  provider: "MEGA",
-  shareUrl: "https://mega.nz/folder/pgdylAqC#rDkFm-2q47L3LZujtOkw1w",
+  provider: "Dropbox",
+  shareUrl: "",
   archiveFolder: "/Masjid Audio Archive",
+  accessToken: "",
   email: "",
   password: "",
 };

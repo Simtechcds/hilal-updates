@@ -465,7 +465,7 @@ const Index = () => {
               <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" onClick={() => setActiveTab("processing")} />
               <StatsCard title="Review" value={counts.review} icon={Eye} status="review" onClick={() => setActiveTab("review")} />
               <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" onClick={() => setActiveTab("published")} />
-              <StatsCard title="Mega" value={backupCount} icon={HardDrive} status="backup" onClick={() => setActiveTab("published")} />
+              <StatsCard title="Dropbox" value={backupCount} icon={HardDrive} status="backup" onClick={() => setActiveTab("published")} />
               <StatsCard title="Errors" value={publishErrorCount} icon={AlertCircle} status="error" onClick={() => setActiveTab("published")} />
             </div>
           )}

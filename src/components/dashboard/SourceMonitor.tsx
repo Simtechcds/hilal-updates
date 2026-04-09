@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/sonner";
-import { DASHBOARD_SOURCES, scanConfiguredAudioSources } from "@/lib/audio-sources";
+import { DASHBOARD_SOURCES, MASJID_SITE_SOURCE_CONFIG, scanConfiguredAudioSources } from "@/lib/audio-sources";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import type { AudioItem, Source } from "@/types/dashboard";
@@ -210,6 +210,7 @@ type ExistingMatchRecord = {
 const EXISTING_AUDIO_CSV_DEFAULT_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQR9ZV9N6lvadIblIT0i0-PE_p5NxEzggBmzmkEEpgjnHkh-9NfX2obhZ9hUMlATxybubAqzIPtoiTk/pub?gid=704889911&single=true&output=csv";
 const LOOKBACK_OPTIONS = Array.from({ length: 15 }, (_, index) => String(index + 1));
 const LIVE_MASJID_DAY_OPTIONS = Array.from({ length: 7 }, (_, index) => String(index + 1));
+const MASJID_SITE_DAY_OPTIONS = Array.from({ length: 10 }, (_, index) => String(index + 1));
 const DATE_MONTH_INDEX: Record<string, number> = {
   jan: 0,
   january: 0,
@@ -238,6 +239,8 @@ const DATE_MONTH_INDEX: Record<string, number> = {
 };
 const LIKELY_LIVE_MASJID_TYPES = ["Likely Adhan", "Likely Salaah", "Likely Program"] as const;
 type LikelyLiveMasjidType = (typeof LIKELY_LIVE_MASJID_TYPES)[number];
+const MASJID_SITE_SECTION_LABELS = MASJID_SITE_SOURCE_CONFIG.pages.map((page) => page.label);
+type MasjidSiteSectionLabel = (typeof MASJID_SITE_SECTION_LABELS)[number];
 const DEFAULT_RSS_FEEDS = [
   { id: "morning-program", category: "Morning Program", url: "https://feeds.captivate.fm/morning-program/", enabled: true },
   { id: "jumuah", category: "Jumuah", url: "https://feeds.captivate.fm/jumuah/", enabled: true },
@@ -268,6 +271,10 @@ const neutralSlateButtonClass = "border-slate-400/50 bg-slate-100 text-slate-700
 const clearPreviewButtonClass = "border-orange-600/30 bg-orange-600/10 text-orange-700 hover:bg-orange-600/15 hover:text-orange-800";
 const liveMasjidFilterButtonStyles = {
   active: "border-green-700/30 bg-green-700 text-white",
+  inactive: "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80",
+} as const;
+const masjidSiteFilterButtonStyles = {
+  active: "border-violet-500/30 bg-violet-500/10 text-violet-700",
   inactive: "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80",
 } as const;
 
@@ -332,6 +339,21 @@ const stripCategoryPrefix = (value?: string) => {
 
   return value.includes("•") ? value.split("•").slice(-1)[0]?.trim() : value.trim();
 };
+
+const getMasjidSiteSection = (item: SourceScanItem): MasjidSiteSectionLabel | undefined => {
+  const rawSection = item.section ?? item.title.split("•")[0]?.trim();
+
+  if (!rawSection) {
+    return undefined;
+  }
+
+  return MASJID_SITE_SECTION_LABELS.find((label) => label.toLowerCase() === rawSection.toLowerCase());
+};
+
+const getMasjidSiteRecordedDate = (item: SourceScanItem) =>
+  normalizeDateForMatch(item.recordedAt) ??
+  normalizeDateForMatch(item.title) ??
+  normalizeDateForMatch(extractFileName(item.audioUrl));
 
 const extractFileName = (value?: string) => {
   if (!value) {
@@ -607,6 +629,9 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
   const [existingAudioLookback, setExistingAudioLookback] = useState("5");
   const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
+  const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Jumuah");
+  const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("7");
+  const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const existingMatchRecords = useMemo(
@@ -639,6 +664,36 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
       ),
     ).sort((left, right) => right.localeCompare(left));
   }, [matchedScanResults]);
+  const masjidSiteAvailableDates = useMemo(() => {
+    const masjidSiteResult = matchedScanResults.find((result) => result.provider === "masjid-site");
+
+    if (!masjidSiteResult) {
+      return [];
+    }
+
+    return Array.from(
+      new Set(
+        masjidSiteResult.items
+          .filter((item) => getMasjidSiteSection(item) === selectedMasjidSiteSection)
+          .map((item) => getMasjidSiteRecordedDate(item))
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ).sort((left, right) => right.localeCompare(left));
+  }, [matchedScanResults, selectedMasjidSiteSection]);
+  const scopedMasjidSiteDates = useMemo(
+    () => masjidSiteAvailableDates.slice(0, Number(masjidSiteLookbackDays)),
+    [masjidSiteAvailableDates, masjidSiteLookbackDays],
+  );
+  const masjidSiteSectionCounts = useMemo(() => {
+    const masjidSiteResult = matchedScanResults.find((result) => result.provider === "masjid-site");
+
+    return new Map(
+      MASJID_SITE_SECTION_LABELS.map((label) => [
+        label,
+        masjidSiteResult?.items.filter((item) => getMasjidSiteSection(item) === label).length ?? 0,
+      ]),
+    );
+  }, [matchedScanResults]);
   const scopedLiveMasjidDates = useMemo(
     () => liveMasjidAvailableDates.slice(0, Number(liveMasjidLookbackDays)),
     [liveMasjidAvailableDates, liveMasjidLookbackDays],
@@ -646,6 +701,30 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   const displayScanResults = useMemo(
     () =>
       matchedScanResults.map((result) => {
+        if (result.provider === "masjid-site") {
+          const itemsWithinSection = result.items.filter(
+            (item) => getMasjidSiteSection(item) === selectedMasjidSiteSection,
+          );
+          const itemsWithinLookback = itemsWithinSection.filter((item) => {
+            const recordedDate = getMasjidSiteRecordedDate(item);
+            return recordedDate ? scopedMasjidSiteDates.includes(recordedDate) : true;
+          });
+          const items = selectedMasjidSiteDate === "all"
+            ? itemsWithinLookback
+            : itemsWithinLookback.filter(
+                (item) => getMasjidSiteRecordedDate(item) === selectedMasjidSiteDate,
+              );
+
+          return {
+            ...result,
+            items,
+            message:
+              items.length > 0
+                ? `Showing ${items.length} ${selectedMasjidSiteSection} item${items.length === 1 ? "" : "s"} from the selected lookback${selectedMasjidSiteDate !== "all" ? ` for Last ${scopedMasjidSiteDates.indexOf(selectedMasjidSiteDate) + 1}` : ""}.`
+                : `No ${selectedMasjidSiteSection} items were found for the selected lookback window.`,
+          };
+        }
+
         if (result.provider !== "livemasjid") {
           return result;
         }
@@ -668,7 +747,15 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
               : `No Live Masjid items were found for the selected ${selectedLiveMasjidDate === "all" ? "day range" : "date filter"}.`,
         };
       }),
-    [liveMasjidLookbackDays, matchedScanResults, scopedLiveMasjidDates, selectedLiveMasjidDate],
+    [
+      liveMasjidLookbackDays,
+      matchedScanResults,
+      scopedLiveMasjidDates,
+      scopedMasjidSiteDates,
+      selectedLiveMasjidDate,
+      selectedMasjidSiteDate,
+      selectedMasjidSiteSection,
+    ],
   );
   const sourceGroups = useMemo(
     () => ({
@@ -723,8 +810,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
     try {
       setIsScanning(true);
       setScanError(null);
-      setScanNotice("Scanning Masjid Site, Mixlr, and Live Masjid...");
-      const [results] = await Promise.all([scanConfiguredAudioSources({ limit: 5, liveMasjidLimit: 80 }), wait(900)]);
+      setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
+      const [results] = await Promise.all([scanConfiguredAudioSources({ limit: 30, liveMasjidLimit: 80 }), wait(900)]);
       setScanResults(results);
       const completedAt = new Date();
       const formattedCompletedAt = formatScanTimestamp(completedAt.toISOString());
@@ -1033,6 +1120,30 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   }, [scopedLiveMasjidDates, selectedLiveMasjidDate]);
 
   useEffect(() => {
+    if ((masjidSiteSectionCounts.get(selectedMasjidSiteSection) ?? 0) > 0) {
+      return;
+    }
+
+    const nextSection = MASJID_SITE_SECTION_LABELS.find(
+      (label) => (masjidSiteSectionCounts.get(label) ?? 0) > 0,
+    );
+
+    if (nextSection) {
+      setSelectedMasjidSiteSection(nextSection);
+    }
+  }, [masjidSiteSectionCounts, selectedMasjidSiteSection]);
+
+  useEffect(() => {
+    if (selectedMasjidSiteDate === "all") {
+      return;
+    }
+
+    if (!scopedMasjidSiteDates.includes(selectedMasjidSiteDate)) {
+      setSelectedMasjidSiteDate("all");
+    }
+  }, [scopedMasjidSiteDates, selectedMasjidSiteDate]);
+
+  useEffect(() => {
     const validQueueIds = new Set(
       selectableNewItems
         .map(entry => entry.queueId)
@@ -1052,8 +1163,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
     toast.success("RSS preview cleared");
   };
 
-  const renderCardAction = (source: Source, newFileCount: number, isMegaDrive: boolean, isLive: boolean) => {
-    if (isMegaDrive && source.scanUrl) {
+  const renderCardAction = (source: Source, newFileCount: number, isDropbox: boolean, isLive: boolean) => {
+    if (isDropbox && source.scanUrl) {
       return (
         <div className="mt-auto pt-2">
           <button
@@ -1093,7 +1204,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   const SourceCard = ({ source }: { source: Source }) => {
     const Icon = iconMap[source.icon];
     const isLive = source.type === "live";
-    const isMegaDrive = source.provider === "mega-drive";
+    const isDropbox = source.provider === "dropbox";
     const isJumpableSource = Boolean(source.provider);
     const scanResult = source.provider ? scanResultsByProvider.get(source.provider) : undefined;
     const newFileCount = scanResult?.items.length ?? source.newFiles ?? 0;
@@ -1169,7 +1280,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
           </div>
         )}
 
-        {renderCardAction(source, newFileCount, isMegaDrive, isLive)}
+        {renderCardAction(source, newFileCount, isDropbox, isLive)}
       </div>
     );
   };
@@ -1323,6 +1434,76 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
                     {result.items.length} item{result.items.length === 1 ? "" : "s"}
                   </span>
                 </div>
+
+                {result.provider === "masjid-site" && (
+                  <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-green-800">
+                            Masjid Site Section
+                          </span>
+                          {MASJID_SITE_SECTION_LABELS.map((label) => (
+                            <button
+                              key={label}
+                              type="button"
+                              onClick={() => {
+                                setSelectedMasjidSiteSection(label);
+                                setSelectedMasjidSiteDate("all");
+                              }}
+                              className={cn(
+                                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                                selectedMasjidSiteSection === label
+                                  ? "border-green-700/35 bg-green-700/15 text-green-800"
+                                  : "border-slate-300/70 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80",
+                              )}
+                            >
+                              {label} ({masjidSiteSectionCounts.get(label) ?? 0})
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-blue-700/25 bg-blue-700/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-blue-800">
+                            Lookback
+                          </span>
+                          <Select value={masjidSiteLookbackDays} onValueChange={setMasjidSiteLookbackDays}>
+                            <SelectTrigger className="h-9 w-[138px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                              {MASJID_SITE_DAY_OPTIONS.map((value) => (
+                                <SelectItem key={value} value={value}>
+                                  Last {value}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      {scopedMasjidSiteDates.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {scopedMasjidSiteDates.map((date, index) => (
+                            <button
+                              key={date}
+                              type="button"
+                              onClick={() =>
+                                setSelectedMasjidSiteDate((current) => (current === date ? "all" : date))
+                              }
+                              className={cn(
+                                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                                selectedMasjidSiteDate === date
+                                  ? masjidSiteFilterButtonStyles.active
+                                  : masjidSiteFilterButtonStyles.inactive,
+                              )}
+                            >
+                              Last {index + 1}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {result.provider === "livemasjid" && liveMasjidAvailableDates.length > 0 && (
                   <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">

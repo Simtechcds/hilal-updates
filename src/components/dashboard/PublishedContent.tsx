@@ -298,7 +298,7 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
             </div>
             <div className="flex-1">
               <h3 className="font-semibold text-foreground">Cloud Drive</h3>
-              <p className="text-sm text-muted-foreground">MEGA archive</p>
+              <p className="text-sm text-muted-foreground">Dropbox archive</p>
             </div>
             <div className="text-right">
               <div className="text-2xl font-bold text-foreground">{cloudItems.length}</div>

@@ -1,0 +1,124 @@
+/**
+ * Dropbox Upload Service
+ * Handles uploading audio files to Dropbox cloud storage
+ */
+
+import fs from 'fs/promises';
+import path from 'path';
+
+const DROPBOX_UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
+const DROPBOX_SHARE_URL = 'https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings';
+const DROPBOX_ACCOUNT_URL = 'https://api.dropboxapi.com/2/users/get_current_account';
+
+/**
+ * Upload a file to Dropbox
+ */
+export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder, fileName }) {
+  try {
+    console.log(`[Dropbox Upload] Starting upload: ${fileName}`);
+
+    const fileBuffer = await fs.readFile(audioFilePath);
+    const fileSize = fileBuffer.length;
+    const dropboxPath = `${targetFolder}/${fileName}`.replace(/\/+/g, '/');
+
+    console.log(`[Dropbox Upload] File size: ${(fileSize / 1024 / 1024).toFixed(2)} MB`);
+    console.log(`[Dropbox Upload] Target path: ${dropboxPath}`);
+
+    // Upload file
+    const uploadResponse = await fetch(DROPBOX_UPLOAD_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Dropbox-API-Arg': JSON.stringify({
+          path: dropboxPath,
+          mode: 'add',
+          autorename: true,
+          mute: false,
+        }),
+        'Content-Type': 'application/octet-stream',
+      },
+      body: fileBuffer,
+    });
+
+    if (!uploadResponse.ok) {
+      const errorBody = await uploadResponse.text();
+      throw new Error(`Dropbox upload failed (${uploadResponse.status}): ${errorBody}`);
+    }
+
+    const uploadResult = await uploadResponse.json();
+    console.log('[Dropbox Upload] Upload complete');
+
+    // Create shared link
+    let fileShareLink = null;
+    try {
+      const shareResponse = await fetch(DROPBOX_SHARE_URL, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          path: uploadResult.path_display,
+          settings: { requested_visibility: 'public' },
+        }),
+      });
+
+      if (shareResponse.ok) {
+        const shareResult = await shareResponse.json();
+        fileShareLink = shareResult.url;
+      }
+    } catch (err) {
+      console.warn('[Dropbox Upload] Could not create shared link:', err.message);
+    }
+
+    return {
+      success: true,
+      fileName: uploadResult.name,
+      fileSize: uploadResult.size,
+      fileShareLink,
+      folderShareLink: null,
+      uploadedAt: new Date().toISOString(),
+      targetFolder,
+      locationVerified: true,
+    };
+  } catch (error) {
+    console.error('[Dropbox Upload] Error:', error);
+    throw new Error(`Dropbox upload failed: ${error.message}`);
+  }
+}
+
+/**
+ * Test Dropbox credentials
+ */
+export async function testDropboxCredentials(accessToken) {
+  try {
+    const response = await fetch(DROPBOX_ACCOUNT_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+      },
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+      throw new Error(`Authentication failed (${response.status}): ${errorBody}`);
+    }
+
+    const account = await response.json();
+
+    return {
+      success: true,
+      message: 'Dropbox credentials are valid',
+      accountInfo: {
+        email: account.email,
+        name: account.name?.display_name || 'Unknown',
+        available: true,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: `Dropbox authentication failed: ${error.message}`,
+    };
+  }
+}

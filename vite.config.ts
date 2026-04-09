@@ -2,13 +2,23 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
-import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
 import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
 import { embedMetadataIntoAudio } from "./worker/embed-metadata-service.js";
-import { testMegaCredentials } from "./worker/mega-upload-service.js";
-import { getMegaRuntimeConfig, validateMegaRuntime } from "./worker/mega-runtime.js";
+import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
+import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
+import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 import multiparty from "multiparty";
+
+type ParsedMultipartForm = {
+  fields: multiparty.Fields;
+  files: multiparty.Files;
+};
+
+type EmbeddedAudioResult = {
+  audioBuffer: Buffer;
+  bitrate?: string;
+};
 
 const readRequestBody = async (request: NodeJS.ReadableStream) => {
   const chunks: Buffer[] = [];
@@ -66,15 +76,44 @@ const publishRuntimeBridge = () => ({
         const runtime = shouldValidate
           ? { 
               captivate: await validateCaptivateRuntime(),
-              mega: validateMegaRuntime(),
+              dropbox: validateDropboxRuntime(),
             }
           : { 
               ...await readPublishBridgeRuntime(),
-              mega: validateMegaRuntime(),
+              dropbox: validateDropboxRuntime(),
             };
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ ok: true, ...runtime }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
+const masjidSiteScanBridge = () => ({
+  name: "masjid-site-scan-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/scan-masjid-site", async (req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+
+      try {
+        const { scanMasjidSiteSource } = await import("./src/lib/audio-sources.ts");
+        const summary = await scanMasjidSiteSource({ limit: 30 });
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, summary }));
       } catch (error) {
         res.statusCode = 500;
         res.setHeader("Content-Type", "application/json");
@@ -137,7 +176,7 @@ const embedMetadataBridge = () => ({
       try {
         const form = new multiparty.Form();
         
-        const { fields, files } = await new Promise<any>((resolve, reject) => {
+        const { fields, files } = await new Promise<ParsedMultipartForm>((resolve, reject) => {
           form.parse(req, (err, fields, files) => {
             if (err) reject(err);
             else resolve({ fields, files });
@@ -172,11 +211,11 @@ const embedMetadataBridge = () => ({
         }
 
         // Embed metadata
-        const result: any = await embedMetadataIntoAudio(
+        const result = await embedMetadataIntoAudio(
           audioBuffer,
           metadata,
           artworkBuffer
-        );
+        ) as EmbeddedAudioResult;
 
         // Clean up temp files
         await fs.promises.unlink(audioFile.path);
@@ -206,10 +245,10 @@ const embedMetadataBridge = () => ({
   },
 });
 
-const testMegaCredentialsBridge = () => ({
-  name: "test-mega-credentials-bridge",
+const testDropboxCredentialsBridge = () => ({
+  name: "test-dropbox-credentials-bridge",
   configureServer(server) {
-    server.middlewares.use("/api/test-mega-credentials", async (req, res, next) => {
+    server.middlewares.use("/api/test-dropbox-credentials", async (req, res, next) => {
       if (req.method !== "POST") {
         next();
         return;
@@ -217,7 +256,7 @@ const testMegaCredentialsBridge = () => ({
 
       try {
         const payload = await readRequestBody(req);
-        const result = await testMegaCredentials(payload.email, payload.password);
+        const result = await testDropboxCredentials(payload.accessToken);
 
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
@@ -246,9 +285,10 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     mode === "development" && localPublishBridge(),
     mode === "development" && publishRuntimeBridge(),
+    mode === "development" && masjidSiteScanBridge(),
     mode === "development" && megaScanBridge(),
     mode === "development" && embedMetadataBridge(),
-    mode === "development" && testMegaCredentialsBridge(),
+    mode === "development" && testDropboxCredentialsBridge(),
   ].filter(Boolean),
   resolve: {
     alias: {

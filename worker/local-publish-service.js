@@ -3,9 +3,9 @@ import fs from "node:fs/promises";
 import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js";
-import { uploadToMega } from "./mega-upload-service.js";
+import { uploadToDropbox } from "./dropbox-upload-service.js";
 import { embedMetadataIntoAudio } from "./embed-metadata-service.js";
-import { getMegaRuntimeConfig } from "./mega-runtime.js";
+import { getDropboxRuntimeConfig } from "./dropbox-runtime.js";
 
 const sanitizeSlug = (value) =>
   String(value ?? "audio")
@@ -159,22 +159,20 @@ export const executeLocalPublish = async ({
 
     let uploadResult = null;
 
-    // Check if MEGA credentials are available (either from .env or browser config)
-    const megaEnvConfig = getMegaRuntimeConfig();
-    const hasCredentials = megaEnvConfig.configured || (cloudDriveConfig.email && cloudDriveConfig.password);
+    // Check if Dropbox credentials are available (either from .env or browser config)
+    const dropboxEnvConfig = getDropboxRuntimeConfig();
+    const hasCredentials = dropboxEnvConfig.configured || cloudDriveConfig.accessToken;
 
-    // Perform actual MEGA upload if credentials are provided
+    // Perform actual Dropbox upload if credentials are provided
     if (hasCredentials) {
       try {
-        console.log(`[Cloud Drive] Starting MEGA upload for: ${metadata.title}`);
+        console.log(`[Cloud Drive] Starting Dropbox upload for: ${metadata.title}`);
         
         // Use .env credentials if available, otherwise use passed credentials
-        const email = megaEnvConfig.configured ? megaEnvConfig.email : cloudDriveConfig.email;
-        const password = megaEnvConfig.configured ? megaEnvConfig.password : cloudDriveConfig.password;
-        const targetFolder = megaEnvConfig.configured ? megaEnvConfig.uploadFolder : cloudDriveConfig.archiveFolder;
-        const expectedShareUrl = megaEnvConfig.configured ? megaEnvConfig.shareUrl : cloudDriveConfig.shareUrl;
+        const accessToken = dropboxEnvConfig.configured ? dropboxEnvConfig.accessToken : cloudDriveConfig.accessToken;
+        const targetFolder = dropboxEnvConfig.configured ? dropboxEnvConfig.uploadFolder : cloudDriveConfig.archiveFolder;
         
-        console.log(`[Cloud Drive] Using credentials from: ${megaEnvConfig.configured ? '.env file' : 'browser config'}`);
+        console.log(`[Cloud Drive] Using credentials from: ${dropboxEnvConfig.configured ? '.env file' : 'browser config'}`);
         
         // Download audio file
         const audioResponse = await fetch(audioUrl);
@@ -218,14 +216,12 @@ export const executeLocalPublish = async ({
         const tempFilePath = path.join(tempDir, `${sanitizedTitle}.mp3`);
         await fs.writeFile(tempFilePath, taggedAudioBuffer);
 
-        // Upload to MEGA
-        uploadResult = await uploadToMega({
+        // Upload to Dropbox
+        uploadResult = await uploadToDropbox({
           audioFilePath: tempFilePath,
-          email: email,
-          password: password,
+          accessToken: accessToken,
           targetFolder: targetFolder,
           fileName: `${sanitizedTitle}.mp3`,
-          expectedShareUrl: expectedShareUrl,
         });
         
         // Add bitrate info to upload result
@@ -236,7 +232,7 @@ export const executeLocalPublish = async ({
         // Clean up temp file
         await fs.unlink(tempFilePath);
 
-        console.log(`[Cloud Drive] Upload successful: ${uploadResult.shareLink}`);
+        console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
       } catch (error) {
         console.error(`[Cloud Drive] Upload failed: ${error.message}`);
         // Continue with result creation even if upload fails

@@ -12,7 +12,7 @@ const helpSections = [
     tone: "text-primary bg-primary/10",
     items: [
       "Dashboard gives a quick overview of queue counts, automation status, and overall health.",
-      "Audio Sources is where scans happen for Masjid Site, Mega Drive, Mixlr, and Live Masjid.",
+      "Audio Sources is where scans happen for Masjid Site, Dropbox, Mixlr, and Live Masjid.",
       "Pending holds recordings ready for processing, while Processing shows jobs already running.",
       "Review Queue is for title, metadata, and approval checks before publishing.",
     ],
@@ -23,7 +23,7 @@ const helpSections = [
     tone: "text-info bg-info/10",
     items: [
       "Masjid Site scans known programme pages and follows iframe embeds to audio listings.",
-      "Mega Drive currently opens the shared folder link directly until backend folder scanning is added.",
+      "Dropbox is configured as the cloud archive destination for uploaded audio files.",
       "Mixlr and Live Masjid show snapshot-based results in browser mode and should use backend scans in production.",
       "Monitoring means the app watches the source; it does not mean the stream is live right now.",
     ],

@@ -236,20 +236,20 @@ export const ReviewCard = ({
       <div className="glass-card overflow-hidden">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2 lg:px-5 lg:py-3 border-b border-border/30 bg-secondary/20">
-          <h3 className="text-xs lg:text-sm font-medium text-muted-foreground">Awaiting review (1)</h3>
-          <Badge className="bg-pink-500/10 text-pink-600 border-pink-500/30 hover:bg-pink-500/10 h-6 lg:h-auto text-[10px] lg:text-xs">
-            <Check className="h-2.5 w-2.5 lg:h-3 lg:w-3 mr-1" />
+        <div className="flex items-center justify-between px-3 py-2 md:px-4 md:py-2.5 lg:px-5 lg:py-3 border-b border-border/30 bg-secondary/20">
+          <h3 className="text-xs md:text-sm lg:text-sm font-medium text-muted-foreground">Awaiting review (1)</h3>
+          <Badge className="bg-pink-500/10 text-pink-600 border-pink-500/30 hover:bg-pink-500/10 h-6 lg:h-auto text-[10px] md:text-xs lg:text-xs">
+            <Check className="h-2.5 w-2.5 md:h-3 md:w-3 lg:h-3 lg:w-3 mr-1" />
             Ready for review
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-0">
+        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] lg:grid-cols-[240px_1fr] gap-0">
           
           {/* Left: Artwork + Metadata */}
-          <div className="p-2 lg:p-5 border-r border-border/30 bg-secondary/10">
+          <div className="p-2 md:p-4 lg:p-5 md:border-r border-r border-border/30 bg-secondary/10">
             {/* Mobile: Horizontal compact layout */}
-            <div className="lg:hidden flex items-start gap-2.5">
+            <div className="md:hidden flex items-start gap-2.5">
               {/* Small artwork thumbnail */}
               <div className="rounded-xl overflow-hidden w-20 h-20 shrink-0 bg-primary/10 flex items-center justify-center border border-border/30">
                 <img src={artworkUrl} alt="Artwork" className="w-full h-full object-cover" />
@@ -288,16 +288,16 @@ export const ReviewCard = ({
               </div>
             </div>
 
-            {/* Desktop: Vertical layout (unchanged) */}
-            <div className="hidden lg:block">
+            {/* Tablet + Desktop: Vertical layout */}
+            <div className="hidden md:block">
               {/* Artwork */}
-              <div className="rounded-2xl overflow-hidden mb-4 aspect-square bg-primary/10 flex items-center justify-center border border-border/30">
+              <div className="rounded-xl md:rounded-2xl overflow-hidden mb-3 md:mb-4 aspect-square bg-primary/10 flex items-center justify-center border border-border/30">
                 <img src={artworkUrl} alt="Artwork" className="w-full h-full object-cover" />
               </div>
 
               {/* Publish Metadata */}
-              <div className="space-y-3 mb-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Publish Metadata</h4>
+              <div className="space-y-2 md:space-y-3 mb-3 md:mb-4">
+                <h4 className="text-[11px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">Publish Metadata</h4>
                 <div className="space-y-0">
                   <MetaRow label="Album" value={draft.album} />
                   <MetaRow label="Category" value={draft.category} />
@@ -310,10 +310,10 @@ export const ReviewCard = ({
               {/* Edit Metadata Button */}
               <Button
                 variant="outline"
-                className="w-full h-10 rounded-xl border-blue-600/40 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20"
+                className="w-full h-9 md:h-10 rounded-xl border-blue-600/40 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 text-xs md:text-sm"
                 onClick={() => setMetadataOpen(true)}
               >
-                <Edit className="h-4 w-4 mr-2" />
+                <Edit className="h-3.5 w-3.5 md:h-4 md:w-4 mr-1.5 md:mr-2" />
                 Edit metadata
               </Button>
             </div>
@@ -321,40 +321,40 @@ export const ReviewCard = ({
 
           {/* Right: Player + Preview */}
           <div className="flex flex-col">
-            <div className="p-2 lg:p-4 space-y-2 lg:space-y-3 flex-1">
+            <div className="p-2 md:p-3 lg:p-4 space-y-2 md:space-y-2.5 lg:space-y-3 flex-1">
               
               {/* Title + Duration */}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-sm lg:text-lg font-bold text-foreground truncate">{draft.title || "No title set"}</h2>
-                  <p className="text-[11px] lg:text-sm text-muted-foreground">{draft.speaker || "Unknown speaker"} · {duration}</p>
+                  <h2 className="text-sm md:text-base lg:text-lg font-bold text-foreground truncate">{draft.title || "No title set"}</h2>
+                  <p className="text-[11px] md:text-xs lg:text-sm text-muted-foreground">{draft.speaker || "Unknown speaker"} · {duration}</p>
                 </div>
-                <span className="text-[11px] lg:text-sm font-semibold text-muted-foreground shrink-0">{duration}</span>
+                <span className="text-[11px] md:text-xs lg:text-sm font-semibold text-muted-foreground shrink-0">{duration}</span>
               </div>
 
               {/* Audio Player */}
-              <div className="rounded-xl lg:rounded-2xl border border-border/30 bg-secondary/20 p-2 lg:p-3 space-y-1.5 lg:space-y-2">
+              <div className="rounded-xl md:rounded-2xl lg:rounded-2xl border border-border/30 bg-secondary/20 p-2 md:p-2.5 lg:p-3 space-y-1.5 md:space-y-2 lg:space-y-2">
                 {audioUrl && <audio ref={audioRef} src={audioUrl} preload="metadata" />}
                 
                 {/* Waveform */}
                 <WaveformVisualizer progress={progress} onClick={handleSeek} />
 
                 {/* Time + Controls */}
-                <div className="flex items-center justify-between gap-2 lg:gap-4">
-                  <span className="text-[10px] lg:text-xs text-muted-foreground">{fmt(currentTime)}</span>
+                <div className="flex items-center justify-between gap-2 md:gap-3 lg:gap-4">
+                  <span className="text-[10px] md:text-xs lg:text-xs text-muted-foreground">{fmt(currentTime)}</span>
                   
                   <div className="flex items-center gap-2">
                     <Button
                       size="icon"
-                      className="h-8 w-8 lg:h-10 lg:w-10 rounded-full bg-primary shadow-md hover:bg-primary/90"
+                      className="h-8 w-8 md:h-9 md:w-9 lg:h-10 lg:w-10 rounded-full bg-primary shadow-md hover:bg-primary/90"
                       onClick={() => void togglePlay()}
                     >
-                      {isPlaying ? <Pause className="h-3 w-3 lg:h-4 lg:w-4" /> : <Play className="h-3 w-3 lg:h-4 lg:w-4 ml-0.5" />}
+                      {isPlaying ? <Pause className="h-3 w-3 md:h-3.5 md:w-3.5 lg:h-4 lg:w-4" /> : <Play className="h-3 w-3 md:h-3.5 md:w-3.5 lg:h-4 lg:w-4 ml-0.5" />}
                     </Button>
                   </div>
 
-                  <div className="hidden lg:flex items-center gap-2 w-32">
-                    <Volume2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <div className="hidden md:flex items-center gap-2 w-28 lg:w-32">
+                    <Volume2 className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground shrink-0" />
                     <Slider
                       value={[volume]}
                       max={1}
@@ -364,28 +364,28 @@ export const ReviewCard = ({
                     />
                   </div>
                   
-                  <span className="text-[10px] lg:text-xs text-muted-foreground">{fmt(totalDuration)}</span>
+                  <span className="text-[10px] md:text-xs lg:text-xs text-muted-foreground">{fmt(totalDuration)}</span>
                 </div>
               </div>
 
-              {/* Podcast Preview - Hidden on mobile/tablet */}
-              <div className="hidden lg:block rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 p-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Podcast Publish Preview</h4>
-                <div className="flex items-start gap-4">
-                  <div className="h-20 w-20 rounded-2xl bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden border-2 border-primary/30 shadow-md">
+              {/* Podcast Preview - Visible on tablet + desktop */}
+              <div className="hidden md:block rounded-xl md:rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 p-3 md:p-3.5 lg:p-4">
+                <h4 className="text-[11px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 md:mb-3">Podcast Publish Preview</h4>
+                <div className="flex items-start gap-3 md:gap-4">
+                  <div className="h-16 w-16 md:h-20 md:w-20 rounded-xl md:rounded-2xl bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden border-2 border-primary/30 shadow-md">
                     <img src={artworkUrl} alt="Preview" className="w-full h-full object-cover" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-base font-bold text-foreground leading-tight line-clamp-2">{draft.title || "No title set"}</p>
-                    <p className="text-sm text-muted-foreground truncate">{draft.speaker || "Unknown speaker"}</p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
+                    <p className="text-sm md:text-base font-bold text-foreground leading-tight line-clamp-2">{draft.title || "No title set"}</p>
+                    <p className="text-xs md:text-sm text-muted-foreground truncate">{draft.speaker || "Unknown speaker"}</p>
+                    <div className="flex flex-wrap gap-1.5 md:gap-2 pt-1">
+                      <Badge variant="outline" className="text-[11px] md:text-xs border-border/50 bg-background/60">
                         {draft.album || "Miscellaneous"}
                       </Badge>
-                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
+                      <Badge variant="outline" className="text-[11px] md:text-xs border-border/50 bg-background/60">
                         {draft.genre || "Lecture"}
                       </Badge>
-                      <Badge variant="outline" className="text-xs border-border/50 bg-background/60">
+                      <Badge variant="outline" className="text-[11px] md:text-xs border-border/50 bg-background/60">
                         {draft.year || "2026"}
                       </Badge>
                     </div>
@@ -395,47 +395,47 @@ export const ReviewCard = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="mx-2 mb-2 lg:mx-4 lg:mb-4 rounded-xl lg:rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/5 via-background/45 to-blue-500/5 p-2 lg:p-4 shadow-sm backdrop-blur-2xl">
-              <div className="flex flex-col gap-1.5 lg:gap-2">
+            <div className="mx-2 mb-2 md:mx-3 md:mb-3 lg:mx-4 lg:mb-4 rounded-xl md:rounded-2xl lg:rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/5 via-background/45 to-blue-500/5 p-2 md:p-3 lg:p-4 shadow-sm backdrop-blur-2xl">
+              <div className="flex flex-col gap-1.5 md:gap-2 lg:gap-2">
                 {missingCount > 0 && (
-                  <Badge variant="outline" className="border-amber-600/40 bg-amber-600/10 text-amber-700 h-6 lg:h-10 px-2 lg:px-4 w-fit text-[10px] lg:text-sm">
-                    <AlertTriangle className="h-2.5 w-2.5 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+                  <Badge variant="outline" className="border-amber-600/40 bg-amber-600/10 text-amber-700 h-6 md:h-8 lg:h-10 px-2 md:px-3 lg:px-4 w-fit text-[10px] md:text-xs lg:text-sm">
+                    <AlertTriangle className="h-2.5 w-2.5 md:h-3.5 md:w-3.5 lg:h-4 lg:w-4 mr-1 md:mr-1.5 lg:mr-2" />
                     {missingCount} fields missing
                   </Badge>
                 )}
                 
                 {/* Destination Indicators */}
                 {canApprovePublish && (
-                  <div className="flex flex-wrap gap-1 lg:gap-2">
+                  <div className="flex justify-center flex-wrap gap-1.5 md:gap-2 lg:gap-2.5">
                     <Badge 
                       variant="outline" 
                       className={cn(
-                        "h-5 lg:h-7 px-1.5 lg:px-2.5 text-[10px] lg:text-[11px] font-medium",
+                        "h-6 md:h-7 lg:h-7 px-2 md:px-2.5 lg:px-3 text-[10px] md:text-[11px] lg:text-xs font-medium",
                         publishDestinations.podcastEnabled 
-                          ? "border-green-600/40 bg-green-600/10 text-green-700" 
+                          ? "border-emerald-800/50 bg-emerald-900/15 text-emerald-900" 
                           : "border-slate-300/40 bg-slate-100/50 text-slate-500"
                       )}
                     >
-                      <div className={cn("w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full mr-1 lg:mr-1.5", publishDestinations.podcastEnabled ? "bg-green-600" : "bg-slate-400")} />
-                      Podcast
+                      <div className={cn("w-1.5 h-1.5 rounded-full mr-1.5", publishDestinations.podcastEnabled ? "bg-emerald-800" : "bg-slate-400")} />
+                      Captivate Podcast – {publishDestinations.podcastEnabled ? "Active" : "Disabled"}
                     </Badge>
                     <Badge 
                       variant="outline" 
                       className={cn(
-                        "h-5 lg:h-7 px-1.5 lg:px-2.5 text-[10px] lg:text-[11px] font-medium",
+                        "h-6 md:h-7 lg:h-7 px-2 md:px-2.5 lg:px-3 text-[10px] md:text-[11px] lg:text-xs font-medium",
                         publishDestinations.cloudDriveEnabled 
-                          ? "border-blue-600/40 bg-blue-600/10 text-blue-700" 
+                          ? "border-blue-800/50 bg-blue-900/15 text-blue-900" 
                           : "border-slate-300/40 bg-slate-100/50 text-slate-500"
                       )}
                     >
-                      <div className={cn("w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full mr-1 lg:mr-1.5", publishDestinations.cloudDriveEnabled ? "bg-blue-600" : "bg-slate-400")} />
-                      Cloud Drive
+                      <div className={cn("w-1.5 h-1.5 rounded-full mr-1.5", publishDestinations.cloudDriveEnabled ? "bg-blue-800" : "bg-slate-400")} />
+                      Dropbox Cloud Drive – {publishDestinations.cloudDriveEnabled ? "Active" : "Disabled"}
                     </Badge>
                   </div>
                 )}
                 
                 {/* Mobile: 3-column compact buttons */}
-                <div className="grid grid-cols-3 gap-1.5 lg:hidden">
+                <div className="grid grid-cols-3 gap-1.5 md:hidden">
                   <Button
                     variant="outline"
                     className="h-9 rounded-lg border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-[11px] px-2"
@@ -492,12 +492,12 @@ export const ReviewCard = ({
                   </Button>
                 </div>
                 
-                {/* Desktop: 2-column + full-width approve button (unchanged) */}
-                <div className="hidden lg:block space-y-2">
+                {/* Tablet + Desktop: 2-column + full-width approve button */}
+                <div className="hidden md:block space-y-2">
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       variant="outline"
-                      className="h-11 rounded-xl border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-sm"
+                      className="h-10 md:h-10 lg:h-11 rounded-xl border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 font-medium text-xs md:text-sm"
                       onClick={() => {
                         if (id !== undefined && onReject) {
                           onReject(id);
@@ -508,24 +508,24 @@ export const ReviewCard = ({
                         }
                       }}
                     >
-                      <XCircle className="h-4 w-4 mr-2" />
+                      <XCircle className="h-3.5 w-3.5 md:h-4 md:w-4 mr-1.5 md:mr-2" />
                       Reject
                     </Button>
                     
                     <Button
                       variant="outline"
-                      className="h-11 rounded-xl border-purple-600/40 bg-purple-600/10 text-purple-700 hover:bg-purple-600/20 font-medium text-sm"
+                      className="h-10 md:h-10 lg:h-11 rounded-xl border-purple-600/40 bg-purple-600/10 text-purple-700 hover:bg-purple-600/20 font-medium text-xs md:text-sm"
                       onClick={handleDownload}
                       disabled={isDownloading || !audioUrl}
                     >
                       {isDownloading ? (
                         <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 md:h-4 md:w-4 mr-1.5 md:mr-2 animate-spin" />
                           Downloading...
                         </>
                       ) : (
                         <>
-                          <Download className="h-4 w-4 mr-2" />
+                          <Download className="h-3.5 w-3.5 md:h-4 md:w-4 mr-1.5 md:mr-2" />
                           Download
                         </>
                       )}
@@ -533,7 +533,7 @@ export const ReviewCard = ({
                   </div>
                   
                   <Button
-                    className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md text-base"
+                    className="w-full h-11 md:h-11 lg:h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-md text-sm md:text-base"
                     disabled={!canApprovePublish || missingCount > 0}
                     onClick={() => {
                       if (id !== undefined && onApprovePublish) {
@@ -553,7 +553,7 @@ export const ReviewCard = ({
                       }
                     }}
                   >
-                    <CheckCircle className="h-5 w-5 mr-2" />
+                    <CheckCircle className="h-4 w-4 md:h-5 md:w-5 mr-1.5 md:mr-2" />
                     {!canApprovePublish ? "Publishing Disabled" : missingCount > 0 ? "Complete Metadata" : "Approve & Publish"}
                   </Button>
                 </div>
