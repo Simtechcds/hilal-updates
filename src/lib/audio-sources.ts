@@ -74,7 +74,7 @@ interface SourceFetchResponse {
 
 type SourceFetcher = (input: string) => Promise<SourceFetchResponse>;
 
-const isBrowserRuntime = typeof window !== "undefined";
+const isBrowserRuntime = typeof globalThis.window !== "undefined";
 const DEFAULT_SCAN_LIMIT = 5;
 
 const LIVE_MASJID_ROW_PATTERN =

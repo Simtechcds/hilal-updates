@@ -29,7 +29,7 @@ export const updatePendingMetadata = <K extends keyof PendingMetadataDraft>(
 };
 
 const REQUIRED_FIELDS: Array<keyof PendingMetadataDraft> = ["title", "speaker", "category"];
-const REQUIRED_LABELS: Record<(typeof REQUIRED_FIELDS)[number], string> = {
+const REQUIRED_LABELS: Partial<Record<keyof PendingMetadataDraft, string>> = {
   title: "Title",
   speaker: "Speaker",
   category: "Category",
@@ -38,7 +38,7 @@ const REQUIRED_LABELS: Record<(typeof REQUIRED_FIELDS)[number], string> = {
 export const getMissingRequiredMetadataFields = (metadata: PendingMetadataDraft) =>
   REQUIRED_FIELDS.flatMap((field) => {
     const value = metadata[field];
-    return typeof value !== "string" || value.trim() === "" ? [REQUIRED_LABELS[field]] : [];
+    return typeof value !== "string" || value.trim() === "" ? [REQUIRED_LABELS[field] ?? field] : [];
   });
 
 // ─── Artwork + category summary (left column) ───────────────────────────────
