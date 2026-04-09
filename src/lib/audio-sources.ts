@@ -813,7 +813,7 @@ export async function scanMegaDriveSource({
   if (!isBrowserRuntime) {
     try {
       const { scanMegaSharedFolder } = await import("../../worker/mega-scan-service.js");
-      return await scanMegaSharedFolder({ shareUrl: MEGA_DRIVE_SHARE_URL, limit });
+      return await scanMegaSharedFolder({ shareUrl: MEGA_DRIVE_SHARE_URL, limit }) as SourceScanSummary;
     } catch (error) {
       return createSourceScanSummary({
         sourceName: "Mega Drive",
