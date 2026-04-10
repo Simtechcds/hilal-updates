@@ -6,6 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
+import { getApiUrl } from "@/lib/api-client";
+import { getPublishWorkerErrorMessage, LOCAL_PUBLISH_WORKER_MESSAGE, readJsonSafely } from "@/lib/publish-worker";
 import {
   defaultCloudDriveConfig,
   defaultPodcastFeedConfig,
@@ -256,8 +258,22 @@ export const SettingsContent = () => {
     setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
     setPublishDestinations(readPublishDestinationSettings());
 
-    fetch("/api/publish-runtime")
-      .then((response) => response.json())
+    fetch(getApiUrl("/api/publish-runtime"))
+      .then(async (response) => {
+        const { payload, text } = await readJsonSafely(response);
+
+        if (!response.ok || !payload?.ok) {
+          throw new Error(
+            getPublishWorkerErrorMessage({
+              response,
+              text: String(payload?.error || text),
+              fallback: "Unable to read publish runtime.",
+            }),
+          );
+        }
+
+        return payload;
+      })
       .then((payload) => {
         if (payload?.ok) {
           if (payload.captivate) {
@@ -276,9 +292,16 @@ export const SettingsContent = () => {
           }
         }
       })
-      .catch(() => {
-        setPodcastRuntime((current) => current);
-        setMegaRuntime((current) => current);
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : LOCAL_PUBLISH_WORKER_MESSAGE;
+        setPodcastRuntime((current) => ({
+          ...current,
+          validationMessage: message,
+        }));
+        setMegaRuntime((current) => ({
+          ...current,
+          message,
+        }));
       });
   }, []);
 
@@ -352,7 +375,7 @@ export const SettingsContent = () => {
     }
 
     try {
-      const response = await fetch("/api/test-dropbox-credentials", {
+      const response = await fetch(getApiUrl("/api/test-dropbox-credentials"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -360,18 +383,28 @@ export const SettingsContent = () => {
         }),
       });
 
-      const result = await response.json();
+      const { payload, text } = await readJsonSafely(response);
+      const result = payload as {
+        success?: boolean;
+        message?: string;
+        accountInfo?: { name?: string };
+      } | null;
 
-      if (result.success) {
+      if (response.ok && result?.success) {
         setCloudDriveTestState({
           status: "success",
           message: `Dropbox credentials verified. Account: ${result.accountInfo?.name || 'Connected'}`,
         });
         toast.success("Cloud Drive test passed");
       } else {
+        const message = getPublishWorkerErrorMessage({
+          response,
+          text: result?.message || text,
+          fallback: "Dropbox authentication failed",
+        });
         setCloudDriveTestState({
           status: "error",
-          message: result.message || "Dropbox authentication failed",
+          message,
         });
         toast.error("Cloud Drive test failed");
       }
@@ -410,11 +443,17 @@ export const SettingsContent = () => {
     }
 
     try {
-      const response = await fetch("/api/publish-runtime?validate=1");
-      const payload = await response.json();
+      const response = await fetch(getApiUrl("/api/publish-runtime?validate=1"));
+      const { payload, text } = await readJsonSafely(response);
 
       if (!response.ok || !payload?.ok || !payload.captivate) {
-        throw new Error(payload?.error || "Unable to validate Captivate runtime.");
+        throw new Error(
+          getPublishWorkerErrorMessage({
+            response,
+            text: String(payload?.error || text),
+            fallback: "Unable to validate Captivate runtime.",
+          }),
+        );
       }
 
       const nextRuntime = payload.captivate as PodcastRuntimeState;

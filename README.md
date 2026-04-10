@@ -64,6 +64,25 @@ This project is built with:
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
 
+## Hosted publishing
+
+Dropbox and Captivate publishing in this project require server-side routes for:
+
+- `/api/local-publish`
+- `/api/publish-runtime`
+- `/api/test-dropbox-credentials`
+- `/api/embed-metadata`
+
+Local development gets these routes from the Vite worker middleware. Lovable-hosted frontend deployments do not run that local middleware automatically.
+
+To make hosted publishing work, deploy a publish backend that exposes the same routes, then point the frontend at it with:
+
+```env
+VITE_PUBLISH_API_BASE_URL=https://your-publish-backend.example.com
+```
+
+If `VITE_PUBLISH_API_BASE_URL` is not set, the app falls back to same-origin `/api/...` routes for local development.
+
 ## Can I connect a custom domain to my Lovable project?
 
 Yes, you can!

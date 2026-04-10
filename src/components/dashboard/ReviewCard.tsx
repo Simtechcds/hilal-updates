@@ -12,6 +12,7 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
+import { getApiUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface ReviewCardProps {
@@ -181,7 +182,7 @@ export const ReviewCard = ({
       formData.append("category", draft.category || "Miscellaneous");
       if (artworkBlob) formData.append("artwork", artworkBlob, "artwork.webp");
 
-      const response = await fetch("/api/embed-metadata", { method: "POST", body: formData });
+      const response = await fetch(getApiUrl("/api/embed-metadata"), { method: "POST", body: formData });
       if (!response.ok) throw new Error("Failed to embed metadata");
       const taggedBlob = await response.blob();
       const url = URL.createObjectURL(taggedBlob);

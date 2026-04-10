@@ -36,6 +36,8 @@ import {
   readPublishHistory,
   type PublishRecord,
 } from "@/lib/publish-history";
+import { getApiUrl } from "@/lib/api-client";
+import { getPublishWorkerErrorMessage, readJsonSafely } from "@/lib/publish-worker";
 import type { TabId, AudioItem } from "@/types/dashboard";
 
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
@@ -287,7 +289,7 @@ const Index = () => {
       });
 
       try {
-        const response = await fetch("/api/local-publish", {
+        const response = await fetch(getApiUrl("/api/local-publish"), {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -302,18 +304,25 @@ const Index = () => {
           }),
         });
 
-        const payload = (await response.json()) as {
-          ok: boolean;
+        const { payload, text } = await readJsonSafely(response);
+        const typedPayload = payload as {
+          ok?: boolean;
           error?: string;
           records?: PublishRecord[];
-        };
+        } | null;
 
-        if (!response.ok || !payload.ok || !payload.records) {
-          throw new Error(payload.error || "Unable to complete local publishing.");
+        if (!response.ok || !typedPayload?.ok || !typedPayload.records) {
+          throw new Error(
+            getPublishWorkerErrorMessage({
+              response,
+              text: typedPayload?.error || text,
+              fallback: "Unable to complete local publishing.",
+            }),
+          );
         }
 
         setPublishedItems((prev) => {
-          const updated = [...payload.records, ...prev];
+          const updated = [...typedPayload.records, ...prev];
           persistPublishHistory(updated);
           return updated;
         });
@@ -360,7 +369,7 @@ const Index = () => {
     });
 
     try {
-      const response = await fetch("/api/delete-published-record", {
+      const response = await fetch(getApiUrl("/api/delete-published-record"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -426,7 +435,7 @@ const Index = () => {
       });
 
       try {
-        const response = await fetch("/api/local-publish", {
+        const response = await fetch(getApiUrl("/api/local-publish"), {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -453,17 +462,26 @@ const Index = () => {
           }),
         });
 
-        const payload = (await response.json()) as {
-          ok: boolean;
+        const { payload, text } = await readJsonSafely(response);
+        const typedPayload = payload as {
+          ok?: boolean;
           error?: string;
           records?: PublishRecord[];
-        };
+        } | null;
 
-        if (!response.ok || !payload.ok || !payload.records?.length) {
-          throw new Error(payload.error || "Unable to retry publishing.");
+        if (!response.ok || !typedPayload?.ok || !typedPayload.records?.length) {
+          throw new Error(
+            getPublishWorkerErrorMessage({
+              response,
+              text: typedPayload?.error || text,
+              fallback: "Unable to retry publishing.",
+            }),
+          );
         }
 
-        const replacement = payload.records.find((record) => record.destination === item.destination) ?? payload.records[0];
+        const replacement =
+          typedPayload.records.find((record) => record.destination === item.destination) ??
+          typedPayload.records[0];
 
         setPublishedItems((prev) => {
           const updated = prev.map((record) => (record.id === item.id ? replacement : record));
