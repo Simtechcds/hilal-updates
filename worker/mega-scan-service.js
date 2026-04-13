@@ -56,7 +56,7 @@ const inferMegaSection = ({ folderNames, title }) => {
 
   if (value.includes("morning")) return "Morning";
   if (/jumu|jumuah|jummuah/.test(value)) return "Jumuah";
-  if (/shubg/.test(value)) return "Shubguzarie";
+  if (/shubg/.test(value)) return "Shubguzari";
   if (value.includes("special")) return "Special";
   if (value.includes("jalsa") || value.includes("hifz")) return "Jalsa";
   if (value.includes("ramadaan") || value.includes("ramadan")) return "Ramadaan";

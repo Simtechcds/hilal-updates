@@ -189,7 +189,7 @@ const existingFilterTabs = [
   { id: "rss", label: "Podcast (RSS)" },
 ] as const;
 
-const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzarie", "Special", "Jalsa", "Ramadaan"] as const;
+const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzari", "Special", "Jalsa", "Ramadaan"] as const;
 const getMegaSection = (item: SourceScanItem) => item.section?.trim() || "Other";
 
 type FilterTab = {
@@ -821,7 +821,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             items,
             message:
               items.length > 0
-                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"} with Morning, Jumuah, and Shubguzarie prioritised first.`
+                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"} with Morning, Jumuah, and Shubguzari prioritised first.`
                 : `No MEGA items were found for ${selectedMegaSection}.`,
           };
         }
