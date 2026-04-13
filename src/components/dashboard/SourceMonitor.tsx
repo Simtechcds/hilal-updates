@@ -700,6 +700,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const [megaLookbackDays, setMegaLookbackDays] = useState("7");
+  const [megaLookbackWeeks, setMegaLookbackWeeks] = useState("4");
   const [megaLimitMode, setMegaLimitMode] = useState<"items" | "days">("items");
   const [megaItemLimit, setMegaItemLimit] = useState("10");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
@@ -823,17 +824,29 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
           // Special and Jalsa are random/infrequent — always skip lookback
           const noLookbackSections = ["Special", "Jalsa", "all"];
           const skipLookback = noLookbackSections.includes(selectedMegaSection);
+          // Jumuah and Shubguzari are weekly — use weeks instead of days
+          const isWeeklySection = ["Jumuah", "Shubguzari"].includes(selectedMegaSection);
 
           let items = sectionFiltered;
 
-          if (megaLimitMode === "days" && !skipLookback && megaLookbackDays !== "all") {
-            const cutoff = new Date();
-            cutoff.setDate(cutoff.getDate() - Number(megaLookbackDays));
-            const cutoffStr = cutoff.toISOString().slice(0, 10);
-            items = sectionFiltered.filter((item) => {
-              const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
-              return date ? date >= cutoffStr : true;
-            });
+          if (megaLimitMode === "days" && !skipLookback) {
+            if (isWeeklySection && megaLookbackWeeks !== "all") {
+              const cutoff = new Date();
+              cutoff.setDate(cutoff.getDate() - (Number(megaLookbackWeeks) * 7));
+              const cutoffStr = cutoff.toISOString().slice(0, 10);
+              items = sectionFiltered.filter((item) => {
+                const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
+                return date ? date >= cutoffStr : true;
+              });
+            } else if (!isWeeklySection && megaLookbackDays !== "all") {
+              const cutoff = new Date();
+              cutoff.setDate(cutoff.getDate() - Number(megaLookbackDays));
+              const cutoffStr = cutoff.toISOString().slice(0, 10);
+              items = sectionFiltered.filter((item) => {
+                const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
+                return date ? date >= cutoffStr : true;
+              });
+            }
           } else if (megaLimitMode === "items" && !skipLookback && megaItemLimit !== "all") {
             items = sectionFiltered.slice(0, Number(megaItemLimit));
           }
@@ -842,10 +855,12 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
           const filterLabel = skipLookback
             ? ""
             : megaLimitMode === "items" && megaItemLimit !== "all"
-              ? ` (showing last ${megaItemLimit})`
-              : megaLimitMode === "days" && megaLookbackDays !== "all"
-                ? ` (last ${megaLookbackDays} days)`
-                : "";
+              ? ` (last ${megaItemLimit})`
+              : megaLimitMode === "days" && isWeeklySection && megaLookbackWeeks !== "all"
+                ? ` (last ${megaLookbackWeeks} week${megaLookbackWeeks === "1" ? "" : "s"})`
+                : megaLimitMode === "days" && !isWeeklySection && megaLookbackDays !== "all"
+                  ? ` (last ${megaLookbackDays} day${megaLookbackDays === "1" ? "" : "s"})`
+                  : "";
 
           return {
             ...result,
@@ -884,6 +899,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       matchedScanResults,
       selectedMegaSection,
       megaLookbackDays,
+      megaLookbackWeeks,
       megaLimitMode,
       megaItemLimit,
       scopedLiveMasjidDates,
@@ -1699,27 +1715,62 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               </div>
             )}
 
-            {displayScanResults.filter(r => newSourceFilter === "all" || r.provider === newSourceFilter).map((result) => (
+            {displayScanResults.filter(r => newSourceFilter === "all" || r.provider === newSourceFilter).map((result) => {
+              // Get unfiltered total for MEGA
+              const megaUnfilteredTotal = result.provider === "mega-drive"
+                ? (matchedScanResults.find(r => r.provider === "mega-drive")?.items.length ?? 0)
+                : 0;
+
+              return (
               <div
                 key={result.provider}
                 id={`source-results-${result.provider}`}
                 className={cn("rounded-2xl bg-secondary/20 p-4", GLASS_BORDER)}
               >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-medium text-foreground">{result.sourceName}</h3>
-                      <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", scanStatusStyles[result.status])}>
-                        {result.status}
-                      </span>
+                {/* Header — special layout for MEGA with big total number */}
+                {result.provider === "mega-drive" ? (
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="rounded-xl bg-blue-700/15 p-2.5">
+                        <Cloud className="h-5 w-5 text-blue-800" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-semibold text-foreground">{result.sourceName}</h3>
+                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", scanStatusStyles[result.status])}>
+                            {scanStatusLabels[result.status]}
+                          </span>
+                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide", transportStyles[result.transport])}>
+                            {result.transport}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">Morning, Jumuah & Shubguzari prioritised</p>
+                      </div>
                     </div>
-                    <p className="text-sm text-muted-foreground">{result.message}</p>
+                    <div className="text-right shrink-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-primary tabular-nums">{megaUnfilteredTotal}</p>
+                      <p className="text-[11px] text-muted-foreground">items</p>
+                      <p className="text-[11px] text-muted-foreground">{formatScanTimestamp(result.scannedAt)}</p>
+                    </div>
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {formatScanTimestamp(result.scannedAt)} • {result.transport}
+                ) : (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-medium text-foreground">{result.sourceName}</h3>
+                        <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", scanStatusStyles[result.status])}>
+                          {result.status}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{result.message}</p>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatScanTimestamp(result.scannedAt)} • {result.transport}
+                    </div>
                   </div>
-                </div>
+                )}
 
+                {result.provider !== "mega-drive" && (
                 <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
                   <span className="rounded-full border border-slate-500/20 bg-slate-600/15 px-3 py-1 text-slate-700">
                     {result.scanUrl.replace(/^https?:\/\//, "")}
@@ -1728,6 +1779,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                     {result.items.length} item{result.items.length === 1 ? "" : "s"}
                   </span>
                 </div>
+                )}
 
                 {result.provider === "masjid-site" && (
                   <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
@@ -1864,7 +1916,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                                 : "text-muted-foreground hover:text-foreground",
                             )}
                           >
-                            Days
+                            {["Jumuah", "Shubguzari"].includes(selectedMegaSection) ? "Weeks" : "Days"}
                           </button>
                         </div>
 
@@ -1878,6 +1930,18 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                                 <SelectItem key={v} value={v}>Last {v} items</SelectItem>
                               ))}
                               <SelectItem value="all">All items</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : ["Jumuah", "Shubguzari"].includes(selectedMegaSection) ? (
+                          <Select value={megaLookbackWeeks} onValueChange={setMegaLookbackWeeks}>
+                            <SelectTrigger className="h-8 w-[150px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                              {["1", "2", "4", "8", "12"].map((v) => (
+                                <SelectItem key={v} value={v}>Last {v} week{v === "1" ? "" : "s"}</SelectItem>
+                              ))}
+                              <SelectItem value="all">All time</SelectItem>
                             </SelectContent>
                           </Select>
                         ) : (
@@ -2068,7 +2132,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                   </div>
                 )}
               </div>
-            ))}
+            )})}
 
             {/* Sticky bottom action bar */}
             {totalScanItems > 0 && (
