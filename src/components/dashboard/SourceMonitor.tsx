@@ -1312,30 +1312,34 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         </TabsList>
       </div>
 
-      <TabsContent value="new" className="space-y-6">
+      <TabsContent value="new" className="space-y-4">
         <div className="glass-card">
-          <div className="flex flex-col gap-3 mb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold text-foreground">Audio Sources</h2>
-              <p className="text-sm text-muted-foreground">
-                Manage new source audio and compare the latest scan output from Masjid Site, Mixlr, and Live Masjid.
-                {lastScanLabel ? ` Last scan: ${lastScanLabel}.` : ""}
-              </p>
+          {/* Header */}
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-foreground">New sources</h2>
+            <div className="flex items-center gap-3">
+              {lastScanLabel && (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CheckCircle className="h-3.5 w-3.5 text-green-700" />
+                  Scanned {lastScanLabel}
+                </span>
+              )}
+              <Button
+                onClick={() => void runScan()}
+                disabled={isScanning}
+                size="sm"
+                className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-9 px-4"
+              >
+                {isScanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {isScanning ? "Scanning..." : "Scan now"}
+              </Button>
             </div>
-            <Button
-              onClick={() => void runScan()}
-              disabled={isScanning}
-              className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2"
-            >
-              {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              {isScanning ? "Scanning..." : "Scan Sources"}
-            </Button>
           </div>
 
           {(isScanning || scanNotice) && (
             <div
               className={cn(
-                "mb-5 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
+                "mb-4 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
                 isScanning ? statusBannerStyles.active : statusBannerStyles.complete,
               )}
             >
@@ -1344,66 +1348,14 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Source tiles — 2-col grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             {sourceGroups.edited.map((source) => (
               <SourceCard key={source.name} source={source} />
             ))}
             {sourceGroups.live.map((source) => (
               <SourceCard key={source.name} source={source} />
             ))}
-          </div>
-
-          <div className="mt-6 mb-6 rounded-3xl border-2 border-green-700/20 bg-gradient-to-br from-background/95 to-background/80 p-5 sm:p-6 shadow-md backdrop-blur-sm">
-            <div className="flex flex-col gap-4">
-              <div>
-                <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1.5">Manual Pending Queue</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Select New audio items below, then add them to Pending from here.
-                </p>
-              </div>
-              
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-full border border-slate-400/50 bg-slate-200/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
-                    {selectedQueueIds.length} selected
-                  </span>
-                  <span className="inline-flex items-center rounded-full border border-slate-400/50 bg-slate-200/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
-                    {queueableNewItems.length} new available
-                  </span>
-                </div>
-                
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="default"
-                    className={cn(
-                      "rounded-xl h-9 px-4 text-sm font-medium transition-all shadow-sm",
-                      queueableNewItems.length > 0
-                        ? "border-green-600/60 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:border-green-600/80 hover:shadow"
-                        : "border-slate-400/50 bg-slate-100 text-slate-500 cursor-not-allowed"
-                    )}
-                    onClick={selectAllNewItems}
-                    disabled={queueableNewItems.length === 0}
-                  >
-                    Select All New
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="default"
-                    className={cn(
-                      "rounded-xl h-9 px-4 text-sm font-medium transition-all shadow-sm",
-                      selectedQueueIds.length > 0
-                        ? "border-orange-600/60 bg-orange-600/10 text-orange-700 hover:bg-orange-600/20 hover:border-orange-600/80 hover:shadow"
-                        : "border-slate-400/50 bg-slate-100 text-slate-500 cursor-not-allowed"
-                    )}
-                    onClick={clearSelectedNewItems}
-                    disabled={selectedQueueIds.length === 0}
-                  >
-                    Clear
-                  </Button>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className="space-y-3">
@@ -1446,6 +1398,29 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             {scanError && (
               <div className={cn("rounded-2xl border px-4 py-3 text-sm", scanStatusStyles.error)}>
                 {scanError}
+              </div>
+            )}
+
+            {/* File count header with selection controls */}
+            {totalScanItems > 0 && (
+              <div className="flex items-center justify-between py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    {totalScanItems} file{totalScanItems === 1 ? "" : "s"}
+                  </span>
+                  {selectedQueueIds.length > 0 && (
+                    <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      {selectedQueueIds.length} selected
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={queueableNewItems.length > 0 ? selectAllNewItems : clearSelectedNewItems}
+                  className="text-xs font-medium text-primary hover:text-primary/80"
+                >
+                  {selectedQueueIds.length > 0 ? "Clear selection" : "Select all"}
+                </button>
               </div>
             )}
 
@@ -1681,78 +1656,31 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               </div>
             ))}
 
-            <div
-              className={cn(
-                "mt-6",
-                hasSelectedQueueItems ? "sticky bottom-4 z-10" : "relative",
-              )}
-            >
-              <div className="rounded-2xl border-2 border-primary/20 bg-background/98 shadow-xl backdrop-blur-md overflow-hidden">
-                <div className="bg-gradient-to-r from-primary/5 to-primary/10 px-4 sm:px-5 py-3 border-b border-primary/10">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                      <p className="text-sm font-medium text-foreground">
-                        {hasSelectedQueueItems ? (
-                          <span className="text-primary font-semibold">
-                            {selectedQueueIds.length} item{selectedQueueIds.length === 1 ? "" : "s"} selected
-                          </span>
-                        ) : (
-                          "Ready to add items to Pending"
-                        )}
-                      </p>
-                    </div>
-                    {hasSelectedQueueItems && (
-                      <span className="text-xs text-muted-foreground hidden sm:inline">
-                        Click below to add
-                      </span>
+            {/* Sticky bottom action bar */}
+            {totalScanItems > 0 && (
+              <div className={cn(
+                "mt-4 rounded-2xl border border-border/50 bg-background/95 p-4 shadow-lg backdrop-blur-md",
+                hasSelectedQueueItems && "sticky bottom-4 z-10",
+              )}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-muted-foreground">
+                    {selectedQueueIds.length} of {totalScanItems} selected across all sources
+                  </span>
+                  <Button
+                    className={cn(
+                      "rounded-xl h-10 px-5 text-sm font-semibold gap-2",
+                      hasSelectedQueueItems
+                        ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-md"
+                        : "bg-slate-200 text-slate-400 cursor-not-allowed",
                     )}
-                  </div>
-                </div>
-                
-                <div className="px-4 sm:px-5 py-4">
-                  <div className="flex flex-col xs:flex-row gap-2.5">
-                    <Button
-                      size="lg"
-                      className={cn(
-                        "flex-1 rounded-xl h-11 text-sm font-semibold shadow-md transition-all",
-                        hasSelectedQueueItems
-                          ? "bg-primary hover:bg-primary/90 text-primary-foreground hover:shadow-lg hover:scale-[1.02]"
-                          : "bg-slate-300 text-slate-500 cursor-not-allowed"
-                      )}
-                      onClick={() => addItemsToPendingQueue(selectedQueueIds)}
-                      disabled={!hasSelectedQueueItems}
-                    >
-                      <span>Add Selected to Pending</span>
-                      {hasSelectedQueueItems && (
-                        <span className="ml-2 px-2 py-0.5 rounded-full bg-white/20 text-xs font-bold">
-                          {selectedQueueIds.length}
-                        </span>
-                      )}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className={cn(
-                        "flex-1 xs:flex-none rounded-xl h-11 px-5 text-sm font-medium shadow-sm transition-all",
-                        queueableNewItems.length > 0
-                          ? "border-slate-400/60 bg-white hover:bg-slate-50 text-slate-700 hover:border-slate-500 hover:shadow"
-                          : "border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed"
-                      )}
-                      onClick={() => addItemsToPendingQueue(queueableNewItems.map(entry => entry.queueId))}
-                      disabled={queueableNewItems.length === 0}
-                    >
-                      Add All New
-                      {queueableNewItems.length > 0 && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          ({queueableNewItems.length})
-                        </span>
-                      )}
-                    </Button>
-                  </div>
+                    onClick={() => addItemsToPendingQueue(selectedQueueIds)}
+                    disabled={!hasSelectedQueueItems}
+                  >
+                    Add to pipeline →
+                  </Button>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
