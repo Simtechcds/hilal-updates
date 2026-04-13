@@ -1,5 +1,5 @@
 // Tab navigation types
-export type TabId = "all" | "dashboard" | "sources" | "pending" | "processing" | "review" | "published" | "notifications" | "help" | "settings";
+export type TabId = "all" | "dashboard" | "sources" | "pending" | "processing" | "review" | "published" | "notifications" | "help" | "settings" | "automation" | "logs";
 
 // Status types used across dashboard
 export type AudioStatus = "pending" | "processing" | "review" | "published";

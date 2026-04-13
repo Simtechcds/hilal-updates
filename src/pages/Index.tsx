@@ -241,6 +241,8 @@ const Index = () => {
   const showPending = activeTab === "all" || activeTab === "pending";
   const showProcessing = activeTab === "all" || activeTab === "processing";
   const showReview = activeTab === "all" || activeTab === "review";
+  const showAutomation = activeTab === "automation";
+  const showLogs = activeTab === "logs";
   const showNotifications = activeTab === "notifications";
   const showHelp = activeTab === "help";
   const showSettings = activeTab === "settings";
@@ -589,6 +591,21 @@ const Index = () => {
           {showDashboard && (
             <div className="mb-8">
               <AutomationControls />
+            </div>
+          )}
+
+          {showAutomation && (
+            <div className="mb-8">
+              <AutomationControls />
+            </div>
+          )}
+
+          {showLogs && (
+            <div className="mb-8">
+              <div className="glass-card">
+                <h2 className="font-semibold text-foreground mb-2">Activity Logs</h2>
+                <p className="text-sm text-muted-foreground">Publish and scan activity logs will appear here.</p>
+              </div>
             </div>
           )}
 

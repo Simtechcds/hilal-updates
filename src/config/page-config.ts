@@ -7,6 +7,8 @@ export const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
   processing: "Processing",
   review: "Review Queue",
   published: "Published",
+  automation: "Automation",
+  logs: "Logs",
   notifications: "Notifications",
   help: "Help",
   settings: "Settings",
