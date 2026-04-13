@@ -980,13 +980,14 @@ export async function scanMegaDriveSource({
 }
 
 export async function scanConfiguredAudioSources(
-  options: number | { limit?: number; liveMasjidLimit?: number } = DEFAULT_SCAN_LIMIT,
+  options: number | { limit?: number; megaLimit?: number; liveMasjidLimit?: number } = DEFAULT_SCAN_LIMIT,
 ): Promise<SourceScanSummary[]> {
   const limit = typeof options === "number" ? options : options.limit ?? DEFAULT_SCAN_LIMIT;
+  const megaLimit = typeof options === "number" ? options : options.megaLimit ?? 100;
   const liveMasjidLimit = typeof options === "number" ? options : options.liveMasjidLimit ?? limit;
   const [masjidSiteResult, megaDriveResult, mixlrResult, liveMasjidResult] = await Promise.all([
     scanMasjidSiteSource({ limit }),
-    scanMegaDriveSource({ limit }),
+    scanMegaDriveSource({ limit: megaLimit }),
     scanMixlrSource(),
     scanLiveMasjidSource({ limit: liveMasjidLimit }),
   ]);
