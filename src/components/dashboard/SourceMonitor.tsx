@@ -1744,11 +1744,11 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                   </div>
                 )}
 
-                {result.provider === "mega-drive" && megaSectionCounts.size > 0 && (
+                {result.provider === "mega-drive" && (
                   <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
                     <div className="flex justify-center">
-                      <div className="inline-flex items-center rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
-                        <span className="rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-blue-800 bg-blue-700/10 border border-blue-700/25 mr-1">
+                      <div className="inline-flex flex-wrap justify-center items-center gap-1 rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+                        <span className="rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-blue-800 bg-blue-700/10 border border-blue-700/25">
                           MEGA Sections
                         </span>
                         <button
@@ -1763,21 +1763,44 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                         >
                           All
                         </button>
-                        {[...megaSectionCounts.entries()].map(([section, count]) => (
-                          <button
-                            key={section}
-                            type="button"
-                            onClick={() => setSelectedMegaSection(section)}
-                            className={cn(
-                              "rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
-                              selectedMegaSection === section
-                                ? "bg-green-700 text-white shadow-sm"
-                                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                            )}
-                          >
-                            {section} ({count})
-                          </button>
-                        ))}
+                        {MEGA_SECTION_PRIORITY.map((section) => {
+                          const count = megaSectionCounts.get(section) ?? 0;
+                          return (
+                            <button
+                              key={section}
+                              type="button"
+                              onClick={() => setSelectedMegaSection(section)}
+                              className={cn(
+                                "rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
+                                selectedMegaSection === section
+                                  ? "bg-green-700 text-white shadow-sm"
+                                  : count === 0
+                                    ? "text-muted-foreground/40 hover:bg-accent/50"
+                                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                              )}
+                            >
+                              {section}{count > 0 ? ` (${count})` : ""}
+                            </button>
+                          );
+                        })}
+                        {/* Show any extra sections not in priority list */}
+                        {[...megaSectionCounts.entries()]
+                          .filter(([section]) => !MEGA_SECTION_PRIORITY.includes(section as typeof MEGA_SECTION_PRIORITY[number]))
+                          .map(([section, count]) => (
+                            <button
+                              key={section}
+                              type="button"
+                              onClick={() => setSelectedMegaSection(section)}
+                              className={cn(
+                                "rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
+                                selectedMegaSection === section
+                                  ? "bg-green-700 text-white shadow-sm"
+                                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                              )}
+                            >
+                              {section} ({count})
+                            </button>
+                          ))}
                       </div>
                     </div>
                   </div>
