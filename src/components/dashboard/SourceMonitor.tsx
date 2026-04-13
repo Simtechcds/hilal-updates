@@ -699,6 +699,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
+  const [megaLookbackDays, setMegaLookbackDays] = useState("7");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingMatchRecords = useMemo(
@@ -812,17 +813,35 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         }
 
         if (result.provider === "mega-drive") {
-          const items = selectedMegaSection === "all"
+          // Filter by section
+          const sectionFiltered = selectedMegaSection === "all"
             ? result.items
             : result.items.filter((item) => getMegaSection(item) === selectedMegaSection);
 
+          // Apply lookback only to regular sections (Morning, Jumuah, Shubguzari)
+          // Special and Jalsa are random/infrequent — show all
+          const noLookbackSections = ["Special", "Jalsa", "all"];
+          const skipLookback = noLookbackSections.includes(selectedMegaSection) || megaLookbackDays === "all";
+
+          let items = sectionFiltered;
+          if (!skipLookback) {
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - Number(megaLookbackDays));
+            const cutoffStr = cutoff.toISOString().slice(0, 10);
+            items = sectionFiltered.filter((item) => {
+              const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
+              return date ? date >= cutoffStr : true;
+            });
+          }
+
+          const lookbackLabel = skipLookback ? "" : ` from the last ${megaLookbackDays} day${megaLookbackDays === "1" ? "" : "s"}`;
           return {
             ...result,
             items,
             message:
               items.length > 0
-                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"} with Morning, Jumuah, and Shubguzari prioritised first.`
-                : `No MEGA items were found for ${selectedMegaSection}.`,
+                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"}${lookbackLabel}.`
+                : `No MEGA items were found for ${selectedMegaSection}${lookbackLabel}.`,
           };
         }
 
@@ -852,6 +871,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       liveMasjidLookbackDays,
       matchedScanResults,
       selectedMegaSection,
+      megaLookbackDays,
       scopedLiveMasjidDates,
       scopedMasjidSiteDates,
       selectedLiveMasjidDate,
@@ -1803,6 +1823,29 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                           ))}
                       </div>
                     </div>
+                    {/* Lookback — only for Morning, Jumuah, Shubguzari (not Special/Jalsa/All) */}
+                    {!["Special", "Jalsa", "all"].includes(selectedMegaSection) && (
+                      <div className="flex justify-center mt-2">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="rounded-full border border-blue-700/25 bg-blue-700/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-blue-800">
+                            Lookback
+                          </span>
+                          <Select value={megaLookbackDays} onValueChange={setMegaLookbackDays}>
+                            <SelectTrigger className="h-8 w-[120px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                              {["3", "7", "14", "30"].map((value) => (
+                                <SelectItem key={value} value={value}>
+                                  Last {value} days
+                                </SelectItem>
+                              ))}
+                              <SelectItem value="all">All time</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
