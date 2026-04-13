@@ -1407,32 +1407,40 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
           </div>
 
           <div className="space-y-3">
+            {/*
+             * SOURCE vs PUBLISH cloud drive note:
+             * - "MEGA" here = source scanning (where audio files are fetched FROM)
+             * - "Dropbox" in publish/settings = upload destination (where audio is PUBLISHED TO)
+             * These are two different services for two different purposes.
+             */}
+
             {/* Provider filter tabs */}
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { id: "all", label: "All" },
-                { id: "masjid-site", label: "Masjid Site" },
-                { id: "dropbox", label: "Dropbox" },
-                { id: "livemasjid", label: "Live Masjid" },
-                { id: "mixlr", label: "Mixlr" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setNewSourceFilter(tab.id)}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    newSourceFilter === tab.id
-                      ? "border-green-700/35 bg-green-700/15 text-green-800"
-                      : "border-slate-300/70 bg-slate-100/80 text-slate-600 hover:bg-slate-200/80",
-                  )}
-                >
-                  {tab.label}
-                  {tab.id !== "all" && (() => {
-                    const count = displayScanResults.find(r => r.provider === tab.id)?.items.length ?? 0;
-                    return count > 0 ? ` (${count})` : "";
-                  })()}
-                </button>
-              ))}
+            <div className="flex justify-center">
+              <div className="inline-flex rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+                {[
+                  { id: "all", label: "All" },
+                  { id: "masjid-site", label: "Masjid Site" },
+                  { id: "mega-drive", label: "MEGA" },
+                  { id: "livemasjid", label: "Live Masjid" },
+                  { id: "mixlr", label: "Mixlr" },
+                ].map((tab) => {
+                  const count = tab.id !== "all" ? (displayScanResults.find(r => r.provider === tab.id)?.items.length ?? 0) : 0;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setNewSourceFilter(tab.id)}
+                      className={cn(
+                        "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+                        newSourceFilter === tab.id
+                          ? "bg-green-700 text-white shadow-sm"
+                          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                      )}
+                    >
+                      {tab.label}{count > 0 ? ` (${count})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {scanError && (
@@ -1765,25 +1773,27 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       <TabsContent value="existing" className="space-y-6">
         <div className="glass-card">
           {/* Existing source type filter */}
-          <div className="flex flex-wrap gap-1.5 mb-4">
-            {[
-              { id: "all", label: "All" },
-              { id: "csv", label: "Sheet (CSV)" },
-              { id: "rss", label: "Podcast (RSS)" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setExistingSourceFilter(tab.id)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                  existingSourceFilter === tab.id
-                    ? "border-green-700/35 bg-green-700/15 text-green-800"
-                    : "border-slate-300/70 bg-slate-100/80 text-slate-600 hover:bg-slate-200/80",
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex justify-center mb-4">
+            <div className="inline-flex rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+              {[
+                { id: "all", label: "All" },
+                { id: "csv", label: "Sheet (CSV)" },
+                { id: "rss", label: "Podcast (RSS)" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setExistingSourceFilter(tab.id)}
+                  className={cn(
+                    "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+                    existingSourceFilter === tab.id
+                      ? "bg-green-700 text-white shadow-sm"
+                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className={cn("rounded-2xl bg-secondary/20 p-4", GLASS_BORDER)}>
