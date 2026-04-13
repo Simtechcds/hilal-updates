@@ -1727,59 +1727,44 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                 id={`source-results-${result.provider}`}
                 className={cn("rounded-2xl bg-secondary/20 p-4", GLASS_BORDER)}
               >
-                {/* Header — special layout for MEGA with big total number */}
-                {result.provider === "mega-drive" ? (
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-xl bg-blue-700/15 p-2.5">
-                        <Cloud className="h-5 w-5 text-blue-800" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-semibold text-foreground">{result.sourceName}</h3>
-                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", scanStatusStyles[result.status])}>
-                            {scanStatusLabels[result.status]}
-                          </span>
-                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide", transportStyles[result.transport])}>
-                            {result.transport}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">Morning, Jumuah & Shubguzari prioritised</p>
-                      </div>
+                {/* Unified header — icon + title + badges left, total number right */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={cn("rounded-xl p-2.5", 
+                      result.provider === "mega-drive" ? "bg-blue-700/15" :
+                      result.provider === "masjid-site" ? "bg-green-700/15" :
+                      result.provider === "livemasjid" ? "bg-violet-600/15" :
+                      "bg-orange-600/15"
+                    )}>
+                      {result.provider === "mega-drive" && <Cloud className="h-5 w-5 text-blue-800" />}
+                      {result.provider === "masjid-site" && <Globe className="h-5 w-5 text-green-800" />}
+                      {result.provider === "livemasjid" && <Wifi className="h-5 w-5 text-violet-700" />}
+                      {result.provider === "mixlr" && <Radio className="h-5 w-5 text-orange-700" />}
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-2xl sm:text-3xl font-bold text-primary tabular-nums">{megaUnfilteredTotal}</p>
-                      <p className="text-[11px] text-muted-foreground">items</p>
-                      <p className="text-[11px] text-muted-foreground">{formatScanTimestamp(result.scannedAt)}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-medium text-foreground">{result.sourceName}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-base font-semibold text-foreground">{result.sourceName}</h3>
                         <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", scanStatusStyles[result.status])}>
-                          {result.status}
+                          {scanStatusLabels[result.status]}
+                        </span>
+                        <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide", transportStyles[result.transport])}>
+                          {result.transport}
                         </span>
                       </div>
-                      <p className="text-sm text-muted-foreground">{result.message}</p>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatScanTimestamp(result.scannedAt)} • {result.transport}
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="rounded-full bg-slate-200/80 border border-slate-300/60 px-2.5 py-0.5 text-[10px] font-medium text-slate-500">
+                          {formatScanTimestamp(result.scannedAt)}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                )}
-
-                {result.provider !== "mega-drive" && (
-                <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span className="rounded-full border border-slate-500/20 bg-slate-600/15 px-3 py-1 text-slate-700">
-                    {result.scanUrl.replace(/^https?:\/\//, "")}
-                  </span>
-                  <span className="rounded-full border border-slate-500/20 bg-slate-600/15 px-3 py-1 text-slate-700">
-                    {result.items.length} item{result.items.length === 1 ? "" : "s"}
-                  </span>
+                  <div className="text-right shrink-0">
+                    <p className="text-2xl sm:text-3xl font-bold text-primary tabular-nums">
+                      {result.provider === "mega-drive" ? megaUnfilteredTotal : result.items.length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">items</p>
+                  </div>
                 </div>
-                )}
 
                 {result.provider === "masjid-site" && (
                   <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
