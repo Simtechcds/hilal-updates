@@ -95,6 +95,7 @@ export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3
  */
 export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
   { section: "Morning",    shareUrl: "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw" },
+  { section: "Jumuah",     shareUrl: "https://mega.nz/folder/dtsDSIoa#Ep4AuLoTpLyNel65CXYiYQ" },
   { section: "Shubguzari", shareUrl: "https://mega.nz/folder/dwd0kJpD#VkvQPOm3-EDfTULPI5sSQQ" },
 ];
 const MASJID_SITE_SCAN_URL = "https://alhilal.co.za/2026.html";
