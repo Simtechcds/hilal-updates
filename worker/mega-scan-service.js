@@ -54,29 +54,12 @@ const collectAudioFiles = (node, folderNames = []) => {
 const inferMegaSection = ({ folderNames, title }) => {
   const value = [...folderNames, title].join(" ").toLowerCase();
 
-  if (value.includes("morning")) {
-    return "Morning";
-  }
-
-  if (/jumu|jumuah|jummuah/.test(value)) {
-    return "Jumuah";
-  }
-
-  if (/shubg/.test(value)) {
-    return "Shubguzarie";
-  }
-
-  if (value.includes("ramadaan") || value.includes("ramadan")) {
-    return "Ramadaan";
-  }
-
-  if (value.includes("special")) {
-    return "Special";
-  }
-
-  if (value.includes("hifz")) {
-    return "Hifz";
-  }
+  if (value.includes("morning")) return "Morning";
+  if (/jumu|jumuah|jummuah/.test(value)) return "Jumuah";
+  if (/shubg/.test(value)) return "Shubguzarie";
+  if (value.includes("special")) return "Special";
+  if (value.includes("jalsa") || value.includes("hifz")) return "Jalsa";
+  if (value.includes("ramadaan") || value.includes("ramadan")) return "Ramadaan";
 
   return folderNames.at(-1) || "Other";
 };
