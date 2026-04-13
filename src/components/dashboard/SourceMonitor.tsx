@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/sonner";
-import { DASHBOARD_SOURCES, MASJID_SITE_SOURCE_CONFIG, scanConfiguredAudioSources } from "@/lib/audio-sources";
+import { DASHBOARD_SOURCES, MASJID_SITE_SOURCE_CONFIG, MEGA_FOLDER_LINKS, scanConfiguredAudioSources } from "@/lib/audio-sources";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import type { AudioItem, Source } from "@/types/dashboard";
@@ -700,6 +700,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const [megaLookbackDays, setMegaLookbackDays] = useState("7");
+  const [megaLimitMode, setMegaLimitMode] = useState<"items" | "days">("items");
+  const [megaItemLimit, setMegaItemLimit] = useState("10");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingMatchRecords = useMemo(
@@ -818,13 +820,13 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             ? result.items
             : result.items.filter((item) => getMegaSection(item) === selectedMegaSection);
 
-          // Apply lookback only to regular sections (Morning, Jumuah, Shubguzari)
-          // Special and Jalsa are random/infrequent — show all
+          // Special and Jalsa are random/infrequent — always skip lookback
           const noLookbackSections = ["Special", "Jalsa", "all"];
-          const skipLookback = noLookbackSections.includes(selectedMegaSection) || megaLookbackDays === "all";
+          const skipLookback = noLookbackSections.includes(selectedMegaSection);
 
           let items = sectionFiltered;
-          if (!skipLookback) {
+
+          if (megaLimitMode === "days" && !skipLookback && megaLookbackDays !== "all") {
             const cutoff = new Date();
             cutoff.setDate(cutoff.getDate() - Number(megaLookbackDays));
             const cutoffStr = cutoff.toISOString().slice(0, 10);
@@ -832,16 +834,26 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
               return date ? date >= cutoffStr : true;
             });
+          } else if (megaLimitMode === "items" && !skipLookback && megaItemLimit !== "all") {
+            items = sectionFiltered.slice(0, Number(megaItemLimit));
           }
 
-          const lookbackLabel = skipLookback ? "" : ` from the last ${megaLookbackDays} day${megaLookbackDays === "1" ? "" : "s"}`;
+          const sectionLabel = selectedMegaSection === "all" ? "All sections" : selectedMegaSection;
+          const filterLabel = skipLookback
+            ? ""
+            : megaLimitMode === "items" && megaItemLimit !== "all"
+              ? ` (showing last ${megaItemLimit})`
+              : megaLimitMode === "days" && megaLookbackDays !== "all"
+                ? ` (last ${megaLookbackDays} days)`
+                : "";
+
           return {
             ...result,
             items,
             message:
               items.length > 0
-                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"}${lookbackLabel}.`
-                : `No MEGA items were found for ${selectedMegaSection}${lookbackLabel}.`,
+                ? `${sectionLabel} — ${items.length} item${items.length === 1 ? "" : "s"}${filterLabel}`
+                : `No items found for ${sectionLabel}${filterLabel}.`,
           };
         }
 
@@ -872,6 +884,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       matchedScanResults,
       selectedMegaSection,
       megaLookbackDays,
+      megaLimitMode,
+      megaItemLimit,
       scopedLiveMasjidDates,
       scopedMasjidSiteDates,
       selectedLiveMasjidDate,
@@ -1823,29 +1837,83 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                           ))}
                       </div>
                     </div>
-                    {/* Lookback — only for Morning, Jumuah, Shubguzari (not Special/Jalsa/All) */}
+                    {/* Lookback controls — only for Morning, Jumuah, Shubguzari */}
                     {!["Special", "Jalsa", "all"].includes(selectedMegaSection) && (
-                      <div className="flex justify-center mt-2">
-                        <div className="inline-flex items-center gap-2">
-                          <span className="rounded-full border border-blue-700/25 bg-blue-700/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-blue-800">
-                            Lookback
-                          </span>
-                          <Select value={megaLookbackDays} onValueChange={setMegaLookbackDays}>
-                            <SelectTrigger className="h-8 w-[120px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
+                      <div className="flex flex-wrap justify-center items-center gap-2 mt-2">
+                        {/* Items / Days toggle */}
+                        <div className="inline-flex rounded-lg border border-border/50 bg-background/85 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setMegaLimitMode("items")}
+                            className={cn(
+                              "rounded-md px-3 py-1 text-xs font-medium transition-all",
+                              megaLimitMode === "items"
+                                ? "bg-slate-700 text-white shadow-sm"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Items
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMegaLimitMode("days")}
+                            className={cn(
+                              "rounded-md px-3 py-1 text-xs font-medium transition-all",
+                              megaLimitMode === "days"
+                                ? "bg-slate-700 text-white shadow-sm"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Days
+                          </button>
+                        </div>
+
+                        {megaLimitMode === "items" ? (
+                          <Select value={megaItemLimit} onValueChange={setMegaItemLimit}>
+                            <SelectTrigger className="h-8 w-[140px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                              {["3", "7", "14", "30"].map((value) => (
-                                <SelectItem key={value} value={value}>
-                                  Last {value} days
-                                </SelectItem>
+                              {["5", "10", "20", "50"].map((v) => (
+                                <SelectItem key={v} value={v}>Last {v} items</SelectItem>
+                              ))}
+                              <SelectItem value="all">All items</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Select value={megaLookbackDays} onValueChange={setMegaLookbackDays}>
+                            <SelectTrigger className="h-8 w-[140px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
+                              {["3", "7", "14", "30"].map((v) => (
+                                <SelectItem key={v} value={v}>Last {v} days</SelectItem>
                               ))}
                               <SelectItem value="all">All time</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
+                        )}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* MEGA folder links footer */}
+                {result.provider === "mega-drive" && MEGA_FOLDER_LINKS.length > 0 && (
+                  <div className="mt-3 space-y-1 border-t border-border/30 pt-3">
+                    {MEGA_FOLDER_LINKS.map((folder) => (
+                      <a
+                        key={folder.section}
+                        href={folder.shareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        <span className="text-primary font-medium">{folder.section}</span>
+                        <span className="truncate">{folder.shareUrl.replace(/^https?:\/\//, "")}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 ml-auto" />
+                      </a>
+                    ))}
                   </div>
                 )}
 
