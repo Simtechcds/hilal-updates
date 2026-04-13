@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Radio, Clock, Music, CheckCircle, Upload,
   Settings, ScrollText, HelpCircle, ChevronLeft, ChevronRight,
-  Menu, X, Layers, Zap,
+  Menu, X, Layers, Zap, Plus, ListMusic,
 } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
@@ -41,12 +41,19 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 /* ── Nav item ──────────────────────────────────────────────────────────────── */
 
 function NavItem({
-  id, label, icon: Icon, isActive, onClick, badge, dimmed, collapsed,
+  id, label, icon: Icon, isActive, onClick, badge, badgeVariant = "green", dimmed, collapsed,
 }: {
   id: string; label: string; icon: React.ElementType;
   isActive: boolean; onClick: () => void;
-  badge?: number | null; dimmed?: boolean; collapsed: boolean;
+  badge?: number | null; badgeVariant?: "green" | "amber" | "blue";
+  dimmed?: boolean; collapsed: boolean;
 }) {
+  const badgeColors: Record<string, string> = {
+    green: "bg-green-100 text-green-800",
+    amber: "bg-amber-100 text-amber-800",
+    blue:  "bg-blue-100 text-blue-800",
+  };
+
   const btn = (
     <button
       onClick={onClick}
@@ -66,7 +73,7 @@ function NavItem({
           {badge != null && badge > 0 && (
             <span className={cn(
               "min-w-[22px] h-5 px-1.5 rounded-full text-[10px] font-semibold flex items-center justify-center",
-              isActive ? "bg-white/25 text-primary-foreground" : "bg-primary/10 text-primary",
+              isActive ? "bg-white/25 text-primary-foreground" : badgeColors[badgeVariant],
             )}>
               {badge}
             </span>
@@ -207,8 +214,12 @@ function SidebarContent({
         {/* Audio Sources */}
         {!collapsed && <SectionLabel>Audio Sources</SectionLabel>}
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
-        <NavItem id="sources" label="Sources" icon={Radio}
-          isActive={isTabActive(activeTab, "sources")} onClick={() => go("sources")} collapsed={collapsed} />
+        <NavItem id="sources" label="New sources" icon={Clock}
+          isActive={activeTab === "sources" || activeTab === "sources-new"} onClick={() => go("sources")}
+          badge={4} badgeVariant="amber" collapsed={collapsed} />
+        <NavItem id="sources-existing" label="Existing sources" icon={ListMusic}
+          isActive={activeTab === "sources-existing"} onClick={() => go("sources-existing")}
+          badge={18} badgeVariant="green" collapsed={collapsed} />
 
         {/* Automations */}
         {!collapsed && <SectionLabel>Automations</SectionLabel>}

@@ -283,6 +283,7 @@ const isCustomExistingAudioFeed = (feedId: string) => feedId.startsWith("custom-
 type SourceMonitorProps = {
   onAddPendingItems?: (items: AudioItem[]) => number;
   pendingItemIds?: string[];
+  sourceView?: "new" | "existing";
 };
 
 const isValidHttpUrl = (value: string) => {
@@ -612,14 +613,19 @@ const getRssPreviewItems = (content: string, lookback: number) => {
     .slice(0, lookback);
 };
 
-export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: SourceMonitorProps) => {
+export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceView = "new" }: SourceMonitorProps) => {
   const hasAutoScannedExistingRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
-  const [activeSourceTab, setActiveSourceTab] = useState("new");
+  const [activeSourceTab, setActiveSourceTab] = useState(sourceView === "existing" ? "existing" : "new");
+
+  // Sync with external sourceView prop
+  useEffect(() => {
+    setActiveSourceTab(sourceView === "existing" ? "existing" : "new");
+  }, [sourceView]);
   const [editingExistingSources, setEditingExistingSources] = useState(false);
   const [isExistingAudioScanning, setIsExistingAudioScanning] = useState(false);
   const [existingAudioResults, setExistingAudioResults] = useState<ExistingAudioScanResult[]>([]);
@@ -634,6 +640,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
+  const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
+  const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingMatchRecords = useMemo(
     () => buildExistingMatchRecords(existingAudioResults),
     [existingAudioResults],
@@ -1399,13 +1407,41 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
           </div>
 
           <div className="space-y-3">
+            {/* Provider filter tabs */}
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: "all", label: "All" },
+                { id: "masjid-site", label: "Masjid Site" },
+                { id: "dropbox", label: "Dropbox" },
+                { id: "livemasjid", label: "Live Masjid" },
+                { id: "mixlr", label: "Mixlr" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setNewSourceFilter(tab.id)}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    newSourceFilter === tab.id
+                      ? "border-green-700/35 bg-green-700/15 text-green-800"
+                      : "border-slate-300/70 bg-slate-100/80 text-slate-600 hover:bg-slate-200/80",
+                  )}
+                >
+                  {tab.label}
+                  {tab.id !== "all" && (() => {
+                    const count = displayScanResults.find(r => r.provider === tab.id)?.items.length ?? 0;
+                    return count > 0 ? ` (${count})` : "";
+                  })()}
+                </button>
+              ))}
+            </div>
+
             {scanError && (
               <div className={cn("rounded-2xl border px-4 py-3 text-sm", scanStatusStyles.error)}>
                 {scanError}
               </div>
             )}
 
-            {displayScanResults.map((result) => (
+            {displayScanResults.filter(r => newSourceFilter === "all" || r.provider === newSourceFilter).map((result) => (
               <div
                 key={result.provider}
                 id={`source-results-${result.provider}`}
@@ -1728,6 +1764,28 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [] }: Source
 
       <TabsContent value="existing" className="space-y-6">
         <div className="glass-card">
+          {/* Existing source type filter */}
+          <div className="flex flex-wrap gap-1.5 mb-4">
+            {[
+              { id: "all", label: "All" },
+              { id: "csv", label: "Sheet (CSV)" },
+              { id: "rss", label: "Podcast (RSS)" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setExistingSourceFilter(tab.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  existingSourceFilter === tab.id
+                    ? "border-green-700/35 bg-green-700/15 text-green-800"
+                    : "border-slate-300/70 bg-slate-100/80 text-slate-600 hover:bg-slate-200/80",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className={cn("rounded-2xl bg-secondary/20 p-4", GLASS_BORDER)}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div>

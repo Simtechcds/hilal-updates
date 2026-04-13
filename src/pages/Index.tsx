@@ -237,7 +237,7 @@ const Index = () => {
   );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
-  const showSources = activeTab === "sources";
+  const showSources = activeTab === "sources" || activeTab === "sources-new" || activeTab === "sources-existing";
   const showPending = activeTab === "all" || activeTab === "pending";
   const showProcessing = activeTab === "all" || activeTab === "processing";
   const showReview = activeTab === "all" || activeTab === "review";
@@ -583,6 +583,7 @@ const Index = () => {
               <SourceMonitor
                 onAddPendingItems={addPendingItems}
                 pendingItemIds={pendingItemIds}
+                sourceView={activeTab === "sources-existing" ? "existing" : "new"}
               />
             </div>
           )}
