@@ -97,6 +97,10 @@ export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
   { section: "Morning",    shareUrl: "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw" },
   { section: "Jumuah",     shareUrl: "https://mega.nz/folder/dtsDSIoa#Ep4AuLoTpLyNel65CXYiYQ" },
   { section: "Shubguzari", shareUrl: "https://mega.nz/folder/dwd0kJpD#VkvQPOm3-EDfTULPI5sSQQ" },
+  { section: "Special",    shareUrl: "https://mega.nz/folder/Rk1mQQ6b#bLC6bt-OhTCEKOKtjHMO2Q" },
+  { section: "Jalsa",      shareUrl: "https://mega.nz/folder/o4N3WRSB#vmDqzUfRaEBSGoPnpQpd0g" },
+  // Ramadaan 2026 completed — re-enable for 2027
+  // { section: "Ramadaan", shareUrl: "" },
 ];
 const MASJID_SITE_SCAN_URL = "https://alhilal.co.za/2026.html";
 export const MIXLR_SOURCE_CONFIG = {

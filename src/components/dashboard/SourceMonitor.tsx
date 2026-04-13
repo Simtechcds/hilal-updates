@@ -189,7 +189,7 @@ const existingFilterTabs = [
   { id: "rss", label: "Podcast (RSS)" },
 ] as const;
 
-const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzari", "Special", "Jalsa", "Ramadaan"] as const;
+const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzari", "Special", "Jalsa"] as const;
 const getMegaSection = (item: SourceScanItem) => item.section?.trim() || "Other";
 
 type FilterTab = {
