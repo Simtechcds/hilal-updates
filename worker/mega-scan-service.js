@@ -38,16 +38,47 @@ const patchMegaFolderRoot = (folder) => {
     });
 };
 
-const collectAudioFiles = (node) => {
+const collectAudioFiles = (node, folderNames = []) => {
   if (!node) {
     return [];
   }
 
   if (!node.children) {
-    return AUDIO_FILE_PATTERN.test(node.name ?? "") ? [node] : [];
+    return AUDIO_FILE_PATTERN.test(node.name ?? "") ? [{ file: node, folderNames }] : [];
   }
 
-  return node.children.flatMap((child) => collectAudioFiles(child));
+  const nextFolderNames = node.name ? [...folderNames, node.name] : folderNames;
+  return node.children.flatMap((child) => collectAudioFiles(child, nextFolderNames));
+};
+
+const inferMegaSection = ({ folderNames, title }) => {
+  const value = [...folderNames, title].join(" ").toLowerCase();
+
+  if (value.includes("morning")) {
+    return "Morning";
+  }
+
+  if (/jumu|jumuah|jummuah/.test(value)) {
+    return "Jumuah";
+  }
+
+  if (/shubg/.test(value)) {
+    return "Shubguzarie";
+  }
+
+  if (value.includes("ramadaan") || value.includes("ramadan")) {
+    return "Ramadaan";
+  }
+
+  if (value.includes("special")) {
+    return "Special";
+  }
+
+  if (value.includes("hifz")) {
+    return "Hifz";
+  }
+
+  return folderNames.at(-1) || "Other";
 };
 
 export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
@@ -56,18 +87,20 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
 
   const loadedFolder = await folder.loadAttributes();
   const files = collectAudioFiles(loadedFolder)
-    .sort((left, right) => (right.timestamp ?? 0) - (left.timestamp ?? 0));
+    .sort((left, right) => (right.file.timestamp ?? 0) - (left.file.timestamp ?? 0));
 
   const seenTitles = new Set();
   const items = [];
 
-  for (const file of files) {
+  for (const entry of files) {
     if (items.length >= limit) {
       break;
     }
 
+    const file = entry.file;
     const title = file.name ?? "Unknown audio";
     const dedupeKey = title.trim().toLowerCase();
+    const section = inferMegaSection({ folderNames: entry.folderNames, title });
 
     if (seenTitles.has(dedupeKey)) {
       continue;
@@ -88,6 +121,7 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
       recordedAt: file.timestamp ? new Date(file.timestamp * 1000).toISOString() : undefined,
       size: formatBytes(file.size),
       audioUrl,
+      section,
     });
   }
 

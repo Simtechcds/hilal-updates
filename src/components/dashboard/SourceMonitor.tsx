@@ -175,7 +175,65 @@ const sourceItemStateLabels: Record<NonNullable<SourceScanItem["state"]>, string
   duplicate: "Exists",
 };
 
+const sourceFilterTabs = [
+  { id: "all", label: "All" },
+  { id: "masjid-site", label: "Masjid Site" },
+  { id: "mega-drive", label: "MEGA" },
+  { id: "livemasjid", label: "Live Masjid" },
+  { id: "mixlr", label: "Mixlr" },
+] as const;
+
+const existingFilterTabs = [
+  { id: "all", label: "All" },
+  { id: "csv", label: "Sheet (CSV)" },
+  { id: "rss", label: "Podcast (RSS)" },
+] as const;
+
+const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzarie"] as const;
+const getMegaSection = (item: SourceScanItem) => item.section?.trim() || "Other";
+
+type FilterTab = {
+  id: string;
+  label: string;
+};
+
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const FilterTabs = ({
+  tabs,
+  activeTab,
+  onChange,
+  getCount,
+}: {
+  tabs: readonly FilterTab[];
+  activeTab: string;
+  onChange: (tabId: string) => void;
+  getCount?: (tabId: string) => number;
+}) => (
+  <div className="flex justify-center">
+    <div className="inline-flex rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+      {tabs.map((tab) => {
+        const count = getCount?.(tab.id) ?? 0;
+
+        return (
+          <button
+            key={tab.id}
+            onClick={() => onChange(tab.id)}
+            className={cn(
+              "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+              activeTab === tab.id
+                ? "bg-green-700 text-white shadow-sm"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            )}
+          >
+            {tab.label}
+            {count > 0 ? ` (${count})` : ""}
+          </button>
+        );
+      })}
+    </div>
+  </div>
+);
 
 type ExistingAudioFeed = {
   id: string;
@@ -640,6 +698,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
+  const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingMatchRecords = useMemo(
@@ -706,6 +765,25 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     () => liveMasjidAvailableDates.slice(0, Number(liveMasjidLookbackDays)),
     [liveMasjidAvailableDates, liveMasjidLookbackDays],
   );
+  const megaSectionCounts = useMemo(() => {
+    const megaResult = matchedScanResults.find((result) => result.provider === "mega-drive");
+    const counts = new Map<string, number>();
+
+    megaResult?.items.forEach((item) => {
+      const section = getMegaSection(item);
+      counts.set(section, (counts.get(section) ?? 0) + 1);
+    });
+
+    return new Map(
+      [...counts.entries()].sort(([leftLabel], [rightLabel]) => {
+        const leftPriority = MEGA_SECTION_PRIORITY.indexOf(leftLabel as (typeof MEGA_SECTION_PRIORITY)[number]);
+        const rightPriority = MEGA_SECTION_PRIORITY.indexOf(rightLabel as (typeof MEGA_SECTION_PRIORITY)[number]);
+
+        return (leftPriority === -1 ? 999 : leftPriority) - (rightPriority === -1 ? 999 : rightPriority)
+          || leftLabel.localeCompare(rightLabel);
+      }),
+    );
+  }, [matchedScanResults]);
   const displayScanResults = useMemo(
     () =>
       matchedScanResults.map((result) => {
@@ -730,6 +808,21 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               items.length > 0
                 ? `Showing ${items.length} ${selectedMasjidSiteSection} item${items.length === 1 ? "" : "s"} from the selected lookback${selectedMasjidSiteDate !== "all" ? ` for Last ${scopedMasjidSiteDates.indexOf(selectedMasjidSiteDate) + 1}` : ""}.`
                 : `No ${selectedMasjidSiteSection} items were found for the selected lookback window.`,
+          };
+        }
+
+        if (result.provider === "mega-drive") {
+          const items = selectedMegaSection === "all"
+            ? result.items
+            : result.items.filter((item) => getMegaSection(item) === selectedMegaSection);
+
+          return {
+            ...result,
+            items,
+            message:
+              items.length > 0
+                ? `Showing ${items.length} ${selectedMegaSection === "all" ? "MEGA" : selectedMegaSection} item${items.length === 1 ? "" : "s"} with Morning, Jumuah, and Shubguzarie prioritised first.`
+                : `No MEGA items were found for ${selectedMegaSection}.`,
           };
         }
 
@@ -758,6 +851,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     [
       liveMasjidLookbackDays,
       matchedScanResults,
+      selectedMegaSection,
       scopedLiveMasjidDates,
       scopedMasjidSiteDates,
       selectedLiveMasjidDate,
@@ -765,12 +859,12 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       selectedMasjidSiteSection,
     ],
   );
-  const sourceGroups = useMemo(
-    () => ({
-      edited: DASHBOARD_SOURCES.filter(source => source.type === "edited"),
-      live: DASHBOARD_SOURCES.filter(source => source.type === "live"),
-    }),
-    [],
+  const visibleNewSources = useMemo(
+    () =>
+      DASHBOARD_SOURCES.filter(
+        (source) => newSourceFilter === "all" || source.provider === newSourceFilter,
+      ),
+    [newSourceFilter],
   );
   const scanResultsByProvider = useMemo(
     () => new Map(displayScanResults.map(result => [result.provider, result])),
@@ -1152,6 +1246,16 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   }, [scopedMasjidSiteDates, selectedMasjidSiteDate]);
 
   useEffect(() => {
+    if (selectedMegaSection === "all") {
+      return;
+    }
+
+    if (!megaSectionCounts.has(selectedMegaSection)) {
+      setSelectedMegaSection("all");
+    }
+  }, [megaSectionCounts, selectedMegaSection]);
+
+  useEffect(() => {
     const validQueueIds = new Set(
       selectableNewItems
         .map(entry => entry.queueId)
@@ -1162,6 +1266,59 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   }, [queuedPendingItemIds, selectableNewItems]);
 
   const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
+  const hasVisibleExistingCsvBlock = existingSourceFilter === "all" || existingSourceFilter === "csv";
+  const hasVisibleExistingRssBlock = existingSourceFilter === "all" || existingSourceFilter === "rss";
+  const enabledExistingFeeds = existingAudioFeeds.filter((feed) => feed.enabled);
+  const existingRssPreviewCount = enabledExistingFeeds.reduce(
+    (total, feed) => total + (existingAudioResultsById.get(feed.id)?.items.length ?? 0),
+    0,
+  );
+  const existingRssResultCount = enabledExistingFeeds.filter((feed) => existingAudioResultsById.has(feed.id)).length;
+  const existingSummaryCards = useMemo(
+    () => [
+      {
+        id: "csv" as const,
+        visible: existingSourceFilter === "all" || existingSourceFilter === "csv",
+        name: "Sheets (CSV)",
+        detail: existingAudioCsvUrl.replace(/^https?:\/\//, ""),
+        icon: "globe" as const,
+        enabled: existingAudioCsvEnabled,
+        resultCount: csvExistingAudioResult?.items.length ?? 0,
+        statusLabel: csvExistingAudioResult ? "Scan ready" : "Ready to scan",
+        resultMessage:
+          csvExistingAudioResult?.message ??
+          (existingAudioCsvEnabled
+            ? "Use the published sheet as an existing-audio check source."
+            : "CSV source is off. Turn it on to expand and scan this section."),
+        metaLabel: "Published sheet",
+      },
+      {
+        id: "rss" as const,
+        visible: existingSourceFilter === "all" || existingSourceFilter === "rss",
+        name: "Podcast (RSS)",
+        detail: `${enabledExistingFeeds.length} enabled feed${enabledExistingFeeds.length === 1 ? "" : "s"}`,
+        icon: "radio" as const,
+        enabled: enabledExistingFeeds.length > 0,
+        resultCount: existingRssPreviewCount,
+        statusLabel: existingRssResultCount > 0 ? "Scan ready" : "Ready to scan",
+        resultMessage:
+          existingRssResultCount > 0
+            ? `Preview loaded across ${existingRssResultCount} feed${existingRssResultCount === 1 ? "" : "s"}.`
+            : "Turn feed categories on or off for existing-audio checks.",
+        metaLabel: `Lookback ${existingAudioLookback}`,
+      },
+    ],
+    [
+      csvExistingAudioResult,
+      enabledExistingFeeds.length,
+      existingAudioCsvEnabled,
+      existingAudioCsvUrl,
+      existingAudioLookback,
+      existingRssPreviewCount,
+      existingRssResultCount,
+      existingSourceFilter,
+    ],
+  );
   const clearCsvExistingAudioResult = () => {
     setExistingAudioResults(current => current.filter(result => result.id !== "csv-source"));
     toast.success("CSV preview cleared");
@@ -1207,6 +1364,113 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     }
 
     return null;
+  };
+
+  const scrollToExistingBlock = (blockId: "csv" | "rss") => {
+    document.getElementById(`existing-source-${blockId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const ExistingSourceCard = ({
+    id,
+    name,
+    detail,
+    icon,
+    enabled,
+    resultCount,
+    resultMessage,
+    statusLabel,
+    metaLabel,
+  }: {
+    id: "csv" | "rss";
+    name: string;
+    detail: string;
+    icon: "globe" | "radio";
+    enabled: boolean;
+    resultCount: number;
+    resultMessage: string;
+    statusLabel: string;
+    metaLabel: string;
+  }) => {
+    const Icon = iconMap[icon];
+    const hasPreview = resultCount > 0;
+
+    return (
+      <div
+        className={cn(
+          "flex flex-col rounded-2xl bg-secondary/30 p-4 transition-colors",
+          GLASS_BORDER,
+          "cursor-pointer hover:border-primary/40 hover:bg-secondary/50",
+        )}
+        onClick={() => scrollToExistingBlock(id)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            scrollToExistingBlock(id);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+      >
+        <div className="mb-3 flex items-center gap-3">
+          <div className={cn("rounded-full p-2.5", enabled ? "bg-primary/15" : "bg-slate-400/15")}>
+            <Icon className={cn("h-4 w-4", enabled ? "text-primary" : "text-slate-500")} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">{name}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{detail}</p>
+          </div>
+        </div>
+
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <CheckCircle className={cn("h-3.5 w-3.5", enabled ? "text-green-800" : "text-slate-500")} />
+            <span>{enabled ? "Active" : "Off"}</span>
+          </div>
+          <span className="text-muted-foreground">{metaLabel}</span>
+        </div>
+
+        <div className="mt-auto space-y-2 pt-2">
+          <div className="flex flex-wrap items-start gap-2">
+            <span
+              className={cn(
+                "inline-flex w-fit items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap leading-none",
+                enabled
+                  ? hasPreview
+                    ? scanStatusStyles.success
+                    : "border-slate-400/40 bg-slate-100/80 text-slate-700"
+                  : "border-slate-400/40 bg-slate-100/80 text-slate-700",
+              )}
+            >
+              {enabled ? statusLabel : "Source off"}
+            </span>
+            <span className="inline-flex w-fit items-center justify-center rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide whitespace-nowrap leading-none text-violet-600">
+              {id === "csv" ? "CSV" : "RSS"}
+            </span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">{resultMessage}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {resultCount} result{resultCount === 1 ? "" : "s"}
+            {existingAudioLastScanLabel ? ` • ${existingAudioLastScanLabel}` : ""}
+          </p>
+        </div>
+
+        <div className="mt-auto pt-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              scrollToExistingBlock(id);
+            }}
+            className="w-full rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+          >
+            View {id === "csv" ? "CSV source" : "RSS feeds"}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   const SourceCard = ({ source }: { source: Source }) => {
@@ -1348,16 +1612,6 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             </div>
           )}
 
-          {/* Source tiles — 2-col grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            {sourceGroups.edited.map((source) => (
-              <SourceCard key={source.name} source={source} />
-            ))}
-            {sourceGroups.live.map((source) => (
-              <SourceCard key={source.name} source={source} />
-            ))}
-          </div>
-
           <div className="space-y-3">
             {/*
              * SOURCE vs PUBLISH cloud drive note:
@@ -1366,33 +1620,20 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
              * These are two different services for two different purposes.
              */}
 
-            {/* Provider filter tabs */}
-            <div className="flex justify-center">
-              <div className="inline-flex rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
-                {[
-                  { id: "all", label: "All" },
-                  { id: "masjid-site", label: "Masjid Site" },
-                  { id: "mega-drive", label: "MEGA" },
-                  { id: "livemasjid", label: "Live Masjid" },
-                  { id: "mixlr", label: "Mixlr" },
-                ].map((tab) => {
-                  const count = tab.id !== "all" ? (displayScanResults.find(r => r.provider === tab.id)?.items.length ?? 0) : 0;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setNewSourceFilter(tab.id)}
-                      className={cn(
-                        "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
-                        newSourceFilter === tab.id
-                          ? "bg-green-700 text-white shadow-sm"
-                          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                      )}
-                    >
-                      {tab.label}{count > 0 ? ` (${count})` : ""}
-                    </button>
-                  );
-                })}
-              </div>
+            <FilterTabs
+              tabs={sourceFilterTabs}
+              activeTab={newSourceFilter}
+              onChange={setNewSourceFilter}
+              getCount={(tabId) =>
+                tabId === "all" ? 0 : (displayScanResults.find((result) => result.provider === tabId)?.items.length ?? 0)
+              }
+            />
+
+            {/* Source tiles */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visibleNewSources.map((source) => (
+                <SourceCard key={source.name} source={source} />
+              ))}
             </div>
 
             {scanError && (
@@ -1498,6 +1739,45 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                             </SelectContent>
                           </Select>
                         </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {result.provider === "mega-drive" && megaSectionCounts.size > 0 && (
+                  <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
+                    <div className="flex justify-center">
+                      <div className="inline-flex items-center rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+                        <span className="rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-blue-800 bg-blue-700/10 border border-blue-700/25 mr-1">
+                          MEGA Sections
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMegaSection("all")}
+                          className={cn(
+                            "rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
+                            selectedMegaSection === "all"
+                              ? "bg-green-700 text-white shadow-sm"
+                              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                          )}
+                        >
+                          All
+                        </button>
+                        {[...megaSectionCounts.entries()].map(([section, count]) => (
+                          <button
+                            key={section}
+                            type="button"
+                            onClick={() => setSelectedMegaSection(section)}
+                            className={cn(
+                              "rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
+                              selectedMegaSection === section
+                                ? "bg-green-700 text-white shadow-sm"
+                                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                            )}
+                          >
+                            {section} ({count})
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -1700,30 +1980,6 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
 
       <TabsContent value="existing" className="space-y-6">
         <div className="glass-card">
-          {/* Existing source type filter */}
-          <div className="flex justify-center mb-4">
-            <div className="inline-flex rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
-              {[
-                { id: "all", label: "All" },
-                { id: "csv", label: "Sheet (CSV)" },
-                { id: "rss", label: "Podcast (RSS)" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setExistingSourceFilter(tab.id)}
-                  className={cn(
-                    "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
-                    existingSourceFilter === tab.id
-                      ? "bg-green-700 text-white shadow-sm"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className={cn("rounded-2xl bg-secondary/20 p-4", GLASS_BORDER)}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div>
@@ -1773,8 +2029,28 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               </div>
             )}
 
-            <div className={cn("mt-4 rounded-2xl p-4 transition-all", existingAudioCsvEnabled ? "bg-background/70" : "border border-border/60 bg-slate-100/60")}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="mt-4">
+              <FilterTabs
+                tabs={existingFilterTabs}
+                activeTab={existingSourceFilter}
+                onChange={setExistingSourceFilter}
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {existingSummaryCards
+                .filter((card) => card.visible)
+                .map((card) => (
+                  <ExistingSourceCard key={card.id} {...card} />
+                ))}
+            </div>
+
+            {hasVisibleExistingCsvBlock && (
+              <div
+                id="existing-source-csv"
+                className={cn("mt-4 rounded-2xl p-4 transition-all", existingAudioCsvEnabled ? "bg-background/70" : "border border-border/60 bg-slate-100/60")}
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="text-sm font-medium text-foreground">CSV Source Latest</p>
                   <p className="text-xs text-muted-foreground">
@@ -1803,8 +2079,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                 </div>
               </div>
 
-              {existingAudioCsvEnabled ? (
-                <>
+                {existingAudioCsvEnabled ? (
+                  <>
                   <Input
                     value={existingAudioCsvUrl}
                     onChange={(event) => setExistingAudioCsvUrl(event.target.value)}
@@ -1866,21 +2142,23 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                       Scan Existing to preview the latest CSV category rows.
                     </div>
                   )}
-                </>
-              ) : (
-                <>
+                  </>
+                ) : (
+                  <>
                   <div className="mt-3 rounded-xl border border-slate-400/50 bg-slate-100 px-3 py-2 text-sm text-slate-600 break-all">
                     {existingAudioCsvUrl}
                   </div>
                   <div className="mt-3 rounded-2xl border border-slate-400/40 bg-slate-100/80 px-3 py-3 text-sm text-slate-600">
                     CSV preview is frozen while this source is off.
                   </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
 
-            <div className="mt-4 rounded-2xl bg-background/70 p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {hasVisibleExistingRssBlock && (
+              <div id="existing-source-rss" className="mt-4 rounded-2xl bg-background/70 p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-medium text-foreground">RSS Feeds Podcasts</p>
                   <p className="text-xs text-muted-foreground">Turn feed categories on or off for existing-audio checks.</p>
@@ -1889,6 +2167,11 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                   <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
                     RSS Lookback
                   </span>
+                  {existingRssPreviewCount > 0 && (
+                    <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
+                      {existingRssPreviewCount} item{existingRssPreviewCount === 1 ? "" : "s"}
+                    </span>
+                  )}
                   <Select value={existingAudioLookback} onValueChange={setExistingAudioLookback}>
                     <SelectTrigger className="h-9 w-[132px] rounded-xl border-slate-400/50 bg-slate-100 text-sm text-slate-700">
                       <SelectValue />
@@ -1902,8 +2185,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="mt-3 space-y-2">
+                </div>
+                <div className="mt-3 space-y-2">
                 {existingAudioFeeds.map((feed) => (
                   <div
                     key={feed.id}
@@ -2054,8 +2337,9 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                     Scan Existing to preview the latest RSS items for enabled feeds.
                   </div>
                 )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </TabsContent>

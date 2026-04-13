@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
+import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
@@ -36,6 +37,13 @@ import {
   readPublishHistory,
   type PublishRecord,
 } from "@/lib/publish-history";
+import {
+  AUTOMATION_SETTINGS_EVENT,
+  defaultAutomationSettings,
+  persistAutomationSettings,
+  readAutomationSettings,
+  type AutomationSettings,
+} from "@/lib/automation-settings";
 import { getApiUrl } from "@/lib/api-client";
 import { getPublishWorkerErrorMessage, readJsonSafely } from "@/lib/publish-worker";
 import type { TabId, AudioItem } from "@/types/dashboard";
@@ -64,6 +72,9 @@ const Index = () => {
   const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
   const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
+  const [automationSettings, setAutomationSettings] = useState<AutomationSettings>(
+    defaultAutomationSettings,
+  );
   const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
     defaultPublishDestinationSettings,
   );
@@ -75,19 +86,23 @@ const Index = () => {
     setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
     setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
     setPublishedItems(readPublishHistory());
+    setAutomationSettings(readAutomationSettings());
 
     const syncPublishDestinations = () => {
       setPublishDestinations(readPublishDestinationSettings());
       setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
       setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
       setPublishedItems(readPublishHistory());
+      setAutomationSettings(readAutomationSettings());
     };
 
     window.addEventListener(PUBLISH_DESTINATIONS_EVENT, syncPublishDestinations);
+    window.addEventListener(AUTOMATION_SETTINGS_EVENT, syncPublishDestinations);
     window.addEventListener("storage", syncPublishDestinations);
 
     return () => {
       window.removeEventListener(PUBLISH_DESTINATIONS_EVENT, syncPublishDestinations);
+      window.removeEventListener(AUTOMATION_SETTINGS_EVENT, syncPublishDestinations);
       window.removeEventListener("storage", syncPublishDestinations);
     };
   }, []);
@@ -247,6 +262,8 @@ const Index = () => {
   const showHelp = activeTab === "help";
   const showSettings = activeTab === "settings";
   const showPublished = activeTab === "published";
+  const showAutomationIndicator =
+    !showAutomation && (showDashboard || activeTab === "pending" || activeTab === "processing" || activeTab === "review" || activeTab === "published");
   const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
   const queueSections = useMemo(
     () => [
@@ -418,6 +435,11 @@ const Index = () => {
     [],
   );
 
+  const handleAutomationSettingsChange = useCallback((settings: AutomationSettings) => {
+    setAutomationSettings(settings);
+    persistAutomationSettings(settings);
+  }, []);
+
   const handleRetryPublish = useCallback(
     async (item: PublishRecord) => {
       setRetryingPublishId(item.id);
@@ -577,6 +599,12 @@ const Index = () => {
             </div>
           )}
 
+          {showAutomationIndicator && (
+            <div className="mb-6 md:mb-8">
+              <AutomationStatusBar settings={automationSettings} />
+            </div>
+          )}
+
           {/* Source Monitor - Only show on Audio Sources tab */}
           {showSources && (
             <div className="mb-8">
@@ -588,16 +616,12 @@ const Index = () => {
             </div>
           )}
 
-          {/* Automation Controls - Only show on dashboard */}
-          {showDashboard && (
-            <div className="mb-8">
-              <AutomationControls />
-            </div>
-          )}
-
           {showAutomation && (
             <div className="mb-8">
-              <AutomationControls />
+              <AutomationControls
+                settings={automationSettings}
+                onChange={handleAutomationSettingsChange}
+              />
             </div>
           )}
 

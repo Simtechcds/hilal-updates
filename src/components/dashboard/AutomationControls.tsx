@@ -2,17 +2,20 @@ import { RefreshCw, Pause, FileText, Power, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
+import type { AutomationSettings } from "@/lib/automation-settings";
 
-export const AutomationControls = () => {
-  const [autoProcess, setAutoProcess] = useState(false);
-  const [autoApprove, setAutoApprove] = useState(false);
-  const [scanInterval, setScanInterval] = useState("disabled");
+type AutomationControlsProps = {
+  settings: AutomationSettings;
+  onChange: (settings: AutomationSettings) => void;
+};
+
+export const AutomationControls = ({ settings, onChange }: AutomationControlsProps) => {
   const [countdown, setCountdown] = useState<number | null>(null);
-  const isScanDisabled = scanInterval === "disabled";
+  const isScanDisabled = settings.scanInterval === "disabled";
   
   // Next-scan countdown timer
   useEffect(() => {
@@ -21,7 +24,7 @@ export const AutomationControls = () => {
       return;
     }
 
-    const intervalMinutes = parseInt(scanInterval);
+    const intervalMinutes = parseInt(settings.scanInterval);
     const intervalMs = intervalMinutes * 60 * 1000;
     let remaining = intervalMs;
 
@@ -36,7 +39,7 @@ export const AutomationControls = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [scanInterval, isScanDisabled]);
+  }, [settings.scanInterval, isScanDisabled]);
 
   const formatCountdown = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -74,7 +77,10 @@ export const AutomationControls = () => {
               <p className="text-sm font-medium text-foreground">Auto-Process</p>
               <p className="text-xs text-muted-foreground truncate">Process new files automatically</p>
             </div>
-            <Switch checked={autoProcess} onCheckedChange={setAutoProcess} />
+            <Switch
+              checked={settings.autoProcess}
+              onCheckedChange={(checked) => onChange({ ...settings, autoProcess: checked })}
+            />
           </div>
           
           {/* Auto-Approve Card */}
@@ -83,7 +89,10 @@ export const AutomationControls = () => {
               <p className="text-sm font-medium text-foreground">Auto-Approve</p>
               <p className="text-xs text-muted-foreground truncate">Skip manual review</p>
             </div>
-            <Switch checked={autoApprove} onCheckedChange={setAutoApprove} />
+            <Switch
+              checked={settings.autoApprove}
+              onCheckedChange={(checked) => onChange({ ...settings, autoApprove: checked })}
+            />
           </div>
         </div>
         
@@ -92,7 +101,10 @@ export const AutomationControls = () => {
           {/* Scan Interval Card */}
           <div className={cn("flex flex-col justify-center p-3 sm:p-4 rounded-2xl bg-secondary/30", GLASS_BORDER)}>
             <p className="text-sm font-medium text-foreground mb-2">Auto-Scan Interval</p>
-            <Select value={scanInterval} onValueChange={setScanInterval}>
+            <Select
+              value={settings.scanInterval}
+              onValueChange={(value) => onChange({ ...settings, scanInterval: value })}
+            >
               <SelectTrigger
                 className={cn(
                   "h-10 rounded-full px-4 transition-colors shadow-sm",

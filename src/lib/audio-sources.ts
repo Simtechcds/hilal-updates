@@ -101,6 +101,7 @@ export const LIVE_MASJID_SOURCE_CONFIG: LiveMasjidSourceConfig = {
   cdnBaseUrl: "https://cdn.livemasjid.com/ihilal",
   scanIntervalMinutes: 10,
 };
+const LIVE_MASJID_RSS_URL = `https://www.livemasjid.com/api/get_mountrecordings.php?mountname=${LIVE_MASJID_SOURCE_CONFIG.slug}&feeditems=25`;
 
 export const MASJID_SITE_SOURCE_CONFIG: MasjidSiteSourceConfig = {
   name: "Masjid Site",
@@ -401,12 +402,104 @@ export function buildLiveMasjidAudioUrl(
   return `${cdnBaseUrl}/${source.slug}-${compactDate}-${weekday}-${compactTime}.mp3`;
 }
 
+function parseLiveMasjidRecordedAt(recordedAt: string) {
+  const normalizedRecordedAt = recordedAt.trim().replace(/\s+/, " ");
+  const timestamp = Date.parse(normalizedRecordedAt.replace(" ", "T"));
+
+  return {
+    normalizedRecordedAt,
+    timestamp: Number.isNaN(timestamp) ? 0 : timestamp,
+  };
+}
+
+function formatBytesToHumanReadable(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return "Unknown";
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(2)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function convertRssPubDateToRecordedAt(pubDate: string) {
+  const match = pubDate.match(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}:\d{2}:\d{2})/);
+
+  if (!match) {
+    return undefined;
+  }
+
+  const [, day, monthValue, year, time] = match;
+  const monthIndex = {
+    jan: 0,
+    feb: 1,
+    mar: 2,
+    apr: 3,
+    may: 4,
+    jun: 5,
+    jul: 6,
+    aug: 7,
+    sep: 8,
+    oct: 9,
+    nov: 10,
+    dec: 11,
+  }[monthValue.toLowerCase()];
+
+  if (monthIndex === undefined) {
+    return undefined;
+  }
+
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(day)).padStart(2, "0")} ${time}`;
+}
+
+function parseLiveMasjidRecordingsFromRss(
+  feedContent: string,
+  source: LiveMasjidSourceConfig = LIVE_MASJID_SOURCE_CONFIG,
+) {
+  const itemPattern = /<item\b[\s\S]*?<\/item>/g;
+  const items: LiveMasjidRecording[] = [];
+  const seenAudioUrls = new Set<string>();
+
+  for (const itemMatch of feedContent.matchAll(itemPattern)) {
+    const itemContent = itemMatch[0];
+    const enclosureUrl = itemContent.match(/<enclosure[^>]+url=['"]([^'"]+\.mp3)['"]/i)?.[1];
+    const enclosureLength = Number(itemContent.match(/<enclosure[^>]+length=['"](\d+)['"]/i)?.[1] ?? "0");
+    const pubDate = itemContent.match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1]?.trim();
+
+    if (!enclosureUrl || !pubDate) {
+      continue;
+    }
+
+    const recordedAt = convertRssPubDateToRecordedAt(pubDate);
+
+    if (!recordedAt || seenAudioUrls.has(enclosureUrl)) {
+      continue;
+    }
+
+    seenAudioUrls.add(enclosureUrl);
+    items.push({
+      recordedAt,
+      size: formatBytesToHumanReadable(enclosureLength),
+      duration: "Unknown",
+      audioUrl: enclosureUrl,
+      dedupeKey: enclosureUrl,
+    });
+  }
+
+  return items.sort(
+    (left, right) => parseLiveMasjidRecordedAt(right.recordedAt).timestamp - parseLiveMasjidRecordedAt(left.recordedAt).timestamp,
+  );
+}
+
 export function parseLiveMasjidRecordings(
   pageContent: string,
   source: LiveMasjidSourceConfig = LIVE_MASJID_SOURCE_CONFIG,
 ) {
   const parsedRows: Array<{
     recordedAt: string;
+    timestamp: number;
     size: string;
     duration: string;
   }> = [];
@@ -421,8 +514,11 @@ export function parseLiveMasjidRecordings(
       continue;
     }
 
+    const { normalizedRecordedAt, timestamp } = parseLiveMasjidRecordedAt(recordedAt);
+
     parsedRows.push({
-      recordedAt,
+      recordedAt: normalizedRecordedAt,
+      timestamp,
       size,
       duration,
     });
@@ -430,7 +526,7 @@ export function parseLiveMasjidRecordings(
 
   const items: LiveMasjidRecording[] = [];
 
-  for (const { recordedAt, size, duration } of parsedRows.sort((left, right) => right.recordedAt.localeCompare(left.recordedAt))) {
+  for (const { recordedAt, size, duration } of parsedRows.sort((left, right) => right.timestamp - left.timestamp)) {
     const audioUrl = buildLiveMasjidAudioUrl(recordedAt, source);
 
     if (seenAudioUrls.has(audioUrl)) {
@@ -593,23 +689,63 @@ export async function scanLiveMasjidSource({
   limit,
   fetcher,
 }: ScanLiveMasjidSourceOptions = {}) {
+  if (isBrowserRuntime) {
+    try {
+      const response = await fetch(`/api/scan-live-masjid?limit=${limit ?? DEFAULT_SCAN_LIMIT}`);
+      const payload = (await response.json()) as {
+        ok: boolean;
+        error?: string;
+        result?: ReturnType<typeof findNewLiveMasjidRecordings> & {
+          pageContent: string;
+          scannedAt: string;
+          transport: "live" | "snapshot";
+          errorMessage?: string;
+        };
+      };
+
+      if (!response.ok || !payload.ok || !payload.result) {
+        throw new Error(payload.error || "Unable to scan Live Masjid.");
+      }
+
+      return payload.result;
+    } catch (error) {
+      const fallbackResult = findNewLiveMasjidRecordings(LIVE_MASJID_FALLBACK_PAGE_CONTENT, {
+        knownAudioUrls,
+        limit,
+        source,
+      });
+
+      return {
+        pageContent: LIVE_MASJID_FALLBACK_PAGE_CONTENT,
+        scannedAt: new Date().toISOString(),
+        transport: "snapshot" as const,
+        errorMessage: error instanceof Error ? error.message : "Live Masjid scan failed",
+        ...fallbackResult,
+      };
+    }
+  }
+
   const { pageContent, transport, errorMessage } = await fetchSourcePage(
-    source.recordingsUrl,
+    LIVE_MASJID_RSS_URL,
     LIVE_MASJID_FALLBACK_PAGE_CONTENT,
     fetcher,
   );
-  const result = findNewLiveMasjidRecordings(pageContent, {
-    knownAudioUrls,
-    limit,
-    source,
-  });
+  const knownAudioUrlSet = new Set(knownAudioUrls ?? []);
+  const latestItems =
+    transport === "live"
+      ? parseLiveMasjidRecordingsFromRss(pageContent, source)
+      : parseLiveMasjidRecordings(pageContent, source);
+  const newItems = latestItems
+    .filter((item) => !knownAudioUrlSet.has(item.audioUrl))
+    .slice(0, limit ?? DEFAULT_SCAN_LIMIT);
 
   return {
     pageContent,
     scannedAt: new Date().toISOString(),
     transport,
     errorMessage,
-    ...result,
+    items: newItems,
+    stoppedOnKnownItem: newItems.length < latestItems.length,
   };
 }
 

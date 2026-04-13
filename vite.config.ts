@@ -206,6 +206,38 @@ const megaScanBridge = () => ({
   },
 });
 
+const liveMasjidScanBridge = () => ({
+  name: "live-masjid-scan-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/scan-live-masjid", async (req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(req.url ?? "/api/scan-live-masjid", "http://127.0.0.1");
+        const limit = Number(requestUrl.searchParams.get("limit") ?? "5");
+        const { scanLiveMasjidSource } = await import("./src/lib/audio-sources.ts");
+        const result = await scanLiveMasjidSource({ limit });
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, result }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
 const embedMetadataBridge = () => ({
   name: "embed-metadata-bridge",
   configureServer(server) {
@@ -330,6 +362,7 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && deletePublishedRecordBridge(),
     mode === "development" && masjidSiteScanBridge(),
     mode === "development" && megaScanBridge(),
+    mode === "development" && liveMasjidScanBridge(),
     mode === "development" && embedMetadataBridge(),
     mode === "development" && testDropboxCredentialsBridge(),
   ].filter(Boolean),
