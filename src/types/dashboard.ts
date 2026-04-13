@@ -33,7 +33,7 @@ export interface PipelineCounts {
 // Source types
 export type SourceType = "edited" | "live";
 export type SourceIconType = "globe" | "cloud" | "radio" | "wifi";
-export type SourceProvider = "masjid-site" | "dropbox" | "mixlr" | "livemasjid" | "mega-drive";
+export type SourceProvider = "masjid-site" | "mega-drive" | "mixlr" | "livemasjid";
 export type SourceScannerMode = "manual" | "recordings-page" | "generated-cdn" | "live-folder";
 
 export interface Source {

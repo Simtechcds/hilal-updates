@@ -1171,8 +1171,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     toast.success("RSS preview cleared");
   };
 
-  const renderCardAction = (source: Source, newFileCount: number, isDropbox: boolean, isLive: boolean) => {
-    if (isDropbox && source.scanUrl) {
+  const renderCardAction = (source: Source, newFileCount: number, isMegaDrive: boolean, isLive: boolean) => {
+    if (isMegaDrive && source.scanUrl) {
       return (
         <div className="mt-auto pt-2">
           <button
@@ -1212,7 +1212,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const SourceCard = ({ source }: { source: Source }) => {
     const Icon = iconMap[source.icon];
     const isLive = source.type === "live";
-    const isDropbox = source.provider === "dropbox";
+    const isMegaDrive = source.provider === "mega-drive";
     const isJumpableSource = Boolean(source.provider);
     const scanResult = source.provider ? scanResultsByProvider.get(source.provider) : undefined;
     const newFileCount = scanResult?.items.length ?? source.newFiles ?? 0;
@@ -1288,7 +1288,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
           </div>
         )}
 
-        {renderCardAction(source, newFileCount, isDropbox, isLive)}
+        {renderCardAction(source, newFileCount, isMegaDrive, isLive)}
       </div>
     );
   };

@@ -1,7 +1,6 @@
 import {
-  LayoutDashboard, Radio, Clock, Music, CheckCircle, Upload,
-  Settings, ScrollText, HelpCircle, ChevronLeft, ChevronRight,
-  Menu, X, Layers, Zap, Plus, ListMusic,
+  LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic,
 } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";

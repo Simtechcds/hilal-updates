@@ -86,7 +86,6 @@ const weekdayFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 export const MIXLR_RECORDINGS_URL = "https://ihilal.mixlr.com/recordings";
-export const DROPBOX_SHARE_URL = "";
 export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/TA1UETxK#NfLn8Gpg7l3nNuFZE3S_Mw";
 const MASJID_SITE_SCAN_URL = "https://alhilal.co.za/2026.html";
 export const MIXLR_SOURCE_CONFIG = {
@@ -788,22 +787,6 @@ export async function scanMasjidSiteSource({
         ? `Found ${items.length} audio link${items.length === 1 ? "" : "s"} by scanning Masjid Site pages and their iframe embeds.`
         : "Masjid Site pages responded, but no iframe audio links were detected.",
     items,
-  });
-}
-
-export async function scanDropboxSource({
-  limit = DEFAULT_SCAN_LIMIT,
-}: { limit?: number } = {}): Promise<SourceScanSummary> {
-  // Dropbox scanning not yet implemented — placeholder for future integration
-  return createSourceScanSummary({
-    sourceName: "Dropbox",
-    provider: "dropbox",
-    scanUrl: DROPBOX_SHARE_URL,
-    scannedAt: new Date().toISOString(),
-    transport: "snapshot",
-    status: "empty",
-    message: "Dropbox scanning is not yet configured. Add your Dropbox access token in Settings to enable uploads.",
-    items: [],
   });
 }
 
