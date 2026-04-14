@@ -335,6 +335,9 @@ const cardSummaryBadgeClass = `${cardMetaBadgeClass} border-border/60 bg-backgro
 const cardSubtextClass = "text-xs leading-relaxed text-muted-foreground";
 const cardTitleClass = "text-[15px] font-semibold leading-tight text-foreground";
 const cardSubtitleClass = "truncate text-xs text-muted-foreground";
+const cardActionButtonClass = "w-full rounded-xl border border-border/60 bg-background/25 px-3 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-background/45";
+const cardCountValueClass = "text-3xl font-semibold leading-none text-primary";
+const cardCountLabelClass = "mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
 
 type SpeakerMatchProfile = {
   normalized: string;
@@ -1484,7 +1487,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               event.stopPropagation();
               openSourceLink(source.scanUrl);
             }}
-            className="w-full rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+            className={cardActionButtonClass}
           >
             View shared folder
           </button>
@@ -1501,7 +1504,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               event.stopPropagation();
               scrollToSourceResults(source.provider);
             }}
-            className="w-full rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+            className={cardActionButtonClass}
           >
             {getSourceActionLabel(newFileCount)}
           </button>
@@ -1542,6 +1545,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   }) => {
     const Icon = iconMap[icon];
     const hasPreview = resultCount > 0;
+    const cardCount = resultCount;
 
     return (
       <div
@@ -1560,13 +1564,19 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         role="button"
         tabIndex={0}
       >
-        <div className="mb-4 flex items-start gap-3">
-          <div className={cn("rounded-full p-3", enabled ? "bg-primary/15" : "bg-slate-400/15")}>
-            <Icon className={cn("h-4.5 w-4.5", enabled ? "text-primary" : "text-slate-500")} />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className={cn("rounded-full p-3", enabled ? "bg-primary/15" : "bg-slate-400/15")}>
+              <Icon className={cn("h-4.5 w-4.5", enabled ? "text-primary" : "text-slate-500")} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={cardTitleClass}>{name}</p>
+              <p className={cardSubtitleClass}>{detail}</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className={cardTitleClass}>{name}</p>
-            <p className={cardSubtitleClass}>{detail}</p>
+          <div className="shrink-0 text-right">
+            <p className={cardCountValueClass}>{cardCount}</p>
+            <p className={cardCountLabelClass}>items</p>
           </div>
         </div>
 
@@ -1595,8 +1605,12 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             <span className={cn(cardMetaBadgeClass, "border-violet-500/30 bg-violet-500/10 uppercase tracking-wide text-violet-600")}>
               {id === "csv" ? "CSV" : "RSS"}
             </span>
-            <span className={cardSummaryBadgeClass}>{formatResultCountLabel(resultCount)}</span>
-            {existingAudioLastScanLabel && <span className={cardSummaryBadgeClass}>{existingAudioLastScanLabel}</span>}
+            {hasPreview && <span className={cn(cardMetaBadgeClass, "border-green-700/25 bg-green-700/10 text-green-800")}>Preview loaded</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-primary/80" />
+            <span>{formatResultCountLabel(resultCount)}</span>
+            {existingAudioLastScanLabel && <span>{existingAudioLastScanLabel}</span>}
           </div>
           <p className={cardSubtextClass}>{resultMessage}</p>
         </div>
@@ -1608,7 +1622,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               event.stopPropagation();
               scrollToExistingBlock(id);
             }}
-            className="w-full rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+            className={cardActionButtonClass}
           >
             View {id === "csv" ? "CSV source" : "RSS feeds"}
           </button>
@@ -1624,6 +1638,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     const isJumpableSource = Boolean(source.provider);
     const scanResult = source.provider ? scanResultsByProvider.get(source.provider) : undefined;
     const newFileCount = scanResult?.items.length ?? source.newFiles ?? 0;
+    const cardCount = scanResult?.items.length ?? source.newFiles ?? 0;
     
     return (
       <div
@@ -1647,19 +1662,25 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         tabIndex={isJumpableSource ? 0 : undefined}
       >
         {/* Header with icon and name */}
-        <div className="mb-4 flex items-start gap-3">
-          <div className={cn(
-            "rounded-full p-3",
-            isLive ? "bg-blue-700/15" : "bg-primary/15"
-          )}>
-            <Icon className={cn(
-              "h-4.5 w-4.5",
-              isLive ? "text-blue-800" : "text-primary"
-            )} />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className={cn(
+              "rounded-full p-3",
+              isLive ? "bg-blue-700/15" : "bg-primary/15"
+            )}>
+              <Icon className={cn(
+                "h-4.5 w-4.5",
+                isLive ? "text-blue-800" : "text-primary"
+              )} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={cardTitleClass}>{source.name}</p>
+              <p className={cardSubtitleClass}>{formatSourceDetail(source)}</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className={cardTitleClass}>{source.name}</p>
-            <p className={cardSubtitleClass}>{formatSourceDetail(source)}</p>
+          <div className="shrink-0 text-right">
+            <p className={cardCountValueClass}>{cardCount}</p>
+            <p className={cardCountLabelClass}>items</p>
           </div>
         </div>
         
@@ -1688,8 +1709,11 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
               <span className={cn(cardMetaBadgeClass, "uppercase tracking-wide", transportStyles[scanResult.transport])}>
                 {scanResult.transport}
               </span>
-              <span className={cardSummaryBadgeClass}>{formatResultCountLabel(scanResult.items.length)}</span>
-              <span className={cardSummaryBadgeClass}>{formatScanTimestamp(scanResult.scannedAt)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span className="h-2 w-2 rounded-full bg-primary/80" />
+              <span>{formatResultCountLabel(scanResult.items.length)}</span>
+              <span>{formatScanTimestamp(scanResult.scannedAt)}</span>
             </div>
             <p className={cardSubtextClass}>{scanResult.message}</p>
           </div>

@@ -3,9 +3,9 @@ import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide
 import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
-import { StatsCard } from "@/components/dashboard/StatsCard";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
+import { DashboardView } from "@/components/dashboard/DashboardView";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
@@ -263,7 +263,7 @@ const Index = () => {
   const showSettings = activeTab === "settings";
   const showPublished = activeTab === "published";
   const showAutomationIndicator =
-    !showAutomation && (showDashboard || activeTab === "pending" || activeTab === "processing" || activeTab === "review" || activeTab === "published");
+    !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "processing" || activeTab === "review" || activeTab === "published");
   const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
   const queueSections = useMemo(
     () => [
@@ -587,27 +587,33 @@ const Index = () => {
             onNotificationsClick={() => setActiveTab("notifications")}
           />
 
-          {/* Quick Stats - Only show on dashboard */}
+          {/* Dashboard view - automation + pipeline + sources */}
           {showDashboard && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4 mb-6 md:mb-8">
-              <StatsCard title="Pending" value={counts.pending} icon={Clock} status="pending" onClick={() => setActiveTab("pending")} />
-              <StatsCard title="Processing" value={counts.processing} icon={Loader2} status="processing" onClick={() => setActiveTab("processing")} />
-              <StatsCard title="Review" value={counts.review} icon={Eye} status="review" onClick={() => setActiveTab("review")} />
-              <StatsCard title="Published" value={counts.published} icon={CheckCircle} status="published" onClick={() => setActiveTab("published")} />
-              <StatsCard title="Dropbox" value={backupCount} icon={HardDrive} status="backup" onClick={() => setActiveTab("published")} />
-              <StatsCard title="Errors" value={publishErrorCount} icon={AlertCircle} status="error" onClick={() => setActiveTab("published")} />
+            <div className="mb-6 md:mb-8">
+              <DashboardView
+                counts={{
+                  pending: counts.pending,
+                  processing: counts.processing,
+                  review: counts.review,
+                  published: counts.published,
+                  dropbox: backupCount,
+                  errors: publishErrorCount,
+                }}
+                automationSettings={automationSettings}
+                onTabChange={(tab) => setActiveTab(tab as TabId)}
+              />
             </div>
           )}
 
-          {showAutomationIndicator && (
-            <div className="mb-6 md:mb-8">
+          {showAutomationIndicator && !showDashboard && (
+            <div className="mb-5 md:mb-6">
               <AutomationStatusBar settings={automationSettings} />
             </div>
           )}
 
           {/* Source Monitor - Only show on Audio Sources tab */}
           {showSources && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <SourceMonitor
                 onAddPendingItems={addPendingItems}
                 pendingItemIds={pendingItemIds}
@@ -617,7 +623,7 @@ const Index = () => {
           )}
 
           {showAutomation && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <AutomationControls
                 settings={automationSettings}
                 onChange={handleAutomationSettingsChange}
@@ -626,7 +632,7 @@ const Index = () => {
           )}
 
           {showLogs && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <div className="glass-card">
                 <h2 className="font-semibold text-foreground mb-2">Activity Logs</h2>
                 <p className="text-sm text-muted-foreground">Publish and scan activity logs will appear here.</p>
@@ -636,14 +642,14 @@ const Index = () => {
 
           {/* Settings Content */}
           {showSettings && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <SettingsContent />
             </div>
           )}
 
           {/* Published Content */}
           {showPublished && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <PublishedContent
                 items={publishedItems}
                 retryingItemId={retryingPublishId}
@@ -654,7 +660,7 @@ const Index = () => {
           )}
 
           {showNotifications && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <NotificationsContent
                 items={notificationItems}
                 onClearAll={clearAllNotifications}
@@ -663,7 +669,7 @@ const Index = () => {
           )}
 
           {showHelp && (
-            <div className="mb-8">
+            <div className="mb-6 md:mb-7">
               <HelpContent />
             </div>
           )}
