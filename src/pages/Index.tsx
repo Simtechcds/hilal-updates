@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, Loader2, Eye, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -600,6 +599,8 @@ const Index = () => {
                   errors: publishErrorCount,
                 }}
                 automationSettings={automationSettings}
+                onAutomationChange={handleAutomationSettingsChange}
+                showSources={activeTab === "dashboard"}
                 onTabChange={(tab) => setActiveTab(tab as TabId)}
               />
             </div>

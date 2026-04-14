@@ -1,6 +1,7 @@
 import { Globe, Cloud, Radio, Wifi, ArrowRight, AlertCircle, Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import type { SourceScanSummary } from "@/lib/audio-sources";
 
@@ -16,10 +17,12 @@ interface DashboardViewProps {
     errors: number;
   };
   automationSettings: AutomationSettings;
+  onAutomationChange?: (settings: AutomationSettings) => void;
   scanResults?: SourceScanSummary[];
-  existingMatchCounts?: Record<string, number>; // provider → existing count
+  existingMatchCounts?: Record<string, number>;
   lastScanLabel?: string | null;
   onTabChange: (tab: string) => void;
+  showSources?: boolean;
 }
 
 // ─── Pipeline stage config ────────────────────────────────────────────────────
@@ -29,7 +32,7 @@ const PIPELINE_STAGES = [
   { key: "processing", label: "Processing", dot: "bg-slate-400",  text: "text-slate-500",  tab: "processing", dimmed: true },
   { key: "review",     label: "Review",     dot: "bg-pink-500",   text: "text-pink-600",   tab: "review" },
   { key: "published",  label: "Published",  dot: "bg-green-600",  text: "text-green-700",  tab: "published" },
-  { key: "dropbox",    label: "Dropbox",    dot: "bg-slate-400",  text: "text-slate-500",  tab: "published" },
+  { key: "dropbox",    label: "Dropbox",    dot: "bg-blue-600",   text: "text-blue-700",   tab: "published" },
   { key: "errors",     label: "Errors",     dot: "bg-red-500",    text: "text-red-600",    tab: "published" },
 ] as const;
 
@@ -81,33 +84,92 @@ const SOURCE_CONFIGS = [
 
 // ─── Automation status bar ────────────────────────────────────────────────────
 
-function AutomationBar({ settings }: { settings: AutomationSettings }) {
+function AutomationBar({
+  settings,
+  onChange,
+}: {
+  settings: AutomationSettings;
+  onChange?: (settings: AutomationSettings) => void;
+}) {
   const isManual = settings.scanInterval === "disabled" && !settings.autoProcess && !settings.autoApprove;
 
   const pills = [
-    { label: `Mode: ${isManual ? "Manual" : "Auto"}` },
-    { label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : `Every ${settings.scanInterval}m`}` },
-    { label: `Auto-process: ${settings.autoProcess ? "On" : "Off"}` },
-    { label: `Auto-approve: ${settings.autoApprove ? "On" : "Off"}` },
+    {
+      label: `Mode: ${isManual ? "Manual" : "Auto"}`,
+      tooltip: "Overall automation mode — determined by your scan/process/approve settings",
+      active: !isManual,
+      activeClass: "border-green-600/40 bg-green-600/10 text-green-700",
+      inactiveClass: "border-border/60 bg-background/70 text-muted-foreground",
+      onClick: undefined,
+    },
+    {
+      label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : `Every ${settings.scanInterval}m`}`,
+      tooltip: settings.scanInterval === "disabled"
+        ? "Auto-scan is off — click to enable (every 60 min)"
+        : `Auto-scan every ${settings.scanInterval} min — click to disable`,
+      active: settings.scanInterval !== "disabled",
+      activeClass: "border-green-700/30 bg-green-700/10 text-green-800",
+      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      onClick: () =>
+        onChange?.({
+          ...settings,
+          scanInterval: settings.scanInterval === "disabled" ? "60" : "disabled",
+        }),
+    },
+    {
+      label: `Auto-process: ${settings.autoProcess ? "On" : "Off"}`,
+      tooltip: settings.autoProcess
+        ? "Auto-process is on — new files are processed automatically. Click to disable."
+        : "Auto-process is off — click to enable automatic processing",
+      active: settings.autoProcess,
+      activeClass: "border-blue-700/30 bg-blue-700/10 text-blue-800",
+      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      onClick: () => onChange?.({ ...settings, autoProcess: !settings.autoProcess }),
+    },
+    {
+      label: `Auto-approve: ${settings.autoApprove ? "On" : "Off"}`,
+      tooltip: settings.autoApprove
+        ? "Auto-approve is on — processed files skip manual review. Click to disable."
+        : "Auto-approve is off — click to skip manual review automatically",
+      active: settings.autoApprove,
+      activeClass: "border-violet-600/30 bg-violet-600/10 text-violet-700",
+      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      onClick: () => onChange?.({ ...settings, autoApprove: !settings.autoApprove }),
+    },
   ];
 
   return (
-    <div className={cn("glass-card flex flex-wrap items-center gap-3", GLASS_BORDER)}>
-      <div className="flex items-center gap-2.5">
+    <div className={cn("glass-card", GLASS_BORDER)}>
+      <div className="flex items-center gap-2.5 mb-3">
         <Clock3 className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-semibold text-foreground">
           {isManual ? "Manual mode active" : "Automation active"}
         </span>
       </div>
-      <div className="flex flex-wrap gap-2 ml-auto">
-        {pills.map((p) => (
-          <span
-            key={p.label}
-            className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground"
-          >
-            {p.label}
-          </span>
-        ))}
+      <div className="flex flex-wrap gap-2">
+        <TooltipProvider delayDuration={300}>
+          {pills.map((p) => (
+            <Tooltip key={p.label}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={p.onClick}
+                  disabled={!p.onClick}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    p.active ? p.activeClass : p.inactiveClass,
+                    !p.onClick && "cursor-default",
+                  )}
+                >
+                  {p.label}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-[220px] text-center text-xs">
+                {p.tooltip}
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </TooltipProvider>
       </div>
     </div>
   );
@@ -131,30 +193,41 @@ function PipelineProgress({
         Pipeline Progress
       </p>
 
-      {/* Stage tiles */}
+      {/* Stage tiles — 3-col on mobile, 6-col on sm+ */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
-        {PIPELINE_STAGES.map((stage, i) => {
-          const count = counts[stage.key as keyof typeof counts];
-          const isLast = i === PIPELINE_STAGES.length - 1;
-          return (
-            <div key={stage.key} className="flex items-center gap-1">
-              <button
-                onClick={() => onTabChange(stage.tab)}
-                className={cn(
-                  "flex-1 flex flex-col items-center gap-1 rounded-xl border border-border/40 bg-background/60 px-2 py-3 transition-colors hover:bg-accent/50",
-                  stage.dimmed && count === 0 && "opacity-50",
+        <TooltipProvider delayDuration={300}>
+          {PIPELINE_STAGES.map((stage, i) => {
+            const count = counts[stage.key as keyof typeof counts];
+            const isLast = i === PIPELINE_STAGES.length - 1;
+            return (
+              <div key={stage.key} className="flex items-center gap-1.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={() => onTabChange(stage.tab)}
+                      className={cn(
+                        "flex-1 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-green-900/25 bg-background/80 px-2 py-3 shadow-sm transition-all hover:border-green-900/40 hover:bg-accent/40 hover:shadow-md",
+                        stage.dimmed && count === 0 && "opacity-40",
+                      )}
+                    >
+                      <span className={cn("w-2.5 h-2.5 rounded-full", stage.dot)} />
+                      <span className="text-[10px] font-medium text-muted-foreground leading-tight">{stage.label}</span>
+                      <span className={cn("text-2xl font-bold tabular-nums leading-none", stage.text)}>{count}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    {count > 0
+                      ? `${count} item${count === 1 ? "" : "s"} — click to view ${stage.label}`
+                      : `No items in ${stage.label} — click to view`}
+                  </TooltipContent>
+                </Tooltip>
+                {!isLast && (
+                  <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground/30 hidden sm:block" />
                 )}
-              >
-                <span className={cn("w-2 h-2 rounded-full", stage.dot)} />
-                <span className="text-[10px] text-muted-foreground">{stage.label}</span>
-                <span className={cn("text-xl font-bold tabular-nums", stage.text)}>{count}</span>
-              </button>
-              {!isLast && (
-                <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground/40 hidden sm:block" />
-              )}
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
+        </TooltipProvider>
       </div>
 
       {/* Progress bar */}
@@ -220,13 +293,16 @@ function SourceCard({
   const isSnapshot = result?.transport === "snapshot";
 
   return (
-    <button
-      onClick={() => onTabChange(config.tab)}
-      className={cn(
-        "glass-card text-left w-full transition-all hover:-translate-y-0.5 hover:shadow-lg",
-        GLASS_BORDER,
-      )}
-    >
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={() => onTabChange(config.tab)}
+            className={cn(
+              "glass-card text-left w-full transition-all hover:-translate-y-0.5 hover:shadow-lg",
+              GLASS_BORDER,
+            )}
+          >
       {/* Header row */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2.5">
@@ -301,7 +377,13 @@ function SourceCard({
       <p className="text-[10px] text-muted-foreground truncate">
         {lastScanLabel ? `${lastScanLabel} · ` : ""}{result ? config.getContext(result) : "Run a scan to load data"}
       </p>
-    </button>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          Click to view {config.label} sources
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -337,48 +419,57 @@ function ExistingSourceCard({
   onTabChange: (tab: string) => void;
 }) {
   return (
-    <button
-      onClick={() => onTabChange("sources-existing")}
-      className={cn("glass-card text-left w-full transition-all hover:-translate-y-0.5 hover:shadow-lg", GLASS_BORDER)}
-    >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2.5">
-          <div className={cn("rounded-xl p-2", iconBg)}>
-            <Icon className={cn("h-4 w-4", iconColor)} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground">{label}</p>
-            <p className="text-[11px] text-muted-foreground truncate max-w-[140px]">{subtitle}</p>
-          </div>
-        </div>
-        <span className="text-2xl font-bold text-foreground tabular-nums shrink-0">{total}</span>
-      </div>
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={() => onTabChange("sources-existing")}
+            className={cn("glass-card text-left w-full transition-all hover:-translate-y-0.5 hover:shadow-lg", GLASS_BORDER)}
+          >
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2.5">
+                <div className={cn("rounded-xl p-2", iconBg)}>
+                  <Icon className={cn("h-4 w-4", iconColor)} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{label}</p>
+                  <p className="text-[11px] text-muted-foreground truncate max-w-[140px]">{subtitle}</p>
+                </div>
+              </div>
+              <span className="text-2xl font-bold text-foreground tabular-nums shrink-0">{total}</span>
+            </div>
 
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[10px] font-semibold text-green-800">Active</span>
-        <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold", typeBadgeClass)}>{typeBadge}</span>
-        <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[10px] font-semibold text-green-800">Scan ready</span>
-      </div>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[10px] font-semibold text-green-800">Active</span>
+              <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold", typeBadgeClass)}>{typeBadge}</span>
+              <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[10px] font-semibold text-green-800">Scan ready</span>
+            </div>
 
-      <div className="grid grid-cols-3 gap-2 mb-2">
-        <div>
-          <p className="text-base font-bold text-blue-600 tabular-nums">{newCount}</p>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">New</p>
-        </div>
-        <div>
-          <p className="text-base font-bold text-orange-500 tabular-nums">{existingCount}</p>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Existing</p>
-        </div>
-        <div>
-          <p className="text-base font-bold text-foreground tabular-nums">{total}</p>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Total</p>
-        </div>
-      </div>
+            <div className="grid grid-cols-3 gap-2 mb-2">
+              <div>
+                <p className="text-base font-bold text-blue-600 tabular-nums">{newCount}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">New</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-orange-500 tabular-nums">{existingCount}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Existing</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-foreground tabular-nums">{total}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Total</p>
+              </div>
+            </div>
 
-      <p className="text-[10px] text-muted-foreground truncate">
-        {lastScanLabel ? `${lastScanLabel} · ` : ""}{context}
-      </p>
-    </button>
+            <p className="text-[10px] text-muted-foreground truncate">
+              {lastScanLabel ? `${lastScanLabel} · ` : ""}{context}
+            </p>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          Click to view {label} existing sources
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -387,27 +478,29 @@ function ExistingSourceCard({
 export const DashboardView = ({
   counts,
   automationSettings,
+  onAutomationChange,
   scanResults = [],
   existingMatchCounts = {},
   lastScanLabel,
   onTabChange,
+  showSources = true,
 }: DashboardViewProps) => {
   const getResult = (provider: string) =>
     scanResults.find((r) => r.provider === provider);
 
-  // Derive existing audio counts from scan results vs matched records
   const getExistingCount = (provider: string) =>
     existingMatchCounts[provider] ?? 0;
 
   return (
     <div className="space-y-4">
       {/* Automation status bar */}
-      <AutomationBar settings={automationSettings} />
+      <AutomationBar settings={automationSettings} onChange={onAutomationChange} />
 
       {/* Pipeline progress */}
       <PipelineProgress counts={counts} onTabChange={onTabChange} />
 
-      {/* Sources section */}
+      {/* Sources section — only on Dashboard, not All Stages */}
+      {showSources && (
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3 px-1">
           Sources
@@ -459,6 +552,7 @@ export const DashboardView = ({
           />
         </div>
       </div>
+      )}
     </div>
   );
 };
