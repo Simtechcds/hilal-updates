@@ -59,7 +59,7 @@ const formatDateBadge = (value?: string) => {
   return parsedDate.toLocaleDateString("en-ZA", {
     day: "numeric",
     month: "short",
-    year: "2-digit",
+    year: "numeric",
   });
 };
 
@@ -327,6 +327,20 @@ const existingAudioResultStyles: Record<ExistingAudioScanResult["status"], strin
 };
 const neutralSlateButtonClass = "border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800";
 const clearPreviewButtonClass = "border-orange-600/30 bg-orange-600/10 text-orange-700 hover:bg-orange-600/15 hover:text-orange-800";
+const mutedMetadataBadgeClass = "rounded-full border border-slate-300/80 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700";
+const blueMetadataBadgeClass = "rounded-full border border-blue-300/80 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700";
+const cardMetaBadgeClass = "inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold leading-none";
+const cardNeutralBadgeClass = `${cardMetaBadgeClass} border-slate-300/80 bg-slate-100 text-slate-700`;
+const cardSummaryBadgeClass = `${cardMetaBadgeClass} border-border/60 bg-background/80 text-foreground`;
+const cardSubtextClass = "text-xs leading-relaxed text-muted-foreground";
+const cardTitleClass = "text-[15px] font-semibold leading-tight text-foreground";
+const cardSubtitleClass = "truncate text-xs text-muted-foreground";
+
+type SpeakerMatchProfile = {
+  normalized: string;
+  tokens: string[];
+  surname?: string;
+};
 const liveMasjidFilterButtonStyles = {
   active: "border-green-700/30 bg-green-700 text-white",
   inactive: "border-slate-300/80 bg-slate-100 text-slate-700 hover:bg-slate-200/80",
@@ -414,6 +428,21 @@ const getMasjidSiteRecordedDate = (item: SourceScanItem) =>
   normalizeDateForMatch(item.title) ??
   normalizeDateForMatch(extractFileName(item.audioUrl));
 
+const sortItemsByRecordedDateDesc = (
+  items: SourceScanItem[],
+  getRecordedDate: (item: SourceScanItem) => string | undefined,
+) =>
+  [...items].sort((left, right) => {
+    const leftDate = getRecordedDate(left) ?? "";
+    const rightDate = getRecordedDate(right) ?? "";
+
+    if (leftDate !== rightDate) {
+      return rightDate.localeCompare(leftDate);
+    }
+
+    return left.title.localeCompare(right.title);
+  });
+
 const extractFileName = (value?: string) => {
   if (!value) {
     return undefined;
@@ -491,8 +520,72 @@ const normalizeSpeakerForMatch = (value?: string) => {
 
   return normalizedValue
     .replace(/^(ml|moulana|maulana|mufti|molana|shaykh|sheikh)\s+/i, "")
+    .replace(/\b(ex|cpt)\b/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 };
+
+const createSpeakerMatchProfile = (value?: string): SpeakerMatchProfile => {
+  const normalized = normalizeSpeakerForMatch(value);
+  const tokens = normalized
+    .split(" ")
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 2);
+
+  return {
+    normalized,
+    tokens,
+    surname: tokens.at(-1),
+  };
+};
+
+const countSharedSpeakerTokens = (leftTokens: string[], rightTokens: string[]) =>
+  leftTokens.filter((token) => rightTokens.includes(token)).length;
+
+const hasSpeakerSurnameFallbackMatch = (leftValue?: string, rightValue?: string) => {
+  const leftProfile = createSpeakerMatchProfile(leftValue);
+  const rightProfile = createSpeakerMatchProfile(rightValue);
+
+  if (leftProfile.tokens.length === 0 || rightProfile.tokens.length === 0) {
+    return false;
+  }
+
+  if (!leftProfile.surname || !rightProfile.surname || leftProfile.surname !== rightProfile.surname) {
+    return false;
+  }
+
+  const sharedTokenCount = countSharedSpeakerTokens(leftProfile.tokens, rightProfile.tokens);
+  return (
+    sharedTokenCount >= 2 ||
+    (sharedTokenCount >= 1 && (leftProfile.tokens.length <= 2 || rightProfile.tokens.length <= 2))
+  );
+};
+
+const hasSpeakerTokenMatch = (leftValue?: string, rightValue?: string) => {
+  const leftProfile = createSpeakerMatchProfile(leftValue);
+  const rightProfile = createSpeakerMatchProfile(rightValue);
+
+  if (!leftProfile.normalized || !rightProfile.normalized) {
+    return false;
+  }
+
+  if (
+    leftProfile.normalized === rightProfile.normalized ||
+    leftProfile.normalized.includes(rightProfile.normalized) ||
+    rightProfile.normalized.includes(leftProfile.normalized)
+  ) {
+    return true;
+  }
+
+  const sharedTokenCount = countSharedSpeakerTokens(leftProfile.tokens, rightProfile.tokens);
+
+  return sharedTokenCount >= Math.min(2, leftProfile.tokens.length, rightProfile.tokens.length);
+};
+
+const hasSpeakerIdentityMatch = (leftValue?: string, rightValue?: string) =>
+  hasSpeakerTokenMatch(leftValue, rightValue) || hasSpeakerSurnameFallbackMatch(leftValue, rightValue);
+
+const formatResultCountLabel = (count: number) => `${count} result${count === 1 ? "" : "s"}`;
 
 const normalizeMatchValue = (value?: string) => {
   if (!value) {
@@ -595,7 +688,7 @@ const hasExistingAudioMatch = (item: SourceScanItem, existingMatchRecords: Exist
         sourceDateToken &&
         existingRecord.speakerToken &&
         existingRecord.dateToken &&
-        sourceSpeakerToken === existingRecord.speakerToken &&
+        hasSpeakerIdentityMatch(sourceSpeakerToken, existingRecord.speakerToken) &&
         sourceDateToken === existingRecord.dateToken,
       );
     }),
@@ -691,10 +784,10 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [existingAudioLastScanLabel, setExistingAudioLastScanLabel] = useState<string | null>(null);
   const [existingAudioCsvEnabled, setExistingAudioCsvEnabled] = useState(true);
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
-  const [existingAudioLookback, setExistingAudioLookback] = useState("5");
+  const [existingAudioLookback, setExistingAudioLookback] = useState("15");
   const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
   const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Fajr");
-  const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("7");
+  const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("5");
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
@@ -702,7 +795,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   const [megaLookbackDays, setMegaLookbackDays] = useState("7");
   const [megaLookbackWeeks, setMegaLookbackWeeks] = useState("4");
   const [megaLimitMode, setMegaLimitMode] = useState<"items" | "days">("items");
-  const [megaItemLimit, setMegaItemLimit] = useState("10");
+  const [megaItemLimit, setMegaItemLimit] = useState("5");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingMatchRecords = useMemo(
@@ -795,14 +888,17 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
           const itemsWithinSection = result.items.filter(
             (item) => getMasjidSiteSection(item) === selectedMasjidSiteSection,
           );
-          const itemsWithinLookback = itemsWithinSection.filter((item) => {
+          const itemsWithinLookback = sortItemsByRecordedDateDesc(itemsWithinSection.filter((item) => {
             const recordedDate = getMasjidSiteRecordedDate(item);
             return recordedDate ? scopedMasjidSiteDates.includes(recordedDate) : true;
-          });
+          }), getMasjidSiteRecordedDate);
           const items = selectedMasjidSiteDate === "all"
             ? itemsWithinLookback
-            : itemsWithinLookback.filter(
-                (item) => getMasjidSiteRecordedDate(item) === selectedMasjidSiteDate,
+            : sortItemsByRecordedDateDesc(
+                itemsWithinLookback.filter(
+                  (item) => getMasjidSiteRecordedDate(item) === selectedMasjidSiteDate,
+                ),
+                getMasjidSiteRecordedDate,
               );
 
           return {
@@ -1464,29 +1560,29 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         role="button"
         tabIndex={0}
       >
-        <div className="mb-3 flex items-center gap-3">
-          <div className={cn("rounded-full p-2.5", enabled ? "bg-primary/15" : "bg-slate-400/15")}>
-            <Icon className={cn("h-4 w-4", enabled ? "text-primary" : "text-slate-500")} />
+        <div className="mb-4 flex items-start gap-3">
+          <div className={cn("rounded-full p-3", enabled ? "bg-primary/15" : "bg-slate-400/15")}>
+            <Icon className={cn("h-4.5 w-4.5", enabled ? "text-primary" : "text-slate-500")} />
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">{name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{detail}</p>
+          <div className="min-w-0 flex-1">
+            <p className={cardTitleClass}>{name}</p>
+            <p className={cardSubtitleClass}>{detail}</p>
           </div>
         </div>
 
-        <div className="mb-2 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1.5 text-muted-foreground">
-            <CheckCircle className={cn("h-3.5 w-3.5", enabled ? "text-green-800" : "text-slate-500")} />
-            <span>{enabled ? "Active" : "Off"}</span>
-          </div>
-          <span className="text-muted-foreground">{metaLabel}</span>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className={cn(cardNeutralBadgeClass, enabled && "border-green-700/30 bg-green-700/10 text-green-800")}>
+            <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
+            {enabled ? "Active" : "Off"}
+          </span>
+          <span className={cardNeutralBadgeClass}>{metaLabel}</span>
         </div>
 
-        <div className="mt-auto space-y-2 pt-2">
+        <div className="mt-auto space-y-3 pt-1">
           <div className="flex flex-wrap items-start gap-2">
             <span
               className={cn(
-                "inline-flex w-fit items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap leading-none",
+                cardMetaBadgeClass,
                 enabled
                   ? hasPreview
                     ? scanStatusStyles.success
@@ -1496,15 +1592,13 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
             >
               {enabled ? statusLabel : "Source off"}
             </span>
-            <span className="inline-flex w-fit items-center justify-center rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide whitespace-nowrap leading-none text-violet-600">
+            <span className={cn(cardMetaBadgeClass, "border-violet-500/30 bg-violet-500/10 uppercase tracking-wide text-violet-600")}>
               {id === "csv" ? "CSV" : "RSS"}
             </span>
+            <span className={cardSummaryBadgeClass}>{formatResultCountLabel(resultCount)}</span>
+            {existingAudioLastScanLabel && <span className={cardSummaryBadgeClass}>{existingAudioLastScanLabel}</span>}
           </div>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{resultMessage}</p>
-          <p className="text-[11px] text-muted-foreground">
-            {resultCount} result{resultCount === 1 ? "" : "s"}
-            {existingAudioLastScanLabel ? ` • ${existingAudioLastScanLabel}` : ""}
-          </p>
+          <p className={cardSubtextClass}>{resultMessage}</p>
         </div>
 
         <div className="mt-auto pt-2">
@@ -1553,52 +1647,51 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
         tabIndex={isJumpableSource ? 0 : undefined}
       >
         {/* Header with icon and name */}
-        <div className="flex items-center gap-3 mb-3">
+        <div className="mb-4 flex items-start gap-3">
           <div className={cn(
-            "p-2.5 rounded-full",
+            "rounded-full p-3",
             isLive ? "bg-blue-700/15" : "bg-primary/15"
           )}>
             <Icon className={cn(
-              "h-4 w-4",
+              "h-4.5 w-4.5",
               isLive ? "text-blue-800" : "text-primary"
             )} />
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">{source.name}</p>
-            <p className="text-[11px] text-muted-foreground truncate">{formatSourceDetail(source)}</p>
+          <div className="min-w-0 flex-1">
+            <p className={cardTitleClass}>{source.name}</p>
+            <p className={cardSubtitleClass}>{formatSourceDetail(source)}</p>
           </div>
         </div>
         
         {/* Status row */}
-        <div className="flex items-center justify-between text-xs mb-2">
-          <div className="flex items-center gap-1.5 text-muted-foreground">
-            <CheckCircle className="h-3.5 w-3.5 text-green-800" />
-            <span>Active</span>
-          </div>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-full border border-green-700/30 bg-green-700/10 px-3 py-1.5 text-xs font-semibold leading-none text-green-800">
+            <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
+            Active
+          </span>
           {isLive ? (
-            <div className="flex items-center gap-1.5 text-blue-800">
-              <span className="h-2 w-2 rounded-full bg-blue-700 animate-pulse" />
-              <span className="font-medium">Monitoring</span>
-            </div>
+            <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold leading-none text-blue-800">
+              <span className="mr-1.5 h-2 w-2 rounded-full bg-blue-700 animate-pulse" />
+              Monitoring
+            </span>
           ) : source.lastSync && (
-            <span className="text-muted-foreground">{source.lastSync}</span>
+            <span className={cardNeutralBadgeClass}>{source.lastSync}</span>
           )}
         </div>
 
         {scanResult && (
-          <div className="mt-auto pt-2 space-y-2">
+          <div className="mt-auto space-y-3 pt-1">
             <div className="flex flex-wrap items-start gap-2">
-              <span className={cn("inline-flex w-fit items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap leading-none", scanStatusStyles[scanResult.status])}>
+              <span className={cn(cardMetaBadgeClass, scanStatusStyles[scanResult.status])}>
                 {scanStatusLabels[scanResult.status]}
               </span>
-              <span className={cn("inline-flex w-fit items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide whitespace-nowrap leading-none", transportStyles[scanResult.transport])}>
+              <span className={cn(cardMetaBadgeClass, "uppercase tracking-wide", transportStyles[scanResult.transport])}>
                 {scanResult.transport}
               </span>
+              <span className={cardSummaryBadgeClass}>{formatResultCountLabel(scanResult.items.length)}</span>
+              <span className={cardSummaryBadgeClass}>{formatScanTimestamp(scanResult.scannedAt)}</span>
             </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">{scanResult.message}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {scanResult.items.length} result{scanResult.items.length === 1 ? "" : "s"} • {formatScanTimestamp(scanResult.scannedAt)}
-            </p>
+            <p className={cardSubtextClass}>{scanResult.message}</p>
           </div>
         )}
 
@@ -2062,9 +2155,13 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                                 )}
                               </div>
                               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                {item.recordedAt && <span>{item.recordedAt}</span>}
+                                {item.recordedAt && (
+                                  <span className={mutedMetadataBadgeClass}>
+                                    {formatDateBadge(item.recordedAt)}
+                                  </span>
+                                )}
                                 {item.duration && <span>{item.duration}</span>}
-                                {item.size && <span>{item.size}</span>}
+                                {item.size && <span className={blueMetadataBadgeClass}>{item.size}</span>}
                               </div>
                               {likelyLiveMasjidType && (
                                 <div className="mt-2">
