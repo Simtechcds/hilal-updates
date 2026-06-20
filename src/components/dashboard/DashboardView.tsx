@@ -28,12 +28,11 @@ interface DashboardViewProps {
 // ─── Pipeline stage config ────────────────────────────────────────────────────
 
 const PIPELINE_STAGES = [
-  { key: "pending",    label: "Incoming",   dot: "bg-amber-500",  text: "text-amber-600",  tab: "pending" },
-  { key: "processing", label: "Processing", dot: "bg-slate-400",  text: "text-slate-500",  tab: "processing", dimmed: true },
-  { key: "review",     label: "Review",     dot: "bg-pink-500",   text: "text-pink-600",   tab: "review" },
-  { key: "published",  label: "Published",  dot: "bg-green-600",  text: "text-green-700",  tab: "published" },
-  { key: "dropbox",    label: "Dropbox",    dot: "bg-blue-600",   text: "text-blue-700",   tab: "published" },
-  { key: "errors",     label: "Errors",     dot: "bg-red-500",    text: "text-red-600",    tab: "published" },
+  { key: "pending",    label: "Needs metadata", dot: "bg-amber-500",  text: "text-amber-600",  tab: "pending" },
+  { key: "review",     label: "Review",         dot: "bg-pink-500",   text: "text-pink-600",   tab: "review" },
+  { key: "published",  label: "Published",      dot: "bg-green-600",  text: "text-green-700",  tab: "published" },
+  { key: "dropbox",    label: "Dropbox",        dot: "bg-blue-600",   text: "text-blue-700",   tab: "published" },
+  { key: "errors",     label: "Errors",         dot: "bg-red-500",    text: "text-red-600",    tab: "published" },
 ] as const;
 
 // ─── Source card config ───────────────────────────────────────────────────────
@@ -119,8 +118,8 @@ function AutomationBar({
     {
       label: `Auto-process: ${settings.autoProcess ? "On" : "Off"}`,
       tooltip: settings.autoProcess
-        ? "Auto-process is on — new files are processed automatically. Click to disable."
-        : "Auto-process is off — click to enable automatic processing",
+        ? "Auto-process is on — complete metadata moves to review automatically. Click to disable."
+        : "Auto-process is off — click to send complete items to review without an extra click",
       active: settings.autoProcess,
       activeClass: "border-blue-700/30 bg-blue-700/10 text-blue-800",
       inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
@@ -129,8 +128,8 @@ function AutomationBar({
     {
       label: `Auto-approve: ${settings.autoApprove ? "On" : "Off"}`,
       tooltip: settings.autoApprove
-        ? "Auto-approve is on — processed files skip manual review. Click to disable."
-        : "Auto-approve is off — click to skip manual review automatically",
+        ? "Auto-approve is on — review items publish automatically. Click to disable."
+        : "Auto-approve is off — click to publish automatically after review",
       active: settings.autoApprove,
       activeClass: "border-violet-600/30 bg-violet-600/10 text-violet-700",
       inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
@@ -184,7 +183,7 @@ function PipelineProgress({
   counts: DashboardViewProps["counts"];
   onTabChange: (tab: string) => void;
 }) {
-  const total = counts.pending + counts.processing + counts.review + counts.published;
+  const total = counts.pending + counts.review + counts.published;
   const hasItems = total > 0;
 
   return (
@@ -235,10 +234,9 @@ function PipelineProgress({
         <div className="h-1.5 rounded-full bg-border/40 overflow-hidden mb-2">
           {(() => {
             const segments = [
-              { count: counts.pending,    color: "bg-amber-500" },
-              { count: counts.processing, color: "bg-slate-400" },
-              { count: counts.review,     color: "bg-pink-500" },
-              { count: counts.published,  color: "bg-green-600" },
+              { count: counts.pending, color: "bg-amber-500" },
+              { count: counts.review, color: "bg-pink-500" },
+              { count: counts.published, color: "bg-green-600" },
             ];
             return segments.map((s) => (
               <div

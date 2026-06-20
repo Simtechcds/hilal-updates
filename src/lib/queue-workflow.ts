@@ -1,0 +1,125 @@
+import {
+  getMissingRequiredMetadataFields,
+  type PendingMetadataDraft,
+} from "@/components/dashboard/PendingMetadataDialog";
+import { getCategoryThumbnail } from "@/lib/constants";
+import { detectAudioBitrate, parseAudioTitle } from "@/lib/audio-utils";
+import type { AudioItem } from "@/types/dashboard";
+
+export type ReviewQueueItem = {
+  id?: string | number;
+  title: string;
+  artist: string;
+  album: string;
+  year: string;
+  genre: string;
+  bitrate: string;
+  duration: string;
+  currentTime: string;
+  audioUrl?: string;
+};
+
+export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraft => {
+  const { cleanTitle, speaker, category, year: parsedYear } = parseAudioTitle(item.title);
+  const year =
+    parsedYear ||
+    (item.detectedTime.match(/\b(20\d{2})\b/)?.[1] ?? new Date().getFullYear().toString());
+
+  return {
+    title: cleanTitle,
+    speaker,
+    category,
+    album: category,
+    year,
+    genre: "Lecture",
+    bitrate: "",
+    thumbnail: getCategoryThumbnail(category),
+  };
+};
+
+export const isMetadataComplete = (metadata: PendingMetadataDraft) =>
+  getMissingRequiredMetadataFields(metadata).length === 0;
+
+export const reviewMetadataFromDraft = (metadata: PendingMetadataDraft): PendingMetadataDraft => ({
+  ...metadata,
+  album: metadata.album || metadata.category,
+  thumbnail: metadata.thumbnail || getCategoryThumbnail(metadata.category || metadata.album),
+});
+
+export const buildReviewQueueItem = (
+  item: AudioItem,
+  metadata: PendingMetadataDraft,
+  bitrate: string,
+): ReviewQueueItem => ({
+  id: item.id,
+  title: metadata.title,
+  artist: metadata.speaker,
+  album: metadata.album || metadata.category,
+  year: metadata.year,
+  genre: metadata.genre || "Lecture",
+  bitrate,
+  duration: item.duration,
+  currentTime: "0:00",
+  audioUrl: item.audioUrl,
+});
+
+const estimateBitrateFromSize = (size: string | undefined, durationSeconds: number): string => {
+  const sizeMatch = size?.match(/([\d.]+)\s*(KB|MB|GB)/i);
+  if (!sizeMatch || !durationSeconds || !Number.isFinite(durationSeconds)) {
+    return "Unknown";
+  }
+
+  const bytes =
+    parseFloat(sizeMatch[1]) *
+    (sizeMatch[2].toUpperCase() === "GB"
+      ? 1024 ** 3
+      : sizeMatch[2].toUpperCase() === "MB"
+        ? 1024 ** 2
+        : 1024);
+  const est = Math.round((bytes * 8) / durationSeconds / 1000);
+  const standards = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const nearest = standards.reduce((a, b) => (Math.abs(b - est) < Math.abs(a - est) ? b : a));
+  return `~${nearest}kbps`;
+};
+
+export const resolveAudioBitrate = async (
+  audioUrl: string | undefined,
+  size: string | undefined,
+  metadataBitrate?: string,
+): Promise<string> => {
+  if (metadataBitrate && metadataBitrate !== "Unknown" && metadataBitrate.trim() !== "") {
+    return metadataBitrate;
+  }
+
+  if (!audioUrl) {
+    return "Unknown";
+  }
+
+  const detected = await detectAudioBitrate(audioUrl);
+  if (detected !== "Unknown") {
+    return detected;
+  }
+
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    audio.preload = "metadata";
+
+    audio.addEventListener(
+      "loadedmetadata",
+      () => {
+        resolve(estimateBitrateFromSize(size, audio.duration));
+      },
+      { once: true },
+    );
+
+    audio.addEventListener(
+      "error",
+      () => {
+        resolve("Unknown");
+      },
+      { once: true },
+    );
+
+    audio.src = audioUrl;
+  });
+};

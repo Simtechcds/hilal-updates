@@ -356,8 +356,8 @@ const masjidSiteFilterButtonStyles = {
 const isCustomExistingAudioFeed = (feedId: string) => feedId.startsWith("custom-feed-");
 
 type SourceMonitorProps = {
-  onAddPendingItems?: (items: AudioItem[]) => number;
-  pendingItemIds?: string[];
+  onSendToReview?: (items: AudioItem[]) => void | Promise<void>;
+  queuedItemIds?: string[];
   sourceView?: "new" | "existing";
 };
 
@@ -767,7 +767,7 @@ const getRssPreviewItems = (content: string, lookback: number) => {
     .slice(0, lookback);
 };
 
-export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceView = "new" }: SourceMonitorProps) => {
+export const SourceMonitor = ({ onSendToReview, queuedItemIds = [], sourceView = "new" }: SourceMonitorProps) => {
   const hasAutoScannedExistingRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -1023,9 +1023,9 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     () => displayScanResults.reduce((total, result) => total + result.items.length, 0),
     [displayScanResults],
   );
-  const queuedPendingItemIds = useMemo(
-    () => new Set(pendingItemIds.map(id => String(id))),
-    [pendingItemIds],
+  const queuedPipelineItemIds = useMemo(
+    () => new Set(queuedItemIds.map(id => String(id))),
+    [queuedItemIds],
   );
   const selectableNewItems = useMemo(
     () =>
@@ -1053,8 +1053,8 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
   );
   const hasSelectedQueueItems = selectedQueueIds.length > 0;
   const queueableNewItems = useMemo(
-    () => selectableNewItems.filter(entry => !queuedPendingItemIds.has(entry.queueId)),
-    [queuedPendingItemIds, selectableNewItems],
+    () => selectableNewItems.filter(entry => !queuedPipelineItemIds.has(entry.queueId)),
+    [queuedPipelineItemIds, selectableNewItems],
   );
 
   const runScan = useCallback(async () => {
@@ -1128,7 +1128,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     setSelectedQueueIds(
       selectableNewItems
         .map(entry => entry.queueId)
-        .filter(queueId => !queuedPendingItemIds.has(queueId)),
+        .filter(queueId => !queuedPipelineItemIds.has(queueId)),
     );
   };
   const clearSelectedNewItems = () => {
@@ -1142,34 +1142,23 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
       duration: item.duration,
     });
   };
-  const addItemsToPendingQueue = (queueIds: string[]) => {
-    if (!onAddPendingItems || queueIds.length === 0) {
+  const sendSelectedToReview = (queueIds: string[]) => {
+    if (!onSendToReview || queueIds.length === 0) {
       return;
     }
 
     const itemsToQueue = selectableNewItems
-      .filter(entry => queueIds.includes(entry.queueId) && !queuedPendingItemIds.has(entry.queueId))
+      .filter(entry => queueIds.includes(entry.queueId) && !queuedPipelineItemIds.has(entry.queueId))
       .map(entry => createPendingAudioItem(entry.result, entry.item));
 
     if (itemsToQueue.length === 0) {
       toast.info("No new audio selected", {
-        description: "Choose at least one New audio item before adding it to Pending.",
+        description: "Choose at least one New audio item that is not already in the pipeline.",
       });
       return;
     }
 
-    const addedCount = onAddPendingItems(itemsToQueue);
-
-    if (addedCount > 0) {
-      toast.success("Added to Pending", {
-        description: `${addedCount} audio ${addedCount === 1 ? "item was" : "items were"} added to the Pending queue.`,
-      });
-    } else {
-      toast.info("Already in Pending", {
-        description: "The selected New audio items are already in the Pending queue.",
-      });
-    }
-
+    void onSendToReview(itemsToQueue);
     setSelectedQueueIds((current) => current.filter(id => !queueIds.includes(id)));
   };
 
@@ -1408,11 +1397,11 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
     const validQueueIds = new Set(
       selectableNewItems
         .map(entry => entry.queueId)
-        .filter(queueId => !queuedPendingItemIds.has(queueId)),
+        .filter(queueId => !queuedPipelineItemIds.has(queueId)),
     );
 
     setSelectedQueueIds((current) => current.filter(queueId => validQueueIds.has(queueId)));
-  }, [queuedPendingItemIds, selectableNewItems]);
+  }, [queuedPipelineItemIds, selectableNewItems]);
 
   const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
   const hasVisibleExistingCsvBlock = existingSourceFilter === "all" || existingSourceFilter === "csv";
@@ -2141,7 +2130,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                     {result.items.map((item) => {
                       const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
                       const queueId = `${result.provider}:${item.id}`;
-                      const isQueuedInPending = queuedPendingItemIds.has(queueId);
+                      const isQueuedInPending = queuedPipelineItemIds.has(queueId);
                       const isSelectableNewItem = item.state === "new" && !isQueuedInPending;
                       const isSelected = selectedQueueIdSet.has(queueId);
 
@@ -2174,7 +2163,7 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                                 )}
                                 {isQueuedInPending && (
                                   <span className="rounded-full border border-slate-300/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                    Pending
+                                    In pipeline
                                   </span>
                                 )}
                               </div>
@@ -2257,10 +2246,10 @@ export const SourceMonitor = ({ onAddPendingItems, pendingItemIds = [], sourceVi
                         ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-md"
                         : "bg-slate-200 text-slate-400 cursor-not-allowed",
                     )}
-                    onClick={() => addItemsToPendingQueue(selectedQueueIds)}
+                    onClick={() => sendSelectedToReview(selectedQueueIds)}
                     disabled={!hasSelectedQueueItems}
                   >
-                    Add to pipeline →
+                    Send to review →
                   </Button>
                 </div>
               </div>

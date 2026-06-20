@@ -75,7 +75,7 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-primary/5", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
               <p className="text-sm font-medium text-foreground">Auto-Process</p>
-              <p className="text-xs text-muted-foreground truncate">Process new files automatically</p>
+              <p className="text-xs text-muted-foreground truncate">Send complete items to review automatically</p>
             </div>
             <Switch
               checked={settings.autoProcess}
@@ -87,7 +87,7 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-secondary/50", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
               <p className="text-sm font-medium text-foreground">Auto-Approve</p>
-              <p className="text-xs text-muted-foreground truncate">Skip manual review</p>
+              <p className="text-xs text-muted-foreground truncate">Publish review items without manual approval</p>
             </div>
             <Switch
               checked={settings.autoApprove}

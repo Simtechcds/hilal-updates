@@ -12,9 +12,9 @@ const helpSections = [
     tone: "text-primary bg-primary/10",
     items: [
       "Dashboard gives a quick overview of queue counts, automation status, and overall health.",
-      "Audio Sources is where scans happen for Masjid Site, Dropbox, Mixlr, and Live Masjid.",
-      "Pending holds recordings ready for processing, while Processing shows jobs already running.",
-      "Review Queue is for title, metadata, and approval checks before publishing.",
+      "Audio Sources is where scans happen for Masjid Site, MEGA, Mixlr, and Live Masjid.",
+      "Needs metadata holds recordings that still need title, speaker, or category before review.",
+      "Review Queue is for final checks and publishing to Dropbox and Captivate.",
     ],
   },
   {
@@ -33,10 +33,10 @@ const helpSections = [
     icon: Eye,
     tone: "text-warning bg-warning/10",
     items: [
-      "Pending items are raw discoveries that still need processing or manual action.",
-      "Processing items are being converted, renamed, or tagged and show progress in the queue.",
-      "Review is where admins confirm the final title, speaker, album, bitrate, and release metadata.",
-      "Only approved recordings should move to Published so the public feed stays clean.",
+      "Select New audio in Audio Sources and click Send to review to queue it immediately when metadata parses cleanly.",
+      "Items with missing title, speaker, or category land in Needs metadata until you fix and send them to review.",
+      "Review is where admins confirm final title, speaker, album, bitrate, and release metadata before publishing.",
+      "Turn on Auto-approve in Automation to publish complete items without opening Review.",
     ],
   },
   {

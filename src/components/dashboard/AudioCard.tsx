@@ -30,6 +30,7 @@ interface AudioCardProps {
   onIgnore?: (id: number | string) => void;
   onPreview?: (id: number | string) => void;
   onProcess?: (id: number | string, metadata?: PendingMetadataDraft) => void;
+  autoProcess?: boolean;
 }
 
 const buildPendingMetadata = (title: string, _source: string, detectedTime: string): PendingMetadataDraft => {
@@ -73,6 +74,7 @@ export const AudioCard = ({
   onIgnore,
   onPreview,
   onProcess,
+  autoProcess = false,
 }: AudioCardProps) => {
   const styles = STATUS_STYLES[status];
   const isPending = status === "pending";
@@ -191,7 +193,17 @@ export const AudioCard = ({
   const handleSave = () => {
     setSavedDraft(draft);
     setIsEditingMetadata(false);
-    toast.success("Metadata updated", { description: `${draft.title} is ready for processing.` });
+    const nextMissing = getMissingRequiredMetadataFields(draft);
+    toast.success("Metadata updated", {
+      description:
+        nextMissing.length === 0
+          ? `${draft.title} is ready to send to review.`
+          : `${draft.title} still needs ${nextMissing.join(", ")}.`,
+    });
+
+    if (autoProcess && nextMissing.length === 0 && onProcess) {
+      onProcess(id, draft);
+    }
   };
 
   const handleCancel = () => {
@@ -210,7 +222,7 @@ export const AudioCard = ({
             {/* Ribbon — edge to edge, 24px fixed */}
             <div className={cn("flex w-6 min-w-[24px] max-w-[24px] shrink-0 grow-0 items-center justify-center self-stretch !rounded-none !border-0 !p-0 !m-0", pendingRibbonClass)}>
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
-                Pending
+                Needs metadata
               </span>
             </div>
 
@@ -288,7 +300,7 @@ export const AudioCard = ({
                       onClick={handleProcess}
                       disabled={!canProcess}
                     >
-                      Complete →
+                      Send to review →
                     </Button>
                   </div>
                 </div>

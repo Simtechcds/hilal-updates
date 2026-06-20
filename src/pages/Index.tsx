@@ -13,8 +13,15 @@ import { PublishedContent } from "@/components/dashboard/PublishedContent";
 import { NotificationsContent } from "@/components/dashboard/NotificationsContent";
 import { HelpContent } from "@/components/dashboard/HelpContent";
 import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
-import { detectAudioBitrate } from "@/lib/audio-utils";
 import { usePendingItems } from "@/hooks/use-pending-items";
+import {
+  buildMetadataFromAudioItem,
+  buildReviewQueueItem,
+  isMetadataComplete,
+  resolveAudioBitrate,
+  reviewMetadataFromDraft,
+  type ReviewQueueItem,
+} from "@/lib/queue-workflow";
 import { toast } from "@/components/ui/sonner";
 import {
   defaultCloudDriveConfig,
@@ -49,24 +56,10 @@ import type { TabId, AudioItem } from "@/types/dashboard";
 
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 
-type ReviewQueueItem = {
-  id?: string | number;
-  title: string;
-  artist: string;
-  album: string;
-  year: string;
-  genre: string;
-  bitrate: string;
-  duration: string;
-  currentTime: string;
-  audioUrl?: string;
-};
-
 const Index = () => {
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
-  const [processingItems, setProcessingItems] = useState<AudioItem[]>([]);
   const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>([]);
   const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
   const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
@@ -106,181 +99,6 @@ const Index = () => {
     };
   }, []);
 
-  // Handle "Process Now" from AudioCard
-  const handleProcessItem = useCallback(async (id: number | string, metadata?: PendingMetadataDraft) => {
-    const itemToProcess = pendingItems.find((item) => String(item.id) === String(id));
-    if (!itemToProcess) return;
-
-    // Remove from pending
-    removePendingItem(id);
-
-    // Update the item title if metadata exists
-    const updatedTitle = metadata?.title || itemToProcess.title;
-
-    // Add to processing
-    const processingItem: AudioItem = {
-      ...itemToProcess,
-      title: updatedTitle,
-      status: "processing",
-      progress: 0,
-      processingStep: "Initializing...",
-    };
-    
-    setProcessingItems((prev) => [...prev, processingItem]);
-
-    // Simulate progress
-    let currentProgress = 0;
-    const steps = [
-      { threshold: 15, text: "Extracting audio..." },
-      { threshold: 40, text: "Applying metadata..." },
-      { threshold: 65, text: "Normalizing volume..." },
-      { threshold: 90, text: "Finalizing..." },
-      { threshold: 100, text: "Complete" }
-    ];
-
-    const interval = setInterval(() => {
-      currentProgress += Math.floor(Math.random() * 10) + 5; // increment by 5-14%
-      if (currentProgress >= 100) {
-        currentProgress = 100;
-        clearInterval(interval);
-      }
-
-      const currentStep = steps.find(s => currentProgress <= s.threshold)?.text || "Processing...";
-
-      setProcessingItems((prev) =>
-        prev.map((item) => {
-          if (String(item.id) === String(id)) {
-            return { ...item, progress: currentProgress, processingStep: currentStep };
-          }
-          return item;
-        })
-      );
-
-      // When done, move to review
-      if (currentProgress === 100) {
-        const moveToReview = (finalBitrate: string) => {
-          setProcessingItems((prev) => prev.filter((item) => String(item.id) !== String(id)));
-          setReviewItems((prev) => [
-            ...prev,
-            {
-              id: itemToProcess.id,
-              title: updatedTitle,
-              artist: metadata?.speaker || "Unknown Speaker",
-              album: metadata?.album || "Unknown Album",
-              year: metadata?.year || new Date().getFullYear().toString(),
-              genre: metadata?.genre || "Lecture",
-              bitrate: finalBitrate,
-              duration: itemToProcess.duration,
-              currentTime: "0:00",
-              audioUrl: itemToProcess.audioUrl,
-            },
-          ]);
-          toast.success("Processing Complete", {
-            description: `${updatedTitle} is ready for review. Check the Review tab to approve and publish.`,
-            duration: 5000,
-          });
-        };
-
-        // Use bitrate from pending metadata if already detected
-        const pendingBitrate = metadata?.bitrate;
-        if (pendingBitrate && pendingBitrate !== "Unknown" && pendingBitrate !== "") {
-          setTimeout(() => moveToReview(pendingBitrate), 500);
-        } else {
-          // Try header-based detection, fall back to Audio element estimation
-          detectAudioBitrate(itemToProcess.audioUrl).then((kbps) => {
-            if (kbps !== "Unknown") {
-              setTimeout(() => moveToReview(kbps), 500);
-              return;
-            }
-            // Fallback: use Audio element for duration + size estimation
-            if (itemToProcess.audioUrl) {
-              const audio = new Audio();
-              audio.preload = "metadata";
-              audio.addEventListener("loadedmetadata", () => {
-                const dur = audio.duration;
-                if (dur && isFinite(dur)) {
-                  const sizeMatch = itemToProcess.size?.match(/([\d.]+)\s*(KB|MB|GB)/i);
-                  if (sizeMatch) {
-                    const bytes = parseFloat(sizeMatch[1]) *
-                      (sizeMatch[2].toUpperCase() === "GB" ? 1024 ** 3 :
-                       sizeMatch[2].toUpperCase() === "MB" ? 1024 ** 2 : 1024);
-                    const est = Math.round((bytes * 8) / dur / 1000);
-                    const standards = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
-                    const nearest = standards.reduce((a, b) => Math.abs(b - est) < Math.abs(a - est) ? b : a);
-                    setTimeout(() => moveToReview(`~${nearest}kbps`), 500);
-                    return;
-                  }
-                }
-                setTimeout(() => moveToReview("Unknown"), 500);
-              }, { once: true });
-              audio.addEventListener("error", () => {
-                setTimeout(() => moveToReview("Unknown"), 500);
-              }, { once: true });
-              audio.src = itemToProcess.audioUrl;
-            } else {
-              setTimeout(() => moveToReview("Unknown"), 500);
-            }
-          });
-        }
-      }
-    }, 800);
-  }, [pendingItems, removePendingItem]);
-  
-  const unreadNotifications = useMemo(
-    () => notificationItems.filter(item => item.unread).length,
-    [notificationItems],
-  );
-  const canApprovePublish = publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
-
-  const counts = useMemo(
-    () => ({
-      pending: pendingItems.length,
-      processing: processingItems.length,
-      review: reviewItems.length,
-      published: publishedItems.length,
-    }),
-    [pendingItems.length, processingItems.length, reviewItems.length, publishedItems.length],
-  );
-  const backupCount = useMemo(
-    () => publishedItems.filter((item) => item.destination === "cloudDrive").length,
-    [publishedItems],
-  );
-  const publishErrorCount = useMemo(
-    () => publishedItems.filter((item) => item.status === "failed").length,
-    [publishedItems],
-  );
-
-  const showDashboard = activeTab === "all" || activeTab === "dashboard";
-  const showSources = activeTab === "sources" || activeTab === "sources-new" || activeTab === "sources-existing";
-  const showPending = activeTab === "all" || activeTab === "pending";
-  const showProcessing = activeTab === "all" || activeTab === "processing";
-  const showReview = activeTab === "all" || activeTab === "review";
-  const showAutomation = activeTab === "automation";
-  const showLogs = activeTab === "logs";
-  const showNotifications = activeTab === "notifications";
-  const showHelp = activeTab === "help";
-  const showSettings = activeTab === "settings";
-  const showPublished = activeTab === "published";
-  const showAutomationIndicator =
-    !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "processing" || activeTab === "review" || activeTab === "published");
-  const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
-  const queueSections = useMemo(
-    () => [
-      {
-        key: "pending",
-        visible: showPending && pendingItems.length > 0,
-        title: `Pending Processing (${pendingItems.length})`,
-        items: pendingItems,
-      },
-      {
-        key: "processing",
-        visible: showProcessing && processingItems.length > 0,
-        title: `Currently Processing (${processingItems.length})`,
-        items: processingItems,
-      },
-    ],
-    [pendingItems, processingItems, showPending, showProcessing],
-  );
   const handleApprovePublish = useCallback(
     async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
       const reviewId = String(id);
@@ -290,7 +108,7 @@ const Index = () => {
           description: "Enable Cloud Drive or Podcast in Settings before publishing.",
           duration: 5000,
         });
-        return;
+        return false;
       }
 
       if (!audioUrl) {
@@ -298,10 +116,9 @@ const Index = () => {
           description: "Cannot publish without a valid audio file. Please scan for real audio from configured sources.",
           duration: 6000,
         });
-        return;
+        return false;
       }
 
-      // Show loading toast
       const loadingToast = toast.loading("Publishing...", {
         description: `Preparing ${metadata.title} for publishing`,
       });
@@ -351,27 +168,218 @@ const Index = () => {
           publishDestinations.podcastEnabled ? "Podcast" : null,
         ].filter(Boolean);
 
-        // Dismiss loading toast
         toast.dismiss(loadingToast);
-
-        // Show success toast with details
         toast.success("Published Successfully", {
           description: `${metadata.title} was published to ${destinations.join(" and ")}. Check the Published tab for details.`,
           duration: 6000,
         });
+        return true;
       } catch (error) {
-        // Dismiss loading toast
         toast.dismiss(loadingToast);
-        
-        // Show detailed error toast
         const errorMsg = error instanceof Error ? error.message : "Unable to reach the local publish worker.";
         toast.error("Publish Failed", {
           description: `${metadata.title}: ${errorMsg}`,
           duration: 8000,
         });
+        return false;
       }
     },
     [cloudDriveConfig, podcastFeedConfig, publishDestinations],
+  );
+
+  const enqueueReviewItem = useCallback(
+    async (item: AudioItem, metadata: PendingMetadataDraft) => {
+      const normalizedId = String(item.id);
+      const bitrate = await resolveAudioBitrate(item.audioUrl, item.size, metadata.bitrate);
+      const reviewItem = buildReviewQueueItem(item, reviewMetadataFromDraft(metadata), bitrate);
+
+      let added = false;
+      setReviewItems((prev) => {
+        if (prev.some((entry) => String(entry.id) === normalizedId)) {
+          return prev;
+        }
+        added = true;
+        return [...prev, reviewItem];
+      });
+
+      return added;
+    },
+    [],
+  );
+
+  const handleSendToReviewFromPending = useCallback(
+    async (id: number | string, metadata?: PendingMetadataDraft) => {
+      const item = pendingItems.find((entry) => String(entry.id) === String(id));
+      if (!item) return;
+
+      const draft = reviewMetadataFromDraft(metadata ?? buildMetadataFromAudioItem(item));
+      if (!isMetadataComplete(draft)) {
+        toast.error("Complete required metadata", {
+          description: "Title, speaker, and category are required before sending to review.",
+        });
+        return;
+      }
+
+      removePendingItem(id);
+      const added = await enqueueReviewItem(item, draft);
+      if (!added) {
+        toast.info("Already in review", {
+          description: `${draft.title} is already in the review queue.`,
+        });
+        return;
+      }
+
+      if (automationSettings.autoApprove) {
+        await handleApprovePublish(item.id, draft, item.audioUrl);
+        return;
+      }
+
+      toast.success("Ready for review", {
+        description: `${draft.title} is ready to publish from the Review tab.`,
+        duration: 4000,
+      });
+    },
+    [
+      pendingItems,
+      removePendingItem,
+      enqueueReviewItem,
+      automationSettings.autoApprove,
+      handleApprovePublish,
+    ],
+  );
+
+  const handleSendToReviewFromSources = useCallback(
+    async (items: AudioItem[]) => {
+      if (items.length === 0) return;
+
+      let reviewCount = 0;
+      let pendingCount = 0;
+      let publishedCount = 0;
+      const pendingBatch: AudioItem[] = [];
+
+      for (const item of items) {
+        const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+
+        if (!isMetadataComplete(draft)) {
+          pendingBatch.push(item);
+          continue;
+        }
+
+        const added = await enqueueReviewItem(item, draft);
+        if (!added) {
+          continue;
+        }
+
+        reviewCount += 1;
+
+        if (automationSettings.autoApprove) {
+          const published = await handleApprovePublish(item.id, draft, item.audioUrl);
+          if (published) {
+            publishedCount += 1;
+          }
+        }
+      }
+
+      if (pendingBatch.length > 0) {
+        pendingCount = addPendingItems(pendingBatch);
+      }
+
+      if (publishedCount > 0) {
+        toast.success("Published automatically", {
+          description: `${publishedCount} recording${publishedCount === 1 ? "" : "s"} published from source selection.`,
+        });
+      } else if (reviewCount > 0) {
+        toast.success("Sent to review", {
+          description: `${reviewCount} recording${reviewCount === 1 ? "" : "s"} moved to the review queue.`,
+        });
+      }
+
+      if (pendingCount > 0) {
+        toast.info("Needs metadata", {
+          description: `${pendingCount} recording${pendingCount === 1 ? "" : "s"} need title, speaker, or category before review.`,
+        });
+      }
+
+      if (reviewCount === 0 && pendingCount === 0 && publishedCount === 0) {
+        toast.info("Nothing new to queue", {
+          description: "Selected items are already in the pipeline.",
+        });
+      }
+    },
+    [
+      addPendingItems,
+      removePendingItem,
+      enqueueReviewItem,
+      automationSettings.autoApprove,
+      handleApprovePublish,
+    ],
+  );
+
+  useEffect(() => {
+    if (!automationSettings.autoProcess || pendingItems.length === 0) {
+      return;
+    }
+
+    pendingItems.forEach((item) => {
+      const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+      if (isMetadataComplete(draft)) {
+        void handleSendToReviewFromPending(item.id, draft);
+      }
+    });
+  }, [pendingItems, automationSettings.autoProcess, handleSendToReviewFromPending]);
+
+  const queuedSourceItemIds = useMemo(
+    () => [...pendingItemIds, ...reviewItems.map((item) => String(item.id))],
+    [pendingItemIds, reviewItems],
+  );
+  
+  const unreadNotifications = useMemo(
+    () => notificationItems.filter(item => item.unread).length,
+    [notificationItems],
+  );
+  const canApprovePublish = publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
+
+  const counts = useMemo(
+    () => ({
+      pending: pendingItems.length,
+      processing: 0,
+      review: reviewItems.length,
+      published: publishedItems.length,
+    }),
+    [pendingItems.length, reviewItems.length, publishedItems.length],
+  );
+  const backupCount = useMemo(
+    () => publishedItems.filter((item) => item.destination === "cloudDrive").length,
+    [publishedItems],
+  );
+  const publishErrorCount = useMemo(
+    () => publishedItems.filter((item) => item.status === "failed").length,
+    [publishedItems],
+  );
+
+  const showDashboard = activeTab === "all" || activeTab === "dashboard";
+  const showSources = activeTab === "sources" || activeTab === "sources-new" || activeTab === "sources-existing";
+  const showPending = activeTab === "all" || activeTab === "pending";
+  const showReview = activeTab === "all" || activeTab === "review";
+  const showAutomation = activeTab === "automation";
+  const showLogs = activeTab === "logs";
+  const showNotifications = activeTab === "notifications";
+  const showHelp = activeTab === "help";
+  const showSettings = activeTab === "settings";
+  const showPublished = activeTab === "published";
+  const showAutomationIndicator =
+    !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "review" || activeTab === "published");
+  const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
+  const queueSections = useMemo(
+    () => [
+      {
+        key: "pending",
+        visible: showPending && pendingItems.length > 0,
+        title: `Needs Metadata (${pendingItems.length})`,
+        items: pendingItems,
+      },
+    ],
+    [pendingItems, showPending],
   );
 
   const handleDeletePublished = useCallback(async (item: PublishRecord) => {
@@ -616,8 +624,8 @@ const Index = () => {
           {showSources && (
             <div className="mb-6 md:mb-7">
               <SourceMonitor
-                onAddPendingItems={addPendingItems}
-                pendingItemIds={pendingItemIds}
+                onSendToReview={handleSendToReviewFromSources}
+                queuedItemIds={queuedSourceItemIds}
                 sourceView={activeTab === "sources-existing" ? "existing" : "new"}
               />
             </div>
@@ -688,8 +696,9 @@ const Index = () => {
                       <AudioCard 
                         key={item.id} 
                         {...item}
+                        autoProcess={automationSettings.autoProcess}
                         onIgnore={removePendingItem}
-                        onProcess={handleProcessItem}
+                        onProcess={handleSendToReviewFromPending}
                       />
                     ))}
                   </div>

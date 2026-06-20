@@ -108,10 +108,9 @@ function PipelineStrip({ counts, activeTab, onTabChange }: {
   onTabChange: (tab: string) => void;
 }) {
   const stages = [
-    { id: "pending",    label: "Incoming",   count: counts.pending,    dot: "bg-amber-500",  text: "text-amber-700",  dimmed: false },
-    { id: "processing", label: "Processing", count: counts.processing, dot: "bg-slate-400",  text: "text-slate-400",  dimmed: true },
-    { id: "review",     label: "Review",     count: counts.review,     dot: "bg-blue-500",   text: "text-blue-700",   dimmed: false },
-    { id: "published",  label: "Published",  count: counts.published,  dot: "bg-green-600",  text: "text-green-700",  dimmed: false },
+    { id: "pending",    label: "Needs metadata", count: counts.pending,    dot: "bg-amber-500",  text: "text-amber-700",  dimmed: false },
+    { id: "review",     label: "Review",         count: counts.review,     dot: "bg-blue-500",   text: "text-blue-700",   dimmed: false },
+    { id: "published",  label: "Published",      count: counts.published,  dot: "bg-green-600",  text: "text-green-700",  dimmed: false },
   ];
 
   return (
