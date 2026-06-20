@@ -10,7 +10,6 @@ import type { SourceScanSummary } from "@/lib/audio-sources";
 interface DashboardViewProps {
   counts: {
     pending: number;
-    processing: number;
     review: number;
     published: number;
     dropbox: number;

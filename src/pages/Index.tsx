@@ -308,7 +308,6 @@ const Index = () => {
     },
     [
       addPendingItems,
-      removePendingItem,
       enqueueReviewItem,
       automationSettings.autoApprove,
       handleApprovePublish,
@@ -342,7 +341,6 @@ const Index = () => {
   const counts = useMemo(
     () => ({
       pending: pendingItems.length,
-      processing: 0,
       review: reviewItems.length,
       published: publishedItems.length,
     }),
@@ -600,7 +598,6 @@ const Index = () => {
               <DashboardView
                 counts={{
                   pending: counts.pending,
-                  processing: counts.processing,
                   review: counts.review,
                   published: counts.published,
                   dropbox: backupCount,
@@ -692,10 +689,16 @@ const Index = () => {
                     {section.title}
                   </h2>
                   <div className="space-y-3">
-                    {section.items.map(item => (
-                      <AudioCard 
-                        key={item.id} 
-                        {...item}
+                    {section.items.map((item) => (
+                      <AudioCard
+                        key={item.id}
+                        id={item.id}
+                        title={item.title}
+                        source={item.source}
+                        duration={item.duration}
+                        size={item.size}
+                        detectedTime={item.detectedTime}
+                        audioUrl={item.audioUrl}
                         autoProcess={automationSettings.autoProcess}
                         onIgnore={removePendingItem}
                         onProcess={handleSendToReviewFromPending}

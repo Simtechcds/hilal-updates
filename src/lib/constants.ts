@@ -7,11 +7,6 @@ export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; ic
     icon: "bg-orange-600/15",
     iconColor: "text-orange-700",
   },
-  processing: {
-    badge: "bg-blue-600/10 text-blue-700 border-blue-600/30",
-    icon: "bg-blue-600/15",
-    iconColor: "text-blue-700",
-  },
   review: {
     badge: "bg-pink-500/10 text-pink-600 border-pink-500/30",
     icon: "bg-pink-500/15",

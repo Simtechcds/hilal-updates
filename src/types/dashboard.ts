@@ -1,8 +1,21 @@
 // Tab navigation types
-export type TabId = "all" | "dashboard" | "sources" | "sources-new" | "sources-existing" | "pending" | "processing" | "review" | "published" | "notifications" | "help" | "settings" | "automation" | "logs";
+export type TabId =
+  | "all"
+  | "dashboard"
+  | "sources"
+  | "sources-new"
+  | "sources-existing"
+  | "pending"
+  | "review"
+  | "published"
+  | "notifications"
+  | "help"
+  | "settings"
+  | "automation"
+  | "logs";
 
 // Status types used across dashboard
-export type AudioStatus = "pending" | "processing" | "review" | "published";
+export type AudioStatus = "pending" | "review" | "published";
 export type StatusType = AudioStatus | "error" | "backup";
 
 // Destination status types
@@ -17,15 +30,12 @@ export interface AudioItem {
   size: string;
   detectedTime: string;
   status: AudioStatus;
-  progress?: number;
-  processingStep?: string;
   audioUrl?: string;
 }
 
 // Pipeline counts
 export interface PipelineCounts {
   pending: number;
-  processing: number;
   review: number;
   published: number;
 }

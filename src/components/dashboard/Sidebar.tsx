@@ -14,7 +14,6 @@ interface SidebarProps {
   onTabChange: (tab: string) => void;
   counts: {
     pending: number;
-    processing: number;
     review: number;
     published: number;
   };
