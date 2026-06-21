@@ -3,8 +3,7 @@ import {
   LIVE_MASJID_RSS_URL,
   LIVE_MASJID_SOURCE_CONFIG,
 } from "./config";
-import { LIVE_MASJID_FALLBACK_PAGE_CONTENT } from "./live-masjid-fallback";
-import { fetchSourcePage, isBrowserRuntime } from "./shared";
+import { defaultSourceFetcher, isBrowserRuntime } from "./shared";
 import type {
   LiveMasjidRecording,
   LiveMasjidScanResult,
@@ -19,6 +18,9 @@ const weekdayFormatter = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   timeZone: "UTC",
 });
+
+const buildLiveMasjidRssUrl = (limit: number) =>
+  `https://www.livemasjid.com/api/get_mountrecordings.php?mountname=${LIVE_MASJID_SOURCE_CONFIG.slug}&feeditems=${limit}`;
 
 export function buildLiveMasjidAudioUrl(
   recordedAt: string,
@@ -41,7 +43,7 @@ export function buildLiveMasjidAudioUrl(
 
 function parseLiveMasjidRecordedAt(recordedAt: string) {
   const normalizedRecordedAt = recordedAt.trim().replace(/\s+/, " ");
-  const timestamp = Date.parse(normalizedRecordedAt.replace(" ", "T"));
+  const timestamp = Date.parse(`${normalizedRecordedAt.replace(" ", "T")}+02:00`);
 
   return {
     normalizedRecordedAt,
@@ -62,7 +64,9 @@ function formatBytesToHumanReadable(bytes: number) {
 }
 
 function convertRssPubDateToRecordedAt(pubDate: string) {
-  const match = pubDate.match(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}:\d{2}:\d{2})/);
+  const match = pubDate.match(
+    /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}:\d{2}:\d{2})(?:\s+[A-Z]{2,5})?/,
+  );
 
   if (!match) {
     return undefined;
@@ -212,68 +216,82 @@ export function findNewLiveMasjidRecordings(
   };
 }
 
+const createScanFailure = (error: unknown) => {
+  const errorMessage = error instanceof Error ? error.message : "Live Masjid scan failed";
+
+  return {
+    pageContent: "",
+    scannedAt: new Date().toISOString(),
+    transport: "snapshot" as const,
+    errorMessage,
+    items: [] as LiveMasjidRecording[],
+    stoppedOnKnownItem: false,
+  };
+};
+
+async function fetchLiveMasjidFromRss(
+  limit: number,
+  source: LiveMasjidSourceConfig,
+  knownAudioUrls?: Iterable<string>,
+  fetcher = defaultSourceFetcher,
+) {
+  const feedLimit = Math.max(limit, 25);
+  const response = await fetcher(buildLiveMasjidRssUrl(feedLimit));
+
+  if (!response.ok) {
+    throw new Error(`Live Masjid RSS request failed with status ${response.status}`);
+  }
+
+  const pageContent = await response.text();
+  const knownAudioUrlSet = new Set(knownAudioUrls ?? []);
+  const latestItems = parseLiveMasjidRecordingsFromRss(pageContent, source);
+  const newItems = latestItems
+    .filter((item) => !knownAudioUrlSet.has(item.audioUrl))
+    .slice(0, limit);
+
+  return {
+    pageContent,
+    scannedAt: new Date().toISOString(),
+    transport: "live" as const,
+    errorMessage: undefined,
+    items: newItems,
+    stoppedOnKnownItem: newItems.length < latestItems.length,
+  };
+}
+
 export async function scanLiveMasjidSource({
   source = LIVE_MASJID_SOURCE_CONFIG,
   knownAudioUrls,
   limit,
   fetcher,
 }: ScanLiveMasjidSourceOptions = {}) {
+  const resolvedLimit = limit ?? DEFAULT_SCAN_LIMIT;
+
   if (isBrowserRuntime) {
     try {
-      const response = await fetch(`/api/scan-live-masjid?limit=${limit ?? DEFAULT_SCAN_LIMIT}`);
+      const response = await fetch(`/api/scan-live-masjid?limit=${resolvedLimit}`);
       const payload = (await response.json()) as {
         ok: boolean;
         error?: string;
-        result?: ReturnType<typeof findNewLiveMasjidRecordings> & {
-          pageContent: string;
-          scannedAt: string;
-          transport: "live" | "snapshot";
-          errorMessage?: string;
-        };
+        result?: Awaited<ReturnType<typeof fetchLiveMasjidFromRss>>;
       };
 
       if (!response.ok || !payload.ok || !payload.result) {
-        throw new Error(payload.error || "Unable to scan Live Masjid.");
+        throw new Error(payload.error || "Unable to scan Live Masjid. Run npm run dev so /api/scan-live-masjid is available.");
       }
 
       return payload.result;
     } catch (error) {
-      const fallbackResult = findNewLiveMasjidRecordings(LIVE_MASJID_FALLBACK_PAGE_CONTENT, {
-        knownAudioUrls,
-        limit,
-        source,
-      });
-
-      return {
-        pageContent: LIVE_MASJID_FALLBACK_PAGE_CONTENT,
-        scannedAt: new Date().toISOString(),
-        transport: "snapshot" as const,
-        errorMessage: error instanceof Error ? error.message : "Live Masjid scan failed",
-        ...fallbackResult,
-      };
+      return createScanFailure(error);
     }
   }
 
-  const { pageContent, transport, errorMessage } = await fetchSourcePage(
-    LIVE_MASJID_RSS_URL,
-    LIVE_MASJID_FALLBACK_PAGE_CONTENT,
-    fetcher,
-  );
-  const knownAudioUrlSet = new Set(knownAudioUrls ?? []);
-  const latestItems =
-    transport === "live"
-      ? parseLiveMasjidRecordingsFromRss(pageContent, source)
-      : parseLiveMasjidRecordings(pageContent, source);
-  const newItems = latestItems
-    .filter((item) => !knownAudioUrlSet.has(item.audioUrl))
-    .slice(0, limit ?? DEFAULT_SCAN_LIMIT);
-
-  return {
-    pageContent,
-    scannedAt: new Date().toISOString(),
-    transport,
-    errorMessage,
-    items: newItems,
-    stoppedOnKnownItem: newItems.length < latestItems.length,
-  };
+  try {
+    return await fetchLiveMasjidFromRss(resolvedLimit, source, knownAudioUrls, fetcher);
+  } catch (error) {
+    return createScanFailure(error);
+  }
 }
+
+// Kept for backwards compatibility — prefer buildLiveMasjidRssUrl(limit).
+export { LIVE_MASJID_RSS_URL };

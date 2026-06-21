@@ -43,4 +43,6 @@ export const MIXLR_EMPTY_PAGE_CONTENT = "ihilal does not have any recordings.";
 
 export const DEFAULT_SCAN_LIMIT = 5;
 
-export const LIVE_MASJID_RSS_URL = `https://www.livemasjid.com/api/get_mountrecordings.php?mountname=${LIVE_MASJID_SOURCE_CONFIG.slug}&feeditems=25`;
+export const LIVE_MASJID_RSS_FEED_ITEMS = 80;
+
+export const LIVE_MASJID_RSS_URL = `https://www.livemasjid.com/api/get_mountrecordings.php?mountname=${LIVE_MASJID_SOURCE_CONFIG.slug}&feeditems=${LIVE_MASJID_RSS_FEED_ITEMS}`;

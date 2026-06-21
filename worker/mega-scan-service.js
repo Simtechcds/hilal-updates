@@ -2,6 +2,79 @@ import { File } from "megajs";
 
 const AUDIO_FILE_PATTERN = /\.(mp3|m4a|aac|wav|ogg)$/i;
 
+const MONTH_INDEX = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+};
+
+const parseRecordedDateFromTitle = (title) => {
+  if (!title) {
+    return undefined;
+  }
+
+  const spacedMatch = title.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})\b/);
+
+  if (spacedMatch) {
+    const [, dayValue, monthValue, yearValue] = spacedMatch;
+    const monthIndex = MONTH_INDEX[monthValue.toLowerCase()];
+
+    if (monthIndex !== undefined) {
+      return `${yearValue}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(dayValue)).padStart(2, "0")}`;
+    }
+  }
+
+  const dashedMatch = title.match(/\b(\d{1,2})-([A-Za-z]{3})-(\d{2,4})\b/);
+
+  if (dashedMatch) {
+    const [, dayValue, monthValue, yearValue] = dashedMatch;
+    const monthIndex = MONTH_INDEX[monthValue.toLowerCase()];
+
+    if (monthIndex !== undefined) {
+      const normalizedYear = yearValue.length === 2 ? `20${yearValue}` : yearValue;
+
+      return `${normalizedYear}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(dayValue)).padStart(2, "0")}`;
+    }
+  }
+
+  return undefined;
+};
+
+const getRecordedSortTimestamp = ({ title, fileTimestamp }) => {
+  const parsedDate = parseRecordedDateFromTitle(title);
+
+  if (parsedDate) {
+    const parsedTimestamp = Date.parse(`${parsedDate}T00:00:00Z`);
+
+    if (!Number.isNaN(parsedTimestamp)) {
+      return parsedTimestamp;
+    }
+  }
+
+  return fileTimestamp ? fileTimestamp * 1000 : 0;
+};
+
 const formatBytes = (value) => {
   if (!Number.isFinite(value) || value <= 0) {
     return undefined;
@@ -69,8 +142,11 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
   patchMegaFolderRoot(folder);
 
   const loadedFolder = await folder.loadAttributes();
-  const files = collectAudioFiles(loadedFolder)
-    .sort((left, right) => (right.file.timestamp ?? 0) - (left.file.timestamp ?? 0));
+  const files = collectAudioFiles(loadedFolder).sort(
+    (left, right) =>
+      getRecordedSortTimestamp({ title: right.file.name, fileTimestamp: right.file.timestamp }) -
+      getRecordedSortTimestamp({ title: left.file.name, fileTimestamp: left.file.timestamp }),
+  );
 
   const seenTitles = new Set();
   const items = [];
@@ -98,10 +174,16 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
       audioUrl = undefined;
     }
 
+    const recordedDate = parseRecordedDateFromTitle(title);
+
     items.push({
       id: audioUrl ?? `${file.downloadId}-${dedupeKey}`,
       title,
-      recordedAt: file.timestamp ? new Date(file.timestamp * 1000).toISOString() : undefined,
+      recordedAt: recordedDate
+        ? `${recordedDate}T00:00:00.000Z`
+        : file.timestamp
+          ? new Date(file.timestamp * 1000).toISOString()
+          : undefined,
       size: formatBytes(file.size),
       audioUrl,
       section,

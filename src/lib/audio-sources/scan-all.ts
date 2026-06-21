@@ -28,11 +28,13 @@ export async function scanConfiguredAudioSources(
       scanUrl: LIVE_MASJID_SOURCE_CONFIG.recordingsUrl,
       scannedAt: liveMasjidResult.scannedAt,
       transport: liveMasjidResult.transport,
-      status: liveMasjidResult.items.length > 0 ? "success" : "empty",
+      status: liveMasjidResult.items.length > 0 ? "success" : liveMasjidResult.errorMessage ? "error" : "empty",
       message:
         liveMasjidResult.items.length > 0
-          ? `${liveMasjidResult.transport === "live" ? "Generated" : "Loaded"} ${liveMasjidResult.items.length} audio URL${liveMasjidResult.items.length === 1 ? "" : "s"} from the latest Live Masjid rows${liveMasjidResult.errorMessage ? ` (${liveMasjidResult.errorMessage})` : ""}.`
-          : `No new Live Masjid recordings were detected${liveMasjidResult.errorMessage ? ` (${liveMasjidResult.errorMessage})` : ""}.`,
+          ? `${liveMasjidResult.transport === "live" ? "Loaded" : "Showing"} ${liveMasjidResult.items.length} audio URL${liveMasjidResult.items.length === 1 ? "" : "s"} from the latest Live Masjid feed${liveMasjidResult.errorMessage ? ` (${liveMasjidResult.errorMessage})` : ""}.`
+          : liveMasjidResult.errorMessage
+            ? `Live Masjid scan failed: ${liveMasjidResult.errorMessage}`
+            : "No new Live Masjid recordings were detected.",
       items: liveMasjidResult.items.map(item => ({
         id: item.dedupeKey,
         title: `${LIVE_MASJID_SOURCE_CONFIG.slug}-${item.recordedAt.replace(/[-:\s]/g, "")}.mp3`,

@@ -61,7 +61,7 @@ export function useSourceMonitor({
   const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Fajr");
   const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("5");
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
-  const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("1");
+  const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("7");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const [megaLookbackDays, setMegaLookbackDays] = useState("7");

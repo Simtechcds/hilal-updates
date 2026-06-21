@@ -15,7 +15,7 @@ export async function scanMegaDriveSource({
         const result = await scanMegaSharedFolder({ shareUrl: folderConfig.shareUrl, limit }) as SourceScanSummary;
         return result.items.map((item: SourceScanItem) => ({
           ...item,
-          section: item.section || folderConfig.section,
+          section: folderConfig.section,
         }));
       }
 
@@ -34,7 +34,7 @@ export async function scanMegaDriveSource({
 
       return payload.summary.items.map((item: SourceScanItem) => ({
         ...item,
-        section: item.section || folderConfig.section,
+        section: folderConfig.section,
       }));
     } catch (error) {
       errors.push(`${folderConfig.section}: ${error instanceof Error ? error.message : "scan failed"}`);
@@ -59,9 +59,19 @@ export async function scanMegaDriveSource({
     return tb - ta;
   });
 
-  const status = dedupedItems.length > 0 ? "success" : errors.length > 0 ? "error" : "empty";
+  const failedFolderMessage = errors.length > 0
+    ? `Could not read ${errors.length} folder${errors.length === 1 ? "" : "s"}: ${errors.join("; ")}. `
+    : "";
+
+  const status = dedupedItems.length > 0
+    ? errors.length > 0
+      ? "error"
+      : "success"
+    : errors.length > 0
+      ? "error"
+      : "empty";
   const message = dedupedItems.length > 0
-    ? `Loaded ${dedupedItems.length} audio file${dedupedItems.length === 1 ? "" : "s"} from ${MEGA_FOLDER_LINKS.length} MEGA folder${MEGA_FOLDER_LINKS.length === 1 ? "" : "s"}.${errors.length > 0 ? ` (${errors.length} folder${errors.length === 1 ? "" : "s"} failed)` : ""}`
+    ? `${failedFolderMessage}Loaded ${dedupedItems.length} audio file${dedupedItems.length === 1 ? "" : "s"} from ${MEGA_FOLDER_LINKS.length - errors.length}/${MEGA_FOLDER_LINKS.length} MEGA folder${MEGA_FOLDER_LINKS.length === 1 ? "" : "s"}. Latest files on MEGA are from ${dedupedItems[0]?.recordedAt ? new Date(dedupedItems[0].recordedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "unknown date"}.`
     : errors.length > 0
       ? `MEGA scan failed: ${errors.join("; ")}`
       : "No audio files found in MEGA folders.";
