@@ -3,19 +3,15 @@ import { Bell, CheckCircle2, Clock3, RadioTower, TriangleAlert } from "lucide-re
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
+import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
+import type { NotificationItem } from "@/lib/notifications";
+import { formatRelativeTime } from "@/lib/format-utils";
 
-export interface NotificationItem {
-  id: number;
-  title: string;
-  description: string;
-  time: string;
-  category: "source" | "review" | "system";
-  unread: boolean;
-}
+export type { NotificationItem };
 
 interface NotificationsContentProps {
   items: NotificationItem[];
-  onClearAll?: () => void;
+  onMarkAllRead?: () => void;
 }
 
 const categoryConfig = {
@@ -44,78 +40,96 @@ const unreadBadgeClassName =
 const clearNotificationsButtonClassName =
   "rounded-xl border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800";
 
-export const NotificationsContent = ({ items, onClearAll }: NotificationsContentProps) => {
+export const NotificationsContent = ({ items, onMarkAllRead }: NotificationsContentProps) => {
   const unreadCount = useMemo(
-    () => items.filter(item => item.unread).length,
+    () => items.filter((item) => item.unread).length,
     [items],
   );
 
   return (
     <div className="glass-card">
-      <div className="flex flex-col gap-4 mb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-semibold text-foreground">Notification Center</h2>
-          <p className="text-sm text-muted-foreground">Use notifications for new source findings, items waiting on review, and system alerts.</p>
+          <p className="text-sm text-muted-foreground">
+            New source findings, review queue items, and system alerts stay here until marked read.
+          </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end text-sm text-muted-foreground">
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-end">
           <div className={unreadBadgeClassName}>
             <Bell className="h-4 w-4" />
-            <span className="font-medium leading-none whitespace-nowrap">{unreadCount} unread</span>
+            <span className="whitespace-nowrap font-medium leading-none">{unreadCount} unread</span>
           </div>
           <Button
             variant="outline"
             className={clearNotificationsButtonClassName}
-            onClick={onClearAll}
-            disabled={items.length === 0}
+            onClick={onMarkAllRead}
+            disabled={unreadCount === 0}
           >
             Mark all read
           </Button>
         </div>
       </div>
 
-      <div className="space-y-3">
-        {items.map((item) => {
-          const config = categoryConfig[item.category];
-          const Icon = config.icon;
+      {items.length === 0 ? (
+        <EmptyStatePanel
+          icon={Bell}
+          title="You're all caught up"
+          description="Notifications appear when scans find new audio or something needs attention."
+          detail="Publish failures and items waiting on metadata or review will show up here automatically."
+        />
+      ) : (
+        <div className="space-y-3">
+          {items.map((item) => {
+            const config = categoryConfig[item.category];
+            const Icon = config.icon;
 
-          return (
-            <div
-              key={item.id}
-              className={cn(
-                "rounded-2xl bg-secondary/20 p-4 transition-colors",
-                GLASS_BORDER,
-                item.unread && "bg-primary/5",
-              )}
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className={cn("rounded-full p-2.5", config.iconClassName)}>
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <p className="font-medium text-foreground">{item.title}</p>
-                      <span className={cn("rounded-full border px-2.5 py-1 text-[11px] font-medium", config.badgeClassName)}>
-                        {config.badge}
-                      </span>
-                      {item.unread && (
-                        <span className="rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">
-                          New
-                        </span>
-                      )}
+            return (
+              <div
+                key={item.id}
+                className={cn(
+                  "rounded-2xl bg-secondary/20 p-4 transition-colors",
+                  GLASS_BORDER,
+                  item.unread && "bg-primary/5",
+                )}
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className={cn("rounded-full p-2.5", config.iconClassName)}>
+                      <Icon className="h-4 w-4" />
                     </div>
-                    <p className="text-sm text-muted-foreground">{item.description}</p>
+                    <div className="min-w-0">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-foreground">{item.title}</p>
+                        <span
+                          className={cn(
+                            "rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                            config.badgeClassName,
+                          )}
+                        >
+                          {config.badge}
+                        </span>
+                        {item.unread && (
+                          <span className="rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">
+                            New
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">{item.description}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0">
-                  <span>{item.time}</span>
-                  <CheckCircle2 className={cn("h-4 w-4", item.unread ? "text-primary" : "text-success")} />
+                  <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+                    <span>{formatRelativeTime(item.createdAt)}</span>
+                    <CheckCircle2
+                      className={cn("h-4 w-4", item.unread ? "text-primary" : "text-success")}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

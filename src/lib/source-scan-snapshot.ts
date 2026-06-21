@@ -9,6 +9,7 @@ export type SourceScanSnapshot = {
   rssItemCount: number;
   enabledRssFeedCount: number;
   isScanning: boolean;
+  lastScanError: string | null;
 };
 
 export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
@@ -20,4 +21,5 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
   rssItemCount: 0,
   enabledRssFeedCount: 0,
   isScanning: false,
+  lastScanError: null,
 });

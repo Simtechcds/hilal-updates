@@ -1445,6 +1445,7 @@ export const SourceMonitor = ({
       rssItemCount: existingRssPreviewCount,
       enabledRssFeedCount: enabledExistingFeeds.length,
       isScanning,
+      lastScanError: scanError,
     });
   }, [
     csvExistingAudioResult?.items.length,
@@ -1454,6 +1455,7 @@ export const SourceMonitor = ({
     lastScanLabel,
     matchedScanResults,
     onScanSnapshotChange,
+    scanError,
   ]);
 
   useEffect(() => {

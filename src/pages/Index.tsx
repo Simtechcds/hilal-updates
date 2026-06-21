@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import masjidBackground from "@/assets/masjid-exterior.png";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -11,10 +11,12 @@ import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
 import { SettingsContent } from "@/components/dashboard/SettingsContent";
 import { PublishedContent } from "@/components/dashboard/PublishedContent";
 import { NotificationsContent } from "@/components/dashboard/NotificationsContent";
+import { LogsContent } from "@/components/dashboard/LogsContent";
 import { HelpContent } from "@/components/dashboard/HelpContent";
-import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
+import { PAGE_TITLES } from "@/config/page-config";
 import { usePendingItems } from "@/hooks/use-pending-items";
 import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
+import { useAppActivity } from "@/hooks/use-app-activity";
 import {
   buildMetadataFromAudioItem,
   buildReviewQueueItem,
@@ -56,6 +58,7 @@ import {
 } from "@/lib/automation-settings";
 import { getApiUrl } from "@/lib/api-client";
 import { getPublishWorkerErrorMessage, readJsonSafely } from "@/lib/publish-worker";
+import { pluralize } from "@/lib/format-utils";
 import type { TabId, AudioItem } from "@/types/dashboard";
 
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
@@ -66,7 +69,13 @@ const Index = () => {
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
   const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>(() => readReviewQueue());
   const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(emptySourceScanSnapshot);
-  const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
+  const {
+    activityLogs,
+    notifications,
+    recordActivity,
+    markAllNotificationsRead,
+    clearActivityLogs,
+  } = useAppActivity();
   const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
   const [automationSettings, setAutomationSettings] = useState<AutomationSettings>(
@@ -92,6 +101,69 @@ const Index = () => {
   const handleScanSnapshotChange = useCallback((snapshot: SourceScanSnapshot) => {
     setScanSnapshot(snapshot);
   }, []);
+
+  const wasScanningRef = useRef(false);
+  const lastLoggedScanRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const wasScanning = wasScanningRef.current;
+    wasScanningRef.current = scanSnapshot.isScanning;
+
+    if (!wasScanning || scanSnapshot.isScanning) {
+      return;
+    }
+
+    const scanKey = scanSnapshot.lastScanError
+      ? `error:${scanSnapshot.lastScanError}`
+      : scanSnapshot.lastScanLabel
+        ? `success:${scanSnapshot.lastScanLabel}`
+        : null;
+    if (!scanKey || scanKey === lastLoggedScanRef.current) {
+      return;
+    }
+
+    lastLoggedScanRef.current = scanKey;
+
+    if (scanSnapshot.lastScanError) {
+      recordActivity({
+        category: "scan",
+        level: "error",
+        title: "Source scan failed",
+        message: scanSnapshot.lastScanError,
+        notify: true,
+        notificationCategory: "system",
+        notificationTitle: "Source scan failed",
+        notificationDescription: scanSnapshot.lastScanError,
+      });
+      return;
+    }
+
+    const loadedItems = scanSnapshot.scanResults.reduce(
+      (total, result) => total + result.items.length,
+      0,
+    );
+    const sourceCount = scanSnapshot.scanResults.length;
+
+    recordActivity({
+      category: "scan",
+      level: "success",
+      title: "Source scan completed",
+      message: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${sourceCount} source${sourceCount === 1 ? "" : "s"}.`,
+    });
+
+    if (scanSnapshot.newSourceCount > 0) {
+      recordActivity({
+        category: "scan",
+        level: "info",
+        title: "New audio found",
+        message: `${scanSnapshot.newSourceCount} new item${scanSnapshot.newSourceCount === 1 ? "" : "s"} ready in Audio Sources.`,
+        notify: true,
+        notificationCategory: "source",
+        notificationTitle: "Source scan found new audio",
+        notificationDescription: `${scanSnapshot.newSourceCount} new item${scanSnapshot.newSourceCount === 1 ? "" : "s"} are ready to queue from Audio Sources.`,
+      });
+    }
+  }, [recordActivity, scanSnapshot]);
 
   useEffect(() => {
     persistReviewQueue(reviewItems);
@@ -192,6 +264,13 @@ const Index = () => {
           publishDestinations.podcastEnabled ? "Podcast" : null,
         ].filter(Boolean);
 
+        recordActivity({
+          category: "publish",
+          level: "success",
+          title: "Published successfully",
+          message: `${metadata.title} sent to ${destinations.join(" and ")}.`,
+        });
+
         toast.dismiss(loadingToast);
         toast.success("Published Successfully", {
           description: `${metadata.title} was published to ${destinations.join(" and ")}. Check the Published tab for details.`,
@@ -201,6 +280,16 @@ const Index = () => {
       } catch (error) {
         toast.dismiss(loadingToast);
         const errorMsg = error instanceof Error ? error.message : "Unable to reach the local publish worker.";
+        recordActivity({
+          category: "publish",
+          level: "error",
+          title: "Publish failed",
+          message: `${metadata.title}: ${errorMsg}`,
+          notify: true,
+          notificationCategory: "system",
+          notificationTitle: "Publish failed",
+          notificationDescription: `${metadata.title}: ${errorMsg}`,
+        });
         toast.error("Publish Failed", {
           description: `${metadata.title}: ${errorMsg}`,
           duration: 8000,
@@ -208,7 +297,7 @@ const Index = () => {
         return false;
       }
     },
-    [cloudDriveConfig, podcastFeedConfig, publishDestinations],
+    [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity],
   );
 
   const enqueueReviewItem = useCallback(
@@ -258,6 +347,13 @@ const Index = () => {
         return;
       }
 
+      recordActivity({
+        category: "queue",
+        level: "info",
+        title: "Sent to review",
+        message: `${draft.title} is ready in the review queue.`,
+      });
+
       toast.success("Ready for review", {
         description: `${draft.title} is ready to publish from the Review tab.`,
         duration: 4000,
@@ -269,6 +365,7 @@ const Index = () => {
       enqueueReviewItem,
       automationSettings.autoApprove,
       handleApprovePublish,
+      recordActivity,
     ],
   );
 
@@ -322,6 +419,38 @@ const Index = () => {
         toast.info("Needs metadata", {
           description: `${pendingCount} recording${pendingCount === 1 ? "" : "s"} need title, speaker, or category before review.`,
         });
+        recordActivity({
+          category: "queue",
+          level: "warning",
+          title: "Metadata required",
+          message: `${pendingCount} ${pluralize(pendingCount, "recording")} moved to Needs Metadata.`,
+          notify: true,
+          notificationCategory: "review",
+          notificationTitle: "Review queue needs attention",
+          notificationDescription: `${pendingCount} ${pluralize(pendingCount, "recording")} need title, speaker, or category before review.`,
+        });
+      }
+
+      if (reviewCount > 0) {
+        recordActivity({
+          category: "queue",
+          level: "info",
+          title: "Sent to review",
+          message: `${reviewCount} ${pluralize(reviewCount, "recording")} added to the review queue.`,
+          notify: reviewCount > 0 && publishedCount === 0,
+          notificationCategory: "review",
+          notificationTitle: "Items waiting for review",
+          notificationDescription: `${reviewCount} ${pluralize(reviewCount, "recording")} ready for approval in the Review tab.`,
+        });
+      }
+
+      if (publishedCount > 0) {
+        recordActivity({
+          category: "publish",
+          level: "success",
+          title: "Auto-published from sources",
+          message: `${publishedCount} ${pluralize(publishedCount, "recording")} published automatically.`,
+        });
       }
 
       if (reviewCount === 0 && pendingCount === 0 && publishedCount === 0) {
@@ -335,6 +464,7 @@ const Index = () => {
       enqueueReviewItem,
       automationSettings.autoApprove,
       handleApprovePublish,
+      recordActivity,
     ],
   );
 
@@ -357,8 +487,8 @@ const Index = () => {
   );
   
   const unreadNotifications = useMemo(
-    () => notificationItems.filter(item => item.unread).length,
-    [notificationItems],
+    () => notifications.filter((item) => item.unread).length,
+    [notifications],
   );
   const canApprovePublish = publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
 
@@ -545,6 +675,12 @@ const Index = () => {
         toast.dismiss(loadingToast);
         
         const destName = item.destination === "cloudDrive" ? "Cloud Drive" : "Podcast";
+        recordActivity({
+          category: "publish",
+          level: "success",
+          title: "Retry successful",
+          message: `${item.title} republished to ${destName}.`,
+        });
         toast.success("Retry Successful", {
           description: `${item.title} was successfully republished to ${destName}.`,
           duration: 5000,
@@ -567,6 +703,16 @@ const Index = () => {
         toast.dismiss(loadingToast);
         
         const errorMsg = error instanceof Error ? error.message : "Unable to retry publishing.";
+        recordActivity({
+          category: "publish",
+          level: "error",
+          title: "Retry failed",
+          message: `${item.title}: ${errorMsg}`,
+          notify: true,
+          notificationCategory: "system",
+          notificationTitle: "Publish retry failed",
+          notificationDescription: `${item.title}: ${errorMsg}`,
+        });
         toast.error("Retry Failed", {
           description: `${item.title}: ${errorMsg}`,
           duration: 8000,
@@ -575,11 +721,8 @@ const Index = () => {
         setRetryingPublishId(null);
       }
     },
-    [cloudDriveConfig, podcastFeedConfig],
+    [cloudDriveConfig, podcastFeedConfig, recordActivity],
   );
-  const clearAllNotifications = useCallback(() => {
-    setNotificationItems([]);
-  }, []);
 
   return (
     <div className="min-h-screen relative">
@@ -678,10 +821,7 @@ const Index = () => {
 
           {showLogs && (
             <div className="mb-6 md:mb-7">
-              <div className="glass-card">
-                <h2 className="font-semibold text-foreground mb-2">Activity Logs</h2>
-                <p className="text-sm text-muted-foreground">Publish and scan activity logs will appear here.</p>
-              </div>
+              <LogsContent entries={activityLogs} onClearLogs={clearActivityLogs} />
             </div>
           )}
 
@@ -707,8 +847,8 @@ const Index = () => {
           {showNotifications && (
             <div className="mb-6 md:mb-7">
               <NotificationsContent
-                items={notificationItems}
-                onClearAll={clearAllNotifications}
+                items={notifications}
+                onMarkAllRead={markAllNotificationsRead}
               />
             </div>
           )}
