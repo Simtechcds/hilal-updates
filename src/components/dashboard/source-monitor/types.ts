@@ -28,13 +28,24 @@ export type ExistingAudioScanResult = {
     year?: string;
     date?: string;
     speaker?: string;
+    audioUrl?: string;
+    episodeId?: string;
   }>;
 };
+
+export type ExistingAudioMatchReason = "episode-id" | "date-speaker" | "date-category-name" | "name";
 
 export type ExistingMatchRecord = {
   variants: string[];
   dateToken?: string;
   speakerToken?: string;
+  categoryToken?: string;
+  episodeId?: string;
+};
+
+export type ExistingAudioMatchOutcome = {
+  matched: boolean;
+  reason?: ExistingAudioMatchReason;
 };
 
 export type LikelyLiveMasjidType = "Likely Adhan" | "Likely Salaah" | "Likely Program";

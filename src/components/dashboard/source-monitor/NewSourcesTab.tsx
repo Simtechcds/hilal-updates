@@ -21,6 +21,7 @@ import {
   sourceFilterTabs,
   sourceItemStateLabels,
   sourceItemStateStyles,
+  sourceMatchReasonLabels,
   statusBannerStyles,
   transportStyles,
 } from "./constants";
@@ -512,6 +513,11 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                                 {item.state && (
                                   <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", sourceItemStateStyles[item.state])}>
                                     {sourceItemStateLabels[item.state]}
+                                  </span>
+                                )}
+                                {item.state === "duplicate" && item.matchReason && (
+                                  <span className="rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                    {sourceMatchReasonLabels[item.matchReason]}
                                   </span>
                                 )}
                                 {isQueuedInPending && (

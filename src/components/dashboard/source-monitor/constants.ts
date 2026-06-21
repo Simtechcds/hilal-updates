@@ -48,23 +48,30 @@ export const sourceItemStateLabels: Record<NonNullable<SourceScanItem["state"]>,
   duplicate: "Exists",
 };
 
+export const sourceMatchReasonLabels: Record<NonNullable<SourceScanItem["matchReason"]>, string> = {
+  "episode-id": "matched by episode link",
+  "date-speaker": "matched by date + speaker",
+  "date-category-name": "matched by date + title",
+  name: "matched by title",
+};
+
 export const sourceFilterTabs = [
-  { id: "all", label: "All" },
   { id: "masjid-site", label: "Masjid Site" },
   { id: "mega-drive", label: "MEGA" },
   { id: "livemasjid", label: "Live Masjid" },
   { id: "mixlr", label: "Mixlr" },
+  { id: "all", label: "All" },
 ] as const;
 
 export const existingFilterTabs = [
-  { id: "all", label: "All" },
-  { id: "csv", label: "Sheet (CSV)" },
   { id: "rss", label: "Podcast (RSS)" },
+  { id: "csv", label: "Sheet (CSV)" },
+  { id: "all", label: "All" },
 ] as const;
 
 export const MEGA_SECTION_PRIORITY = ["Morning", "Jumuah", "Shubguzari", "Special", "Jalsa"] as const;
 
-export const EXISTING_AUDIO_CSV_DEFAULT_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQR9ZV9N6lvadIblIT0i0-PE_p5NxEzggBmzmkEEpgjnHkh-9NfX2obhZ9hUMlATxybubAqzIPtoiTk/pub?gid=704889911&single=true&output=csv";
+export const EXISTING_AUDIO_CSV_DEFAULT_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQR9ZV9N6lvadIblIT0i0-PE_p5NxEzggBmzmkEEpgjnHkh-9NfX2obhZ9hUMlATxybubAqzIPtoiTk/pub?gid=1613549424&single=true&output=csv";
 export const LOOKBACK_OPTIONS = Array.from({ length: 15 }, (_, index) => String(index + 1));
 export const LIVE_MASJID_DAY_OPTIONS = Array.from({ length: 7 }, (_, index) => String(index + 1));
 export const MASJID_SITE_DAY_OPTIONS = Array.from({ length: 10 }, (_, index) => String(index + 1));
@@ -96,6 +103,31 @@ export const DATE_MONTH_INDEX: Record<string, number> = {
 };
 export const LIKELY_LIVE_MASJID_TYPES = ["Likely Adhan", "Likely Salaah", "Likely Program"] as const;
 export const MASJID_SITE_SECTION_LABELS = MASJID_SITE_SOURCE_CONFIG.pages.map((page) => page.label);
+export const RSS_FEED_TABS = [
+  { id: "morning", label: "Morning" },
+  { id: "jumuah", label: "Jumuah" },
+  { id: "special", label: "Special" },
+  { id: "nikah", label: "Nikah" },
+  { id: "shubguzari", label: "Shubguzari" },
+  { id: "ramadaan", label: "Ramadaan" },
+  { id: "other", label: "Other" },
+] as const;
+
+export type RssFeedTabId = (typeof RSS_FEED_TABS)[number]["id"];
+
+export const CSV_CATEGORY_TABS = [
+  { id: "morning", label: "Morning" },
+  { id: "jumuah", label: "Jumuah" },
+  { id: "special", label: "Special" },
+  { id: "nikah", label: "Nikah" },
+  { id: "shubguzari", label: "Shubguzari" },
+  { id: "ramadaan", label: "Ramadaan" },
+  { id: "jalsa", label: "Jalsa" },
+  { id: "other", label: "Other" },
+] as const;
+
+export type CsvCategoryTabId = (typeof CSV_CATEGORY_TABS)[number]["id"];
+
 export const DEFAULT_RSS_FEEDS = [
   { id: "morning-program", category: "Morning Program", url: "https://feeds.captivate.fm/morning-program/", enabled: true },
   { id: "jumuah", category: "Jumuah", url: "https://feeds.captivate.fm/jumuah/", enabled: true },

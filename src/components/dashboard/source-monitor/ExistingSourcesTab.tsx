@@ -1,4 +1,4 @@
-import { CheckCircle, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CheckCircle, Loader2, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -7,17 +7,22 @@ import { TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import {
+  CSV_CATEGORY_TABS,
   LOOKBACK_OPTIONS,
+  RSS_FEED_TABS,
   clearPreviewButtonClass,
   existingAudioResultStyles,
   existingFilterTabs,
   neutralSlateButtonClass,
   statusBannerStyles,
 } from "./constants";
+import { CsvCategoryTabBar } from "./CsvCategoryTabBar";
+import { ExistingRssFeedRow } from "./ExistingRssFeedRow";
 import { ExistingSourceCard } from "./ExistingSourceCard";
 import { FilterTabs } from "./FilterTabs";
+import { RssFeedTabBar } from "./RssFeedTabBar";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
-import { formatDateBadge, isCustomExistingAudioFeed } from "./utils";
+import { formatDateBadge } from "./utils";
 
 type ExistingSourcesTabProps = {
   vm: SourceMonitorViewModel;
@@ -47,12 +52,19 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
     existingRssPreviewCount,
     existingAudioLookback,
     setExistingAudioLookback,
-    existingAudioFeeds,
     existingAudioResultsById,
     toggleExistingAudioFeed,
     updateExistingAudioFeed,
     removeExistingAudioFeed,
     clearRssExistingAudioResult,
+    selectedRssFeedTab,
+    setSelectedRssFeedTab,
+    getRssFeedTabCounts,
+    visibleRssFeedsForTab,
+    selectedCsvCategoryTab,
+    setSelectedCsvCategoryTab,
+    getCsvCategoryTabCount,
+    visibleCsvItemsForTab,
   } = vm;
 
   return (
@@ -182,36 +194,56 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                       </div>
 
                       {csvExistingAudioResult.items.length > 0 && (
-                        <div className="mt-3 space-y-2">
-                          {csvExistingAudioResult.items.map((item) => (
-                            <div
-                              key={`csv-${item.category ?? "item"}-${item.topic ?? "topic"}-${item.year ?? "year"}-${item.date ?? "date"}-${item.title}`}
-                              className="rounded-xl border border-border/40 bg-background/80 px-3 py-2 text-sm text-foreground"
-                            >
-                              <div className="flex flex-wrap items-center gap-2">
-                                {item.category && (
-                                  <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
-                                    {item.category}
-                                  </span>
-                                )}
-                                {item.year && (
-                                  <span className="rounded-full border border-pink-500/30 bg-pink-500/10 px-2.5 py-1 text-[11px] font-medium text-pink-600">
-                                    {item.year}
-                                  </span>
-                                )}
-                                {item.date && (
-                                  <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
-                                    {item.date}
-                                  </span>
-                                )}
-                                {(item.topic || item.title) && (
-                                  <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
-                                    {item.topic || item.title}
-                                  </span>
-                                )}
+                        <div className="mt-4">
+                          <CsvCategoryTabBar
+                            tabs={CSV_CATEGORY_TABS}
+                            activeTab={selectedCsvCategoryTab}
+                            onChange={setSelectedCsvCategoryTab}
+                            getCount={getCsvCategoryTabCount}
+                          />
+
+                          {getCsvCategoryTabCount(selectedCsvCategoryTab) > visibleCsvItemsForTab.length && (
+                            <p className="mt-3 text-xs text-muted-foreground">
+                              Showing latest {visibleCsvItemsForTab.length} of {getCsvCategoryTabCount(selectedCsvCategoryTab)} rows in this category.
+                            </p>
+                          )}
+
+                          <div className="mt-3 space-y-2">
+                            {visibleCsvItemsForTab.map((item) => (
+                              <div
+                                key={`csv-${item.category ?? "item"}-${item.topic ?? "topic"}-${item.year ?? "year"}-${item.date ?? "date"}-${item.title}`}
+                                className="rounded-xl border border-border/40 bg-background/80 px-3 py-2 text-sm text-foreground"
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {item.category && (
+                                    <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
+                                      {item.category}
+                                    </span>
+                                  )}
+                                  {item.year && (
+                                    <span className="rounded-full border border-pink-500/30 bg-pink-500/10 px-2.5 py-1 text-[11px] font-medium text-pink-600">
+                                      {item.year}
+                                    </span>
+                                  )}
+                                  {item.date && (
+                                    <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
+                                      {formatDateBadge(item.date) ?? item.date}
+                                    </span>
+                                  )}
+                                  {(item.topic || item.title) && (
+                                    <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                                      {item.topic || item.title}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
+                            {visibleCsvItemsForTab.length === 0 && (
+                              <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                                No CSV rows in this category tab.
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -239,7 +271,9 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-medium text-foreground">RSS Feeds Podcasts</p>
-                  <p className="text-xs text-muted-foreground">Turn feed categories on or off for existing-audio checks.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Switch tabs to manage Morning, Jumuah, Shubguzari, Ramadaan, and other podcast feeds.
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
                   <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
@@ -264,155 +298,38 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                   </Select>
                 </div>
                 </div>
+
+                <div className="mt-4">
+                  <RssFeedTabBar
+                    tabs={RSS_FEED_TABS}
+                    activeTab={selectedRssFeedTab}
+                    onChange={setSelectedRssFeedTab}
+                    getCounts={getRssFeedTabCounts}
+                  />
+                </div>
+
                 <div className="mt-3 space-y-2">
-                {existingAudioFeeds.map((feed) => (
-                  <div
+                {visibleRssFeedsForTab.map((feed) => (
+                  <ExistingRssFeedRow
                     key={feed.id}
-                    className={cn(
-                      "rounded-2xl border px-3 py-3 transition-all",
-                      feed.enabled ? "border-border/60 bg-background/60" : "border-slate-400/50 bg-slate-100/60",
-                    )}
-                  >
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          {editingExistingSources ? (
-                            <Input
-                              value={feed.category}
-                              onChange={(event) => updateExistingAudioFeed(feed.id, "category", event.target.value)}
-                              className={cn(
-                                "h-10 rounded-xl sm:min-w-[220px]",
-                                feed.enabled
-                                  ? "border-green-700/30 bg-green-700/10 text-green-800"
-                                  : "border-slate-400/50 bg-slate-200 text-slate-700"
-                              )}
-                              disabled={!editingExistingSources}
-                            />
-                          ) : (
-                            <div
-                              className={cn(
-                                "inline-flex h-10 max-w-full items-center rounded-xl px-3 text-sm font-medium",
-                                feed.enabled
-                                  ? "border border-green-700/30 bg-green-700/10 text-green-800"
-                                  : "border border-slate-500/40 bg-slate-200 text-slate-700",
-                              )}
-                            >
-                              {feed.category}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          {editingExistingSources && isCustomExistingAudioFeed(feed.id) && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className={cn("h-9 w-9 rounded-lg", neutralSlateButtonClass)}
-                              onClick={() => removeExistingAudioFeed(feed.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {feed.enabled && existingAudioResultsById.get(feed.id) && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className={cn("rounded-lg", clearPreviewButtonClass)}
-                              onClick={() => clearRssExistingAudioResult(feed.id)}
-                            >
-                              Clear
-                            </Button>
-                          )}
-                          <Switch
-                            checked={feed.enabled}
-                            onCheckedChange={(enabled) => toggleExistingAudioFeed(feed.id, enabled)}
-                            className="data-[state=checked]:bg-primary"
-                          />
-                        </div>
-                      </div>
-
-                      {editingExistingSources ? (
-                        <Input
-                          value={feed.url}
-                          onChange={(event) => updateExistingAudioFeed(feed.id, "url", event.target.value)}
-                          className={cn(
-                            "h-10 rounded-xl",
-                            feed.enabled
-                              ? "border-border/60 bg-background"
-                              : "border-slate-400/50 bg-slate-100 text-slate-600"
-                          )}
-                          disabled={!editingExistingSources}
-                        />
-                      ) : (
-                        <div
-                          className={cn(
-                            "rounded-xl border px-3 py-2 text-sm break-all",
-                            feed.enabled
-                              ? "border-border/50 bg-background/80 text-muted-foreground"
-                              : "border-slate-400/50 bg-slate-100 text-slate-600"
-                          )}
-                        >
-                          {feed.url}
-                        </div>
-                      )}
-                    </div>
-
-                    {feed.enabled ? (
-                      existingAudioResultsById.get(feed.id) ? (
-                        <div className={cn("mt-3 rounded-2xl border p-3", existingAudioResultStyles[existingAudioResultsById.get(feed.id)!.status])}>
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium uppercase">
-                                  RSS
-                                </span>
-                              </div>
-                              <p className="mt-1 text-sm">{existingAudioResultsById.get(feed.id)!.message}</p>
-                            </div>
-                            <span className="break-all text-xs opacity-80 sm:max-w-[55%]">{feed.url.replace(/^https?:\/\//, "")}</span>
-                          </div>
-
-                          {existingAudioResultsById.get(feed.id)!.items.length > 0 && (
-                            <div className="mt-3 space-y-2">
-                              {existingAudioResultsById.get(feed.id)!.items.map((item) => (
-                                <div
-                                  key={`${feed.id}-${item.category ?? "item"}-${item.title}`}
-                                  className="rounded-xl border border-border/40 bg-background/80 px-3 py-2 text-sm text-foreground"
-                                >
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    {item.category && (
-                                      <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
-                                        {item.category}
-                                      </span>
-                                    )}
-                                    {item.date && (
-                                      <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-600">
-                                        {formatDateBadge(item.date)}
-                                      </span>
-                                    )}
-                                    <span>{item.title}</span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="mt-3 rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
-                          Scan Existing to preview the latest RSS items for this feed.
-                        </div>
-                      )
-                    ) : (
-                      <div className="mt-3 rounded-2xl border border-slate-400/40 bg-slate-100/80 px-3 py-3 text-sm text-slate-600">
-                        This feed is off. Turn it on to show the URL and RSS preview.
-                      </div>
-                    )}
-                  </div>
+                    feed={feed}
+                    result={existingAudioResultsById.get(feed.id)}
+                    editingExistingSources={editingExistingSources}
+                    onUpdateFeed={updateExistingAudioFeed}
+                    onToggleFeed={toggleExistingAudioFeed}
+                    onRemoveFeed={removeExistingAudioFeed}
+                    onClearResult={clearRssExistingAudioResult}
+                  />
                 ))}
-                {!existingAudioFeeds.some(feed => existingAudioResultsById.get(feed.id)) && (
+                {visibleRssFeedsForTab.length === 0 && (
                   <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
-                    Scan Existing to preview the latest RSS items for enabled feeds.
+                    No RSS feeds in this tab yet. Use Add RSS Feed or Edit URLs to configure one.
+                  </div>
+                )}
+                {visibleRssFeedsForTab.some((feed) => feed.enabled) &&
+                  !visibleRssFeedsForTab.some((feed) => existingAudioResultsById.get(feed.id)) && (
+                  <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                    Scan Existing to preview the latest RSS items for enabled feeds in this tab.
                   </div>
                 )}
                 </div>

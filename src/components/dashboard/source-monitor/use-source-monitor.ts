@@ -4,10 +4,14 @@ import { DASHBOARD_SOURCES, scanConfiguredAudioSources } from "@/lib/audio-sourc
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
 import type { AudioItem, Source } from "@/types/dashboard";
 import {
+  CSV_CATEGORY_TABS,
   DEFAULT_RSS_FEEDS,
   EXISTING_AUDIO_CSV_DEFAULT_URL,
   MASJID_SITE_SECTION_LABELS,
   MEGA_SECTION_PRIORITY,
+  RSS_FEED_TABS,
+  type CsvCategoryTabId,
+  type RssFeedTabId,
 } from "./constants";
 import type {
   ExistingAudioScanResult,
@@ -17,19 +21,24 @@ import type {
   SourcePreviewItem,
 } from "./types";
 import {
-  buildExistingMatchRecords,
+  buildExistingAudioReference,
   formatDateBadge,
   formatScanTimestamp,
+  getCsvCategoryTab,
   getCsvPreviewItems,
   getMasjidSiteRecordedDate,
   getMasjidSiteSection,
   getMegaSection,
+  getRssFeedTab,
+  getExistingAudioMatch,
   getRssPreviewItems,
-  hasExistingAudioMatch,
+  getSourceScanItemDateToken,
   isValidHttpUrl,
   normalizeDateForMatch,
   sortItemsByRecordedDateDesc,
 } from "./utils";
+
+const REVIEW_READY_PROVIDERS = new Set<Source["provider"]>(["masjid-site", "mega-drive", "mixlr"]);
 
 export function useSourceMonitor({
   onSendToReview,
@@ -44,10 +53,10 @@ export function useSourceMonitor({
   const [isScanning, setIsScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
-  const [activeSourceTab, setActiveSourceTab] = useState(sourceView === "existing" ? "existing" : "new");
+  const [activeSourceTab, setActiveSourceTab] = useState(sourceView === "existing" ? "existing" : "review");
 
   useEffect(() => {
-    setActiveSourceTab(sourceView === "existing" ? "existing" : "new");
+    setActiveSourceTab(sourceView === "existing" ? "existing" : "review");
   }, [sourceView]);
   const [editingExistingSources, setEditingExistingSources] = useState(false);
   const [isExistingAudioScanning, setIsExistingAudioScanning] = useState(false);
@@ -58,6 +67,8 @@ export function useSourceMonitor({
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
   const [existingAudioLookback, setExistingAudioLookback] = useState("15");
   const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
+  const [selectedRssFeedTab, setSelectedRssFeedTab] = useState<RssFeedTabId>("morning");
+  const [selectedCsvCategoryTab, setSelectedCsvCategoryTab] = useState<CsvCategoryTabId>("morning");
   const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Fajr");
   const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("5");
   const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
@@ -70,18 +81,25 @@ export function useSourceMonitor({
   const [megaItemLimit, setMegaItemLimit] = useState("5");
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
-  const existingMatchRecords = useMemo(
-    () => buildExistingMatchRecords(existingAudioResults),
+  const existingAudioReference = useMemo(
+    () => buildExistingAudioReference(existingAudioResults),
     [existingAudioResults],
   );
+  const existingMatchRecords = existingAudioReference.matchRecords;
+  const existingCsvLatestDate = existingAudioReference.latestCsvDate;
   const matchedScanResults = useMemo(
     () =>
       scanResults.map((result) => ({
         ...result,
-        items: result.items.map((item) => ({
-          ...item,
-          state: hasExistingAudioMatch(item, existingMatchRecords) ? "duplicate" as const : "new" as const,
-        })),
+        items: result.items.map((item) => {
+          const matchOutcome = getExistingAudioMatch(item, existingMatchRecords);
+
+          return {
+            ...item,
+            state: matchOutcome.matched ? "duplicate" as const : "new" as const,
+            matchReason: matchOutcome.reason,
+          };
+        }),
       })),
     [existingMatchRecords, scanResults],
   );
@@ -293,6 +311,36 @@ export function useSourceMonitor({
     () => new Set(queuedItemIds.map(id => String(id))),
     [queuedItemIds],
   );
+  const reviewScanResults = useMemo(
+    () =>
+      matchedScanResults
+        .filter((result) => REVIEW_READY_PROVIDERS.has(result.provider))
+        .map((result) => ({
+          ...result,
+          items: result.items.filter((item) => {
+            const queueId = `${result.provider}:${item.id}`;
+            return item.state === "new" && !queuedPipelineItemIds.has(queueId);
+          }),
+        }))
+        .filter((result) => result.items.length > 0),
+    [matchedScanResults, queuedPipelineItemIds],
+  );
+  const getReviewDateReference = useCallback(
+    (item: SourceScanItem) => {
+      const itemDate = getSourceScanItemDateToken(item);
+
+      if (!itemDate || !existingCsvLatestDate) {
+        return undefined;
+      }
+
+      return itemDate <= existingCsvLatestDate ? "before-csv-ref" as const : "after-csv-ref" as const;
+    },
+    [existingCsvLatestDate],
+  );
+  const reviewTotalItems = useMemo(
+    () => reviewScanResults.reduce((total, result) => total + result.items.length, 0),
+    [reviewScanResults],
+  );
   const selectableNewItems = useMemo(
     () =>
       displayScanResults.flatMap((result) =>
@@ -316,6 +364,17 @@ export function useSourceMonitor({
   const queueableNewItems = useMemo(
     () => selectableNewItems.filter(entry => !queuedPipelineItemIds.has(entry.queueId)),
     [queuedPipelineItemIds, selectableNewItems],
+  );
+  const reviewQueueableItems = useMemo(
+    () =>
+      reviewScanResults.flatMap((result) =>
+        result.items.map((item) => ({
+          queueId: `${result.provider}:${item.id}`,
+          result,
+          item,
+        })),
+      ),
+    [reviewScanResults],
   );
 
   const runScan = useCallback(async () => {
@@ -391,6 +450,9 @@ export function useSourceMonitor({
         .filter(queueId => !queuedPipelineItemIds.has(queueId)),
     );
   };
+  const selectAllReviewItems = () => {
+    setSelectedQueueIds(reviewQueueableItems.map(entry => entry.queueId));
+  };
   const clearSelectedNewItems = () => {
     setSelectedQueueIds([]);
   };
@@ -446,6 +508,7 @@ export function useSourceMonitor({
         enabled: true,
       },
     ]);
+    setSelectedRssFeedTab("other");
     setEditingExistingSources(true);
   };
 
@@ -673,6 +736,77 @@ export function useSourceMonitor({
   );
   const existingRssResultCount = enabledExistingFeeds.filter((feed) => existingAudioResultsById.has(feed.id)).length;
 
+  const rssFeedTabCounts = useMemo(() => {
+    const counts = new Map<RssFeedTabId, { total: number; enabled: number }>();
+
+    RSS_FEED_TABS.forEach((tab) => counts.set(tab.id, { total: 0, enabled: 0 }));
+    existingAudioFeeds.forEach((feed) => {
+      const tabId = getRssFeedTab(feed);
+      const current = counts.get(tabId) ?? { total: 0, enabled: 0 };
+      counts.set(tabId, {
+        total: current.total + 1,
+        enabled: current.enabled + (feed.enabled ? 1 : 0),
+      });
+    });
+
+    return counts;
+  }, [existingAudioFeeds]);
+
+  const getRssFeedTabCounts = (tabId: RssFeedTabId) =>
+    rssFeedTabCounts.get(tabId) ?? { total: 0, enabled: 0 };
+
+  const visibleRssFeedsForTab = useMemo(
+    () => existingAudioFeeds.filter((feed) => getRssFeedTab(feed) === selectedRssFeedTab),
+    [existingAudioFeeds, selectedRssFeedTab],
+  );
+
+  useEffect(() => {
+    if ((rssFeedTabCounts.get(selectedRssFeedTab)?.total ?? 0) > 0) {
+      return;
+    }
+
+    const nextTab = RSS_FEED_TABS.find((tab) => (rssFeedTabCounts.get(tab.id)?.total ?? 0) > 0);
+
+    if (nextTab) {
+      setSelectedRssFeedTab(nextTab.id);
+    }
+  }, [rssFeedTabCounts, selectedRssFeedTab]);
+
+  const csvCategoryTabCounts = useMemo(() => {
+    const counts = new Map<CsvCategoryTabId, number>();
+
+    CSV_CATEGORY_TABS.forEach((tab) => counts.set(tab.id, 0));
+    (csvExistingAudioResult?.items ?? []).forEach((item) => {
+      const tabId = getCsvCategoryTab(item.category);
+      counts.set(tabId, (counts.get(tabId) ?? 0) + 1);
+    });
+
+    return counts;
+  }, [csvExistingAudioResult?.items]);
+
+  const getCsvCategoryTabCount = (tabId: CsvCategoryTabId) => csvCategoryTabCounts.get(tabId) ?? 0;
+
+  const visibleCsvItemsForTab = useMemo(
+    () =>
+      (csvExistingAudioResult?.items ?? [])
+        .filter((item) => getCsvCategoryTab(item.category) === selectedCsvCategoryTab)
+        .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""))
+        .slice(0, 60),
+    [csvExistingAudioResult?.items, selectedCsvCategoryTab],
+  );
+
+  useEffect(() => {
+    if ((csvCategoryTabCounts.get(selectedCsvCategoryTab) ?? 0) > 0) {
+      return;
+    }
+
+    const nextTab = CSV_CATEGORY_TABS.find((tab) => (csvCategoryTabCounts.get(tab.id) ?? 0) > 0);
+
+    if (nextTab) {
+      setSelectedCsvCategoryTab(nextTab.id);
+    }
+  }, [csvCategoryTabCounts, selectedCsvCategoryTab]);
+
   useEffect(() => {
     if (!onScanSnapshotChange) {
       return;
@@ -786,17 +920,23 @@ export function useSourceMonitor({
     newSourceFilter,
     setNewSourceFilter,
     displayScanResults,
+    reviewScanResults,
+    existingCsvLatestDate,
+    getReviewDateReference,
     matchedScanResults,
     visibleNewSources,
     scanResultsByProvider,
     totalScanItems,
+    reviewTotalItems,
     selectedQueueIds,
     selectedQueueIdSet,
     hasSelectedQueueItems,
     queueableNewItems,
+    reviewQueueableItems,
     queuedPipelineItemIds,
     toggleQueueSelection,
     selectAllNewItems,
+    selectAllReviewItems,
     clearSelectedNewItems,
     sendSelectedToReview,
     openSourcePreview,
@@ -855,6 +995,15 @@ export function useSourceMonitor({
     updateExistingAudioFeed,
     removeExistingAudioFeed,
     clearRssExistingAudioResult,
+    selectedRssFeedTab,
+    setSelectedRssFeedTab,
+    rssFeedTabCounts,
+    getRssFeedTabCounts,
+    visibleRssFeedsForTab,
+    selectedCsvCategoryTab,
+    setSelectedCsvCategoryTab,
+    getCsvCategoryTabCount,
+    visibleCsvItemsForTab,
   };
 }
 
