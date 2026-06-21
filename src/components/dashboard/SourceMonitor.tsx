@@ -197,8 +197,6 @@ type FilterTab = {
   label: string;
 };
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 const FilterTabs = ({
   tabs,
   activeTab,
@@ -355,10 +353,14 @@ const masjidSiteFilterButtonStyles = {
 
 const isCustomExistingAudioFeed = (feedId: string) => feedId.startsWith("custom-feed-");
 
+import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+
 type SourceMonitorProps = {
   onSendToReview?: (items: AudioItem[]) => void | Promise<void>;
   queuedItemIds?: string[];
   sourceView?: "new" | "existing";
+  onScanSnapshotChange?: (snapshot: SourceScanSnapshot) => void;
+  onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };
 
 const isValidHttpUrl = (value: string) => {
@@ -767,7 +769,13 @@ const getRssPreviewItems = (content: string, lookback: number) => {
     .slice(0, lookback);
 };
 
-export const SourceMonitor = ({ onSendToReview, queuedItemIds = [], sourceView = "new" }: SourceMonitorProps) => {
+export const SourceMonitor = ({
+  onSendToReview,
+  queuedItemIds = [],
+  sourceView = "new",
+  onScanSnapshotChange,
+  onRegisterRunScan,
+}: SourceMonitorProps) => {
   const hasAutoScannedExistingRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -1062,7 +1070,7 @@ export const SourceMonitor = ({ onSendToReview, queuedItemIds = [], sourceView =
       setIsScanning(true);
       setScanError(null);
       setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
-      const [results] = await Promise.all([scanConfiguredAudioSources({ limit: 30, liveMasjidLimit: 80 }), wait(900)]);
+      const results = await scanConfiguredAudioSources({ limit: 30, liveMasjidLimit: 80 });
       setScanResults(results);
       const completedAt = new Date();
       const formattedCompletedAt = formatScanTimestamp(completedAt.toISOString());
@@ -1412,6 +1420,46 @@ export const SourceMonitor = ({ onSendToReview, queuedItemIds = [], sourceView =
     0,
   );
   const existingRssResultCount = enabledExistingFeeds.filter((feed) => existingAudioResultsById.has(feed.id)).length;
+
+  useEffect(() => {
+    if (!onScanSnapshotChange) {
+      return;
+    }
+
+    const existingMatchCounts: Record<string, number> = {};
+    let newSourceCount = 0;
+
+    matchedScanResults.forEach((result) => {
+      const duplicateCount = result.items.filter((item) => item.state === "duplicate").length;
+      const newCount = result.items.filter((item) => item.state === "new").length;
+      existingMatchCounts[result.provider] = duplicateCount;
+      newSourceCount += newCount;
+    });
+
+    onScanSnapshotChange({
+      scanResults: matchedScanResults,
+      lastScanLabel,
+      existingMatchCounts,
+      newSourceCount,
+      csvItemCount: csvExistingAudioResult?.items.length ?? 0,
+      rssItemCount: existingRssPreviewCount,
+      enabledRssFeedCount: enabledExistingFeeds.length,
+      isScanning,
+    });
+  }, [
+    csvExistingAudioResult?.items.length,
+    enabledExistingFeeds.length,
+    existingRssPreviewCount,
+    isScanning,
+    lastScanLabel,
+    matchedScanResults,
+    onScanSnapshotChange,
+  ]);
+
+  useEffect(() => {
+    onRegisterRunScan?.(runScan);
+  }, [onRegisterRunScan, runScan]);
+
   const existingSummaryCards = useMemo(
     () => [
       {

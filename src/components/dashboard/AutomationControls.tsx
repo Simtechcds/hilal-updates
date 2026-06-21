@@ -1,4 +1,4 @@
-import { RefreshCw, Pause, FileText, Power, Clock } from "lucide-react";
+import { RefreshCw, Pause, Play, FileText, Power, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,43 +11,46 @@ import type { AutomationSettings } from "@/lib/automation-settings";
 type AutomationControlsProps = {
   settings: AutomationSettings;
   onChange: (settings: AutomationSettings) => void;
+  onScanNow?: () => void;
+  onTogglePause?: () => void;
+  onOpenLogs?: () => void;
+  isScanning?: boolean;
+  scanPaused?: boolean;
+  nextScanAt?: number | null;
 };
 
-export const AutomationControls = ({ settings, onChange }: AutomationControlsProps) => {
+export const AutomationControls = ({
+  settings,
+  onChange,
+  onScanNow,
+  onTogglePause,
+  onOpenLogs,
+  isScanning = false,
+  scanPaused = false,
+  nextScanAt = null,
+}: AutomationControlsProps) => {
   const [countdown, setCountdown] = useState<number | null>(null);
   const isScanDisabled = settings.scanInterval === "disabled";
-  
-  // Next-scan countdown timer
+
   useEffect(() => {
-    if (isScanDisabled) {
+    if (isScanDisabled || scanPaused || !nextScanAt) {
       setCountdown(null);
       return;
     }
 
-    const intervalMinutes = parseInt(settings.scanInterval);
-    const intervalMs = intervalMinutes * 60 * 1000;
-    let remaining = intervalMs;
-
-    setCountdown(remaining);
-
-    const timer = setInterval(() => {
-      remaining -= 1000;
-      if (remaining <= 0) {
-        remaining = intervalMs; // Reset countdown
-      }
-      setCountdown(remaining);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [settings.scanInterval, isScanDisabled]);
+    const tick = () => setCountdown(Math.max(0, nextScanAt - Date.now()));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [isScanDisabled, nextScanAt, scanPaused]);
 
   const formatCountdown = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
   };
-  
+
   return (
     <div className="glass-card">
       <div className="flex items-center gap-2 mb-4 sm:mb-5">
@@ -55,10 +58,15 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
           <Power className="h-4 w-4 text-primary" />
         </div>
         <h2 className="text-base sm:text-lg font-semibold text-foreground">Automation Controls</h2>
-        {!isScanDisabled && countdown !== null && (
+        {!isScanDisabled && !scanPaused && countdown !== null && (
           <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20">
             <Clock className="h-3.5 w-3.5 text-primary" />
             <span className="text-xs font-semibold text-primary">Next scan: {formatCountdown(countdown)}</span>
+          </div>
+        )}
+        {scanPaused && !isScanDisabled && (
+          <div className="ml-auto px-3 py-1.5 rounded-full bg-amber-100 border border-amber-300/60">
+            <span className="text-xs font-semibold text-amber-800">Scans paused</span>
           </div>
         )}
         {isScanDisabled && (
@@ -67,11 +75,9 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
           </div>
         )}
       </div>
-      
+
       <div className="flex flex-col gap-3 sm:gap-4">
-        {/* Toggle Cards Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* Auto-Process Card */}
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-primary/5", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
               <p className="text-sm font-medium text-foreground">Auto-Process</p>
@@ -82,8 +88,7 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
               onCheckedChange={(checked) => onChange({ ...settings, autoProcess: checked })}
             />
           </div>
-          
-          {/* Auto-Approve Card */}
+
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-secondary/50", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
               <p className="text-sm font-medium text-foreground">Auto-Approve</p>
@@ -95,10 +100,8 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
             />
           </div>
         </div>
-        
-        {/* Bottom Row - Scan Interval and Actions */}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_auto] gap-3">
-          {/* Scan Interval Card */}
           <div className={cn("flex flex-col justify-center p-3 sm:p-4 rounded-2xl bg-secondary/30", GLASS_BORDER)}>
             <p className="text-sm font-medium text-foreground mb-2">Auto-Scan Interval</p>
             <Select
@@ -127,19 +130,31 @@ export const AutomationControls = ({ settings, onChange }: AutomationControlsPro
               </SelectContent>
             </Select>
           </div>
-          
-          {/* Action Buttons Card */}
+
           <div className={cn("flex flex-col gap-2 p-3 sm:p-4 rounded-2xl bg-secondary/30", GLASS_BORDER)}>
-            <Button className={cn("rounded-xl gap-2 h-11 sm:h-12 text-sm sm:text-base font-medium w-full", BUTTON_STYLES.polishedPrimary)}>
-              <RefreshCw className="h-4 w-4" />
-              Scan Now
+            <Button
+              className={cn("rounded-xl gap-2 h-11 sm:h-12 text-sm sm:text-base font-medium w-full", BUTTON_STYLES.polishedPrimary)}
+              onClick={onScanNow}
+              disabled={isScanning}
+            >
+              <RefreshCw className={cn("h-4 w-4", isScanning && "animate-spin")} />
+              {isScanning ? "Scanning..." : "Scan Now"}
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-pink-500/30 bg-pink-500/10 text-pink-600 hover:bg-pink-500/20 hover:text-pink-700">
-                <Pause className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline">Pause</span>
+              <Button
+                variant="outline"
+                className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-pink-500/30 bg-pink-500/10 text-pink-600 hover:bg-pink-500/20 hover:text-pink-700"
+                onClick={onTogglePause}
+                disabled={isScanDisabled}
+              >
+                {scanPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                <span className="hidden xs:inline">{scanPaused ? "Resume" : "Pause"}</span>
               </Button>
-              <Button variant="outline" className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 hover:text-blue-800">
+              <Button
+                variant="outline"
+                className="rounded-xl gap-2 flex-1 h-9 text-xs sm:text-sm border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 hover:text-blue-800"
+                onClick={onOpenLogs}
+              >
                 <FileText className="h-3.5 w-3.5" />
                 <span className="hidden xs:inline">Logs</span>
               </Button>

@@ -14,6 +14,7 @@ import { NotificationsContent } from "@/components/dashboard/NotificationsConten
 import { HelpContent } from "@/components/dashboard/HelpContent";
 import { PAGE_TITLES, DEFAULT_NOTIFICATIONS } from "@/config/page-config";
 import { usePendingItems } from "@/hooks/use-pending-items";
+import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
 import {
   buildMetadataFromAudioItem,
   buildReviewQueueItem,
@@ -22,6 +23,9 @@ import {
   reviewMetadataFromDraft,
   type ReviewQueueItem,
 } from "@/lib/queue-workflow";
+import { persistReviewQueue, readReviewQueue } from "@/lib/review-queue";
+import { emptySourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
   defaultCloudDriveConfig,
@@ -60,7 +64,8 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
-  const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>([]);
+  const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>(() => readReviewQueue());
+  const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(emptySourceScanSnapshot);
   const [notificationItems, setNotificationItems] = useState(DEFAULT_NOTIFICATIONS);
   const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
@@ -72,6 +77,25 @@ const Index = () => {
   );
   const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
   const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
+
+  const {
+    registerRunScan,
+    triggerScanNow,
+    scanPaused,
+    toggleScanPaused,
+    nextScanAt,
+  } = useSourceScanScheduler({
+    scanInterval: automationSettings.scanInterval,
+    isScanning: scanSnapshot.isScanning,
+  });
+
+  const handleScanSnapshotChange = useCallback((snapshot: SourceScanSnapshot) => {
+    setScanSnapshot(snapshot);
+  }, []);
+
+  useEffect(() => {
+    persistReviewQueue(reviewItems);
+  }, [reviewItems]);
 
   useEffect(() => {
     setPublishDestinations(readPublishDestinationSettings());
@@ -576,6 +600,10 @@ const Index = () => {
         activeTab={activeTab} 
         onTabChange={(tab) => setActiveTab(tab as TabId)} 
         counts={counts}
+        sourceBadges={{
+          newSources: scanSnapshot.newSourceCount,
+          existingSources: scanSnapshot.csvItemCount + scanSnapshot.rssItemCount,
+        }}
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
         notificationCount={unreadNotifications}
@@ -605,6 +633,12 @@ const Index = () => {
                 }}
                 automationSettings={automationSettings}
                 onAutomationChange={handleAutomationSettingsChange}
+                scanResults={scanSnapshot.scanResults}
+                existingMatchCounts={scanSnapshot.existingMatchCounts}
+                lastScanLabel={scanSnapshot.lastScanLabel}
+                csvItemCount={scanSnapshot.csvItemCount}
+                rssItemCount={scanSnapshot.rssItemCount}
+                enabledRssFeedCount={scanSnapshot.enabledRssFeedCount}
                 showSources={activeTab === "dashboard"}
                 onTabChange={(tab) => setActiveTab(tab as TabId)}
               />
@@ -617,22 +651,27 @@ const Index = () => {
             </div>
           )}
 
-          {/* Source Monitor - Only show on Audio Sources tab */}
-          {showSources && (
-            <div className="mb-6 md:mb-7">
-              <SourceMonitor
-                onSendToReview={handleSendToReviewFromSources}
-                queuedItemIds={queuedSourceItemIds}
-                sourceView={activeTab === "sources-existing" ? "existing" : "new"}
-              />
-            </div>
-          )}
+          <div className={cn("mb-6 md:mb-7", !showSources && "hidden")}>
+            <SourceMonitor
+              onSendToReview={handleSendToReviewFromSources}
+              queuedItemIds={queuedSourceItemIds}
+              sourceView={activeTab === "sources-existing" ? "existing" : "new"}
+              onScanSnapshotChange={handleScanSnapshotChange}
+              onRegisterRunScan={registerRunScan}
+            />
+          </div>
 
           {showAutomation && (
             <div className="mb-6 md:mb-7">
               <AutomationControls
                 settings={automationSettings}
                 onChange={handleAutomationSettingsChange}
+                onScanNow={() => void triggerScanNow()}
+                onTogglePause={toggleScanPaused}
+                onOpenLogs={() => setActiveTab("logs")}
+                isScanning={scanSnapshot.isScanning}
+                scanPaused={scanPaused}
+                nextScanAt={nextScanAt}
               />
             </div>
           )}

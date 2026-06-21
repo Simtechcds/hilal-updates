@@ -20,6 +20,9 @@ interface DashboardViewProps {
   scanResults?: SourceScanSummary[];
   existingMatchCounts?: Record<string, number>;
   lastScanLabel?: string | null;
+  csvItemCount?: number;
+  rssItemCount?: number;
+  enabledRssFeedCount?: number;
   onTabChange: (tab: string) => void;
   showSources?: boolean;
 }
@@ -205,7 +208,7 @@ function PipelineProgress({
                       onClick={() => onTabChange(stage.tab)}
                       className={cn(
                         "flex-1 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-green-900/25 bg-background/80 px-2 py-3 shadow-sm transition-all hover:border-green-900/40 hover:bg-accent/40 hover:shadow-md",
-                        stage.dimmed && count === 0 && "opacity-40",
+                        count === 0 && "opacity-40",
                       )}
                     >
                       <span className={cn("w-2.5 h-2.5 rounded-full", stage.dot)} />
@@ -479,6 +482,9 @@ export const DashboardView = ({
   scanResults = [],
   existingMatchCounts = {},
   lastScanLabel,
+  csvItemCount = 0,
+  rssItemCount = 0,
+  enabledRssFeedCount = 0,
   onTabChange,
   showSources = true,
 }: DashboardViewProps) => {
@@ -524,8 +530,8 @@ export const DashboardView = ({
             typeBadge="CSV"
             typeBadgeClass="border-teal-600/30 bg-teal-600/10 text-teal-700"
             newCount={0}
-            existingCount={0}
-            total={0}
+            existingCount={csvItemCount}
+            total={csvItemCount}
             context="Published sheet"
             lastScanLabel={lastScanLabel}
             onTabChange={onTabChange}
@@ -537,13 +543,13 @@ export const DashboardView = ({
             iconBg="bg-violet-600/15"
             iconColor="text-violet-700"
             label="Podcast (RSS)"
-            subtitle="4 enabled feeds · Lookback 15"
+            subtitle={`${enabledRssFeedCount} enabled feed${enabledRssFeedCount === 1 ? "" : "s"} · Lookback 15`}
             typeBadge="RSS"
             typeBadgeClass="border-violet-600/30 bg-violet-600/10 text-violet-700"
             newCount={0}
-            existingCount={0}
-            total={0}
-            context="4 feeds"
+            existingCount={rssItemCount}
+            total={rssItemCount}
+            context={`${enabledRssFeedCount} feeds`}
             lastScanLabel={lastScanLabel}
             onTabChange={onTabChange}
           />

@@ -17,6 +17,10 @@ interface SidebarProps {
     review: number;
     published: number;
   };
+  sourceBadges?: {
+    newSources: number;
+    existingSources: number;
+  };
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   notificationCount?: number;
@@ -170,15 +174,19 @@ function FooterButton({ id, label, icon: Icon, isActive, onClick, collapsed }: {
 /* ── Sidebar content (shared between desktop + mobile) ─────────────────────── */
 
 function SidebarContent({
-  activeTab, onTabChange, counts, collapsed,
+  activeTab, onTabChange, counts, sourceBadges, collapsed,
   onCollapsedChange, showCollapseButton = true, onClose,
 }: {
   activeTab: string; onTabChange: (tab: string) => void;
-  counts: SidebarProps["counts"]; collapsed: boolean;
+  counts: SidebarProps["counts"];
+  sourceBadges?: SidebarProps["sourceBadges"];
+  collapsed: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   showCollapseButton?: boolean; onClose?: () => void;
 }) {
   const go = (tabId: string) => { onTabChange(getTabValue(tabId)); onClose?.(); };
+  const newSourcesBadge = sourceBadges?.newSources ?? 0;
+  const existingSourcesBadge = sourceBadges?.existingSources ?? 0;
 
   return (
     <>
@@ -213,10 +221,10 @@ function SidebarContent({
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
         <NavItem id="sources" label="New sources" icon={Clock}
           isActive={activeTab === "sources" || activeTab === "sources-new"} onClick={() => go("sources")}
-          badge={4} badgeVariant="amber" collapsed={collapsed} />
+          badge={newSourcesBadge > 0 ? newSourcesBadge : null} badgeVariant="amber" collapsed={collapsed} />
         <NavItem id="sources-existing" label="Existing sources" icon={ListMusic}
           isActive={activeTab === "sources-existing"} onClick={() => go("sources-existing")}
-          badge={18} badgeVariant="green" collapsed={collapsed} />
+          badge={existingSourcesBadge > 0 ? existingSourcesBadge : null} badgeVariant="green" collapsed={collapsed} />
 
         {/* Automations */}
         {!collapsed && <SectionLabel>Automations</SectionLabel>}
@@ -259,7 +267,15 @@ function SidebarContent({
 
 /* ── Exported Sidebar ──────────────────────────────────────────────────────── */
 
-export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsedChange, notificationCount = 0 }: SidebarProps) {
+export function Sidebar({
+  activeTab,
+  onTabChange,
+  counts,
+  sourceBadges,
+  collapsed,
+  onCollapsedChange,
+  notificationCount = 0,
+}: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -274,7 +290,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
           </SheetTrigger>
           <SheetContent side="left" className="w-64 p-0 sidebar-glass border-r border-border/50">
             <div className="flex flex-col h-full">
-              <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts}
+              <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
                 collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} />
             </div>
           </SheetContent>
@@ -287,7 +303,7 @@ export function Sidebar({ activeTab, onTabChange, counts, collapsed, onCollapsed
         "animate-fade-in transition-all duration-300 hidden md:flex",
         collapsed ? "w-[72px]" : "w-64",
       )}>
-        <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts}
+        <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
           collapsed={collapsed} onCollapsedChange={onCollapsedChange} showCollapseButton />
       </aside>
     </TooltipProvider>

@@ -1,8 +1,39 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AudioItem } from "@/types/dashboard";
 
+export const PENDING_QUEUE_STORAGE_KEY = "hilal-pending-queue";
+
+const readPendingQueue = (): AudioItem[] => {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const storedValue = window.localStorage.getItem(PENDING_QUEUE_STORAGE_KEY);
+  if (!storedValue) {
+    return [];
+  }
+
+  try {
+    return JSON.parse(storedValue) as AudioItem[];
+  } catch {
+    return [];
+  }
+};
+
+const persistPendingQueue = (items: AudioItem[]) => {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(PENDING_QUEUE_STORAGE_KEY, JSON.stringify(items));
+};
+
 export const usePendingItems = () => {
-  const [pendingItems, setPendingItems] = useState<AudioItem[]>([]);
+  const [pendingItems, setPendingItems] = useState<AudioItem[]>(() => readPendingQueue());
+
+  useEffect(() => {
+    persistPendingQueue(pendingItems);
+  }, [pendingItems]);
 
   const pendingItemIds = useMemo(
     () => pendingItems.map(item => String(item.id)),
@@ -35,8 +66,8 @@ export const usePendingItems = () => {
   }, []);
 
   const removePendingItem = useCallback((id: number | string) => {
-    setPendingItems((current) => 
-      current.filter(item => String(item.id) !== String(id))
+    setPendingItems((current) =>
+      current.filter(item => String(item.id) !== String(id)),
     );
   }, []);
 
