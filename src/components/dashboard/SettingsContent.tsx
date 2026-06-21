@@ -247,7 +247,7 @@ export const SettingsContent = () => {
       apiKeyEnv: "CAPTIVATE_API_KEY",
     },
   });
-  const [dropboxRuntime, setMegaRuntime] = useState<DropboxRuntimeState>({
+  const [dropboxRuntime, setDropboxRuntime] = useState<DropboxRuntimeState>({
     configured: false,
     valid: false,
     message: "Loading Dropbox configuration...",
@@ -280,7 +280,7 @@ export const SettingsContent = () => {
             setPodcastRuntime(payload.captivate as PodcastRuntimeState);
           }
           if (payload.dropbox) {
-            setMegaRuntime(payload.dropbox as DropboxRuntimeState);
+            setDropboxRuntime(payload.dropbox as DropboxRuntimeState);
             // Pre-fill form with .env values if available
             if (payload.dropbox.configured) {
               setCloudDriveConfig(current => ({
@@ -298,7 +298,7 @@ export const SettingsContent = () => {
           ...current,
           validationMessage: message,
         }));
-        setMegaRuntime((current) => ({
+        setDropboxRuntime((current) => ({
           ...current,
           message,
         }));

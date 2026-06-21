@@ -1,140 +1,51 @@
-# MEGA Drive Cloud Backup Setup Guide
+# MEGA Drive — audio source setup
 
-## Features Implemented
+MEGA is used as an **audio source** in this app: the dashboard scans shared MEGA folders to find new recordings. **Publishing** approved audio goes to **Dropbox** and **Captivate**, not back to MEGA.
 
-### 1. Password Visibility Toggle
-- Click the eye icon next to the password field to show/hide your password
-- Helps verify you typed the password correctly
-
-### 2. Secure Credential Storage (.env file)
-- MEGA credentials are stored in `.env.local` file (not in browser localStorage)
-- This keeps your credentials secure and out of version control
-- The system automatically uses .env credentials when available
-
-### 3. Upload Location Verification
-- System verifies uploaded files are in the correct MEGA folder
-- Compares the actual folder location with your expected Share URL
-- Logs warnings if there's a mismatch
-
-## Setup Instructions
-
-### Step 1: Add Credentials to .env.local
-
-Create or edit `.env.local` file in your project root:
-
-```env
-# MEGA Drive Configuration
-MEGA_EMAIL=your-email@example.com
-MEGA_PASSWORD=your-mega-password
-MEGA_UPLOAD_FOLDER=/Masjid Audio Archive
-MEGA_SHARE_URL=https://mega.nz/folder/xxxxx
-```
-
-### Step 2: Get Your MEGA Share URL
-
-1. Log into your MEGA account at https://mega.nz
-2. Navigate to or create the folder where you want audio files uploaded
-3. Right-click the folder → "Get MEGA link"
-4. Copy the share URL (e.g., `https://mega.nz/folder/xxxxx#yyyyy`)
-5. Paste this URL into both:
-   - `.env.local` file (`MEGA_SHARE_URL`)
-   - Settings UI "Share URL" field
-
-### Step 3: Configure in Settings UI
-
-1. Go to Settings → Cloud Drive section
-2. The form will auto-fill with values from `.env.local`
-3. Verify the information:
-   - Provider: MEGA
-   - Upload Folder Path: `/Masjid Audio Archive` (or your folder name)
-   - MEGA Email: (auto-filled from .env)
-   - Share URL: (paste the MEGA link from Step 2)
-4. Click "Test" to verify credentials
-5. Click "Save" to store configuration
-6. Enable "Cloud Drive On" toggle
-
-### Step 4: Publish Audio
-
-1. Go to Review Queue
-2. Select audio to publish
-3. Edit metadata if needed
-4. Check "Cloud Drive" destination
-5. Click "Approve & Publish"
-
-## How It Works
-
-### Upload Process
-
-1. **Download** - System downloads audio from source URL
-2. **Embed Metadata** - Adds ID3 tags (title, artist, album, year, genre, category) and artwork
-3. **Upload to MEGA** - Uploads tagged audio to your MEGA folder
-4. **Verify Location** - Checks that the upload folder matches your Share URL
-5. **Store Results** - Saves upload details including:
-   - File share link (direct link to the audio file)
-   - Folder share link (link to the folder)
-   - File size
-   - Upload timestamp
-   - Location verification status
-
-### Security
-
-- **Browser credentials** (entered in Settings UI) are stored in localStorage (less secure)
-- **.env credentials** are stored in `.env.local` file (more secure, not committed to git)
-- **Priority**: System uses .env credentials if available, otherwise falls back to browser credentials
-- **Recommendation**: Always use .env.local for production
-
-### Folder Structure
-
-The system automatically creates folders if they don't exist:
+## How MEGA fits in the pipeline
 
 ```
-MEGA Root
-└── Masjid Audio Archive/
-    ├── fajr-05-april-2026-morning-discourses.mp3
-    ├── fajr-06-april-2026-morning-discourses.mp3
-    └── dhur-salaah-06-apr-2026.mp3
+MEGA shared folders  →  Scan (Audio Sources)  →  Review  →  Publish  →  Dropbox / Captivate
 ```
 
-### Upload Verification
+Configured folder links live in `src/lib/audio-sources/config.ts` (`MEGA_FOLDER_LINKS`). Each section (Morning, Jumuah, Shubguzari, Special, Jalsa) has its own share URL.
 
-After each upload, the system:
-1. Gets the folder's share link
-2. Compares it with your expected Share URL
-3. Logs verification status:
-   - ✓ Match: "Folder location verified"
-   - ✗ Mismatch: Warning with expected vs actual URLs
+## Local scanning
+
+With `npm run dev`, the Vite middleware exposes `/api/scan-mega`, which runs the Node MEGA scanner (`worker/mega-scan-service.js`). The browser calls this API during **Scan now** — no MEGA password is stored in the frontend.
+
+## Adding or updating folder links
+
+1. In MEGA, open the folder → **Get link** → copy the share URL.
+2. Edit `MEGA_FOLDER_LINKS` in `src/lib/audio-sources/config.ts` (or ask a developer to add a Settings field later).
+3. Restart the dev server and run **Scan now** on the Audio Sources tab.
+
+Example entry:
+
+```ts
+{ section: "Morning", shareUrl: "https://mega.nz/folder/xxxxx#yyyyy" },
+```
+
+## Filters in the UI
+
+On the **New** sources tab, MEGA results support:
+
+- **Section** tabs (Morning, Jumuah, etc.)
+- **Items / Days / Weeks** lookback depending on section
+- Special and Jalsa sections skip date lookback (infrequent content)
 
 ## Troubleshooting
 
-### "MEGA credentials not found in .env.local file"
-- Create `.env.local` file in project root
-- Add MEGA_EMAIL and MEGA_PASSWORD variables
-- Restart the dev server
+| Issue | What to check |
+|-------|----------------|
+| MEGA card shows 0 items | Dev server running? Share link still valid? Check **Logs** tab after scan |
+| Scan error in Notifications | Open browser console; verify `/api/scan-mega` responds |
+| Duplicate vs new badges | **Existing** tab CSV/RSS scans mark already-published titles as duplicates |
 
-### "Folder location mismatch"
-- Check that Upload Folder Path matches the folder in your Share URL
-- Example: If Share URL is for "Masjid Audio Archive", set Upload Folder Path to `/Masjid Audio Archive`
-- Folder names are case-sensitive
+## Not covered here
 
-### "MEGA authentication failed"
-- Verify email and password are correct
-- Check for typos (use password visibility toggle)
-- Ensure your MEGA account is active
+- **Dropbox publish credentials** — see `.env.example` and Settings → Cloud Drive
+- **Captivate podcast** — see `.env.example` and Settings → Podcast Feed
+- **Production hosting** — deploy a backend with `/api/scan-mega` or set `VITE_PUBLISH_API_BASE_URL`
 
-### Upload fails silently
-- Check browser console for error messages
-- Verify audio URL is accessible
-- Ensure MEGA account has enough storage space
-
-## File Naming
-
-Uploaded files are automatically named based on the audio title:
-- Original: "Fajr 05 April 2026 - Morning Discourses"
-- Filename: "fajr-05-april-2026-morning-discourses.mp3"
-
-## Next Steps
-
-After successful upload:
-1. Check your MEGA folder to verify the file is there
-2. Click the file share link in Published Content to download/verify
-3. Share the folder link with others to give them access to all recordings
+For the full app overview, see [README.md](./README.md).

@@ -1,92 +1,85 @@
-# Welcome to your Lovable project
+# Masjid Al Hilal Audio Manager (iHilal Updates)
 
-## Project info
+Admin dashboard for scanning audio sources, queuing recordings, reviewing metadata, and publishing to **Dropbox** (cloud archive) and **Captivate** (podcast feed).
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
-
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+## Quick start
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+git clone git@github.com:Simtechcds/hilal-updates.git
+cd hilal-updates
+npm install
+cp .env.example .env.local   # add Dropbox + Captivate credentials
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Open [http://localhost:8080](http://localhost:8080).
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Workflow
 
-**Use GitHub Codespaces**
+```
+Scan sources → Send to review → (Needs metadata if incomplete) → Review → Approve & Publish / Download → Published
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+| Tab | Purpose |
+|-----|---------|
+| **Dashboard** | Queue counts, automation status, scan summary |
+| **Audio Sources** | Scan Masjid Site, MEGA, Mixlr, Live Masjid; queue new audio |
+| **Needs Metadata** | Fix title, speaker, category before review |
+| **Review** | Preview, edit tags, publish or download tagged MP3 |
+| **Published** | History, retries, delete records |
+| **Automation** | Scan interval, auto-process, auto-approve |
+| **Logs / Notifications** | Activity feed and alerts |
 
-## What technologies are used for this project?
+## Local development requirements
 
-This project is built with:
+Publishing and server-side scans only work when the **Vite dev server** is running (`npm run dev`). It exposes API routes such as:
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+- `/api/local-publish` — upload to Dropbox + Captivate
+- `/api/embed-metadata` — tag MP3 for local download (Review tab)
+- `/api/scan-mega`, `/api/scan-masjid-site`, `/api/scan-live-masjid` — source scans
+- `/api/publish-runtime`, `/api/test-dropbox-credentials`
 
-## How can I deploy this project?
+Copy `.env.example` to `.env.local` and fill in:
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+```env
+DROPBOX_ACCESS_TOKEN=
+DROPBOX_UPLOAD_FOLDER=/iHilal
+DROPBOX_SHARE_URL=
+CAPTIVATE_USER_ID=
+CAPTIVATE_API_KEY=
+CAPTIVATE_SHOW_ID_MAP={}
+```
 
-## Hosted publishing
+Without `.env.local`, scans may still run (with browser/snapshot limits) but **Approve & Publish** will fail.
 
-Dropbox and Captivate publishing in this project require server-side routes for:
+## Hosted / production deployment
 
-- `/api/local-publish`
-- `/api/publish-runtime`
-- `/api/test-dropbox-credentials`
-- `/api/embed-metadata`
-
-Local development gets these routes from the Vite worker middleware. Lovable-hosted frontend deployments do not run that local middleware automatically.
-
-To make hosted publishing work, deploy a publish backend that exposes the same routes, then point the frontend at it with:
+Static hosting alone cannot run publish or scan APIs. Deploy a backend that implements the same routes, then set:
 
 ```env
 VITE_PUBLISH_API_BASE_URL=https://your-publish-backend.example.com
 ```
 
-If `VITE_PUBLISH_API_BASE_URL` is not set, the app falls back to same-origin `/api/...` routes for local development.
+See `.env.example` for the full variable list.
 
-## Can I connect a custom domain to my Lovable project?
+## Source vs publish destinations
 
-Yes, you can!
+| Service | Role |
+|---------|------|
+| **MEGA** | *Source* — shared folders scanned for new audio (`MEGA-SETUP-GUIDE.md`) |
+| **Dropbox** | *Publish destination* — cloud archive after approval |
+| **Captivate** | *Publish destination* — podcast feed |
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+## Scripts
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Dev server on port 8080 with API middleware |
+| `npm run build` | Production build |
+| `npm run preview` | Preview production build |
+| `npm run lint` | ESLint |
+| `npm run publish:captivate` | CLI Captivate worker |
+
+## Stack
+
+Vite, React 18, TypeScript, Tailwind CSS, shadcn/ui (trimmed set), Sonner toasts.
