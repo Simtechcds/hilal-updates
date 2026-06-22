@@ -122,7 +122,7 @@ export const LogsContent = ({ entries, onClearLogs }: LogsContentProps) => {
           icon={ScrollText}
           title="No activity yet"
           description="Logs appear when scans run or the queue changes."
-          detail="Use Scan Now on the Automation tab, send audio to review, or publish from the Review queue to populate this feed."
+          detail="Use Scan Now on the Automation tab, send audio to process, or publish from Approve to populate this feed."
         />
       ) : (
         <div className="space-y-3">

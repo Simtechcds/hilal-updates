@@ -78,7 +78,7 @@ export const useQueueHandlers = ({
       const draft = reviewMetadataFromDraft(metadata ?? buildMetadataFromAudioItem(item));
       if (!isMetadataComplete(draft)) {
         toast.error("Complete required metadata", {
-          description: "Title, speaker, and category are required before sending to review.",
+          description: "Title, speaker, and category are required before sending to process.",
         });
         return;
       }
@@ -86,8 +86,8 @@ export const useQueueHandlers = ({
       removePendingItem(id);
       const added = await enqueueReviewItem(item, draft);
       if (!added) {
-        toast.info("Already in review", {
-          description: `${draft.title} is already in the review queue.`,
+        toast.info("Already in Approve", {
+          description: `${draft.title} is already in the approve queue.`,
         });
         return;
       }
@@ -100,12 +100,12 @@ export const useQueueHandlers = ({
       recordActivity({
         category: "queue",
         level: "info",
-        title: "Sent to review",
-        message: `${draft.title} is ready in the review queue.`,
+        title: "Sent to process",
+        message: `${draft.title} is ready in Approve.`,
       });
 
-      toast.success("Ready for review", {
-        description: `${draft.title} is ready to publish from the Review tab.`,
+      toast.success("Ready to approve", {
+        description: `${draft.title} moved to Approve.`,
         duration: 4000,
       });
     },
@@ -160,14 +160,14 @@ export const useQueueHandlers = ({
           description: `${publishedCount} recording${publishedCount === 1 ? "" : "s"} published from source selection.`,
         });
       } else if (reviewCount > 0) {
-        toast.success("Sent to review", {
-          description: `${reviewCount} recording${reviewCount === 1 ? "" : "s"} moved to the review queue.`,
+        toast.success("Sent to process", {
+          description: `${reviewCount} recording${reviewCount === 1 ? "" : "s"} moved to Approve.`,
         });
       }
 
       if (pendingCount > 0) {
         toast.info("Needs metadata", {
-          description: `${pendingCount} recording${pendingCount === 1 ? "" : "s"} need title, speaker, or category before review.`,
+          description: `${pendingCount} recording${pendingCount === 1 ? "" : "s"} need title, speaker, or category before processing.`,
         });
         recordActivity({
           category: "queue",
@@ -176,8 +176,8 @@ export const useQueueHandlers = ({
           message: `${pendingCount} ${pluralize(pendingCount, "recording")} moved to Needs Metadata.`,
           notify: true,
           notificationCategory: "review",
-          notificationTitle: "Review queue needs attention",
-          notificationDescription: `${pendingCount} ${pluralize(pendingCount, "recording")} need title, speaker, or category before review.`,
+          notificationTitle: "Approve queue needs attention",
+          notificationDescription: `${pendingCount} ${pluralize(pendingCount, "recording")} need title, speaker, or category before processing.`,
         });
       }
 
@@ -185,12 +185,12 @@ export const useQueueHandlers = ({
         recordActivity({
           category: "queue",
           level: "info",
-          title: "Sent to review",
-          message: `${reviewCount} ${pluralize(reviewCount, "recording")} added to the review queue.`,
+          title: "Sent to process",
+          message: `${reviewCount} ${pluralize(reviewCount, "recording")} added to Approve.`,
           notify: reviewCount > 0 && publishedCount === 0,
           notificationCategory: "review",
-          notificationTitle: "Items waiting for review",
-          notificationDescription: `${reviewCount} ${pluralize(reviewCount, "recording")} ready for approval in the Review tab.`,
+          notificationTitle: "Items ready to approve",
+          notificationDescription: `${reviewCount} ${pluralize(reviewCount, "recording")} ready for approval in Approve.`,
         });
       }
 

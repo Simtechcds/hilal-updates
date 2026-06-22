@@ -4,7 +4,7 @@ import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js";
 import { uploadToDropbox } from "./dropbox-upload-service.js";
-import { embedMetadataIntoAudio } from "./embed-metadata-service.js";
+import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig } from "./dropbox-runtime.js";
 
 const sanitizeSlug = (value) =>
@@ -22,7 +22,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl }) =>
   approvedAt: getTimestamp(),
   sourceItem: {
     id: reviewItemId,
-    source: "Review Queue",
+    source: "Approve",
     audioUrl: audioUrl ?? "",
     duration: "00:00:00",
     size: "Unknown",
@@ -54,7 +54,7 @@ const createCloudJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, cloudD
   approvedAt: getTimestamp(),
   sourceItem: {
     id: reviewItemId,
-    source: "Review Queue",
+    source: "Approve",
     audioUrl: audioUrl ?? "",
   },
   metadata,
@@ -197,8 +197,8 @@ export const executeLocalPublish = async ({
           }
         }
 
-        // Embed metadata into audio
-        const embeddedResult = await embedMetadataIntoAudio(audioBuffer, {
+        // Transcode to 64kbps stereo @ 44.1kHz, then embed metadata
+        const embeddedResult = await prepareAudioForOutput(audioBuffer, {
           title: metadata.title,
           artist: metadata.speaker,
           album: metadata.album,

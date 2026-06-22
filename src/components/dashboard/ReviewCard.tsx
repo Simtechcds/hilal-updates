@@ -12,7 +12,7 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { getApiUrl } from "@/lib/api-client";
+import { getApiUrl, getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface ReviewCardProps {
@@ -141,30 +141,9 @@ export const ReviewCard = ({
     }
     setIsDownloading(true);
     const downloadToast = toast.loading("Preparing Download", {
-      description: "Embedding metadata and artwork into audio file...",
+      description: "Transcoding to 64kbps stereo @ 44.1kHz and embedding metadata...",
     });
     try {
-      let audioBlob: Blob;
-      try {
-        const audioResponse = await fetch(audioUrl, { mode: "no-cors" });
-        audioBlob = await audioResponse.blob();
-      } catch {
-        const link = document.createElement("a");
-        link.href = audioUrl;
-        link.download = `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, "");
-        link.target = "_blank";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        toast.dismiss(downloadToast);
-        toast.success("Download Started", {
-          description: `${draft.title} download started. Note: Metadata embedding skipped due to CORS restrictions.`,
-          duration: 5000,
-        });
-        setIsDownloading(false);
-        return;
-      }
-
       const artworkUrl = getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
       let artworkBlob: Blob | null = null;
       try {
@@ -173,7 +152,7 @@ export const ReviewCard = ({
       } catch { /* artwork optional */ }
 
       const formData = new FormData();
-      formData.append("audio", audioBlob, "audio.mp3");
+      formData.append("audioUrl", audioUrl);
       formData.append("title", draft.title || "Unknown Title");
       formData.append("artist", draft.speaker || "Unknown Speaker");
       formData.append("album", draft.album || "Unknown Album");
@@ -183,8 +162,14 @@ export const ReviewCard = ({
       if (artworkBlob) formData.append("artwork", artworkBlob, "artwork.webp");
 
       const response = await fetch(getApiUrl("/api/embed-metadata"), { method: "POST", body: formData });
-      if (!response.ok) throw new Error("Failed to embed metadata");
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error || "Failed to embed metadata");
+      }
       const taggedBlob = await response.blob();
+      if (taggedBlob.size < 1024) {
+        throw new Error("Tagged audio file is empty. Check that the source URL is still valid.");
+      }
       const url = URL.createObjectURL(taggedBlob);
       const link = document.createElement("a");
       link.href = url;
@@ -195,7 +180,7 @@ export const ReviewCard = ({
       URL.revokeObjectURL(url);
       toast.dismiss(downloadToast);
       toast.success("Download Complete", {
-        description: `${draft.title} downloaded with embedded metadata and artwork.`,
+        description: `${draft.title} downloaded as 64kbps stereo MP3 with metadata and artwork.`,
         duration: 5000,
       });
     } catch (error) {
@@ -209,6 +194,7 @@ export const ReviewCard = ({
     }
   };
 
+  const playableAudioUrl = getProxiedAudioUrl(audioUrl);
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
   const artworkUrl = getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
@@ -232,7 +218,7 @@ export const ReviewCard = ({
     if (id !== undefined && onReject) {
       onReject(id);
       toast.error("Audio Rejected", {
-        description: `${draft.title} was removed from the review queue.`,
+        description: `${draft.title} was removed from the approve queue.`,
         duration: 4000,
       });
     }
@@ -243,7 +229,7 @@ export const ReviewCard = ({
       <div className="flex flex-row !gap-0">
         <div className={cn("flex w-6 min-w-[24px] max-w-[24px] shrink-0 grow-0 items-center justify-center self-stretch !rounded-none !border-0 !p-0 !m-0", artworkRibbonClass)}>
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
-            Ready for review
+            Ready for approval
           </span>
         </div>
 
@@ -300,7 +286,7 @@ export const ReviewCard = ({
 
           {/* Audio player */}
           <div className="px-3 pb-2 pt-2.5 border-b border-border/30">
-            {audioUrl && <audio ref={audioRef} src={audioUrl} preload="metadata" />}
+            {playableAudioUrl && <audio ref={audioRef} src={playableAudioUrl} preload="metadata" />}
             <div className="flex items-center gap-2">
               <Button
                 size="icon"

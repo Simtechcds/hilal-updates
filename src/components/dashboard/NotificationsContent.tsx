@@ -23,7 +23,7 @@ const categoryConfig = {
   },
   review: {
     icon: Clock3,
-    badge: "Needs Review",
+    badge: "Needs approval",
     badgeClassName: "border-warning/30 bg-warning/10 text-warning",
     iconClassName: "bg-warning/15 text-warning",
   },
@@ -52,7 +52,7 @@ export const NotificationsContent = ({ items, onMarkAllRead }: NotificationsCont
         <div>
           <h2 className="font-semibold text-foreground">Notification Center</h2>
           <p className="text-sm text-muted-foreground">
-            New source findings, review queue items, and system alerts stay here until marked read.
+            New source findings, approve queue items, and system alerts stay here until marked read.
           </p>
         </div>
         <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-end">

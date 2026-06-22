@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface AudioPreviewDialogProps {
@@ -28,6 +29,7 @@ export const AudioPreviewDialog = ({
   duration,
 }: AudioPreviewDialogProps) => {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const playableAudioUrl = getProxiedAudioUrl(audioUrl);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [totalDuration, setTotalDuration] = useState(0);
@@ -123,9 +125,9 @@ export const AudioPreviewDialog = ({
             </div>
           )}
 
-          {audioUrl ? (
+          {playableAudioUrl ? (
             <>
-              <audio ref={audioRef} src={audioUrl} preload="metadata" />
+              <audio ref={audioRef} src={playableAudioUrl} preload="metadata" />
 
               {/* Waveform placeholder / Progress bar */}
               <div className="space-y-2">

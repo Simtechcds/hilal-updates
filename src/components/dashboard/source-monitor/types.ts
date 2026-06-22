@@ -70,7 +70,7 @@ export type SourcePreviewItem = {
 export type SourceMonitorProps = {
   onSendToReview?: (items: import("@/types/dashboard").AudioItem[]) => void | Promise<void>;
   queuedItemIds?: string[];
-  sourceView?: "new" | "existing";
+  sourceView?: "review" | "new" | "existing";
   onScanSnapshotChange?: (snapshot: SourceScanSnapshot) => void;
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };

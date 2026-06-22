@@ -124,7 +124,7 @@ export const AudioCard = ({
       onProcess(id, draft);
       return;
     }
-    toast.info("Send to review", { description: `Queueing ${displayTitle} for review.` });
+    toast.info("Send to process", { description: `Queueing ${displayTitle} for processing.` });
   };
 
   const handleSave = () => {
@@ -134,7 +134,7 @@ export const AudioCard = ({
     toast.success("Metadata updated", {
       description:
         nextMissing.length === 0
-          ? `${draft.title} is ready to send to review.`
+          ? `${draft.title} is ready to send to process.`
           : `${draft.title} still needs ${nextMissing.join(", ")}.`,
     });
 
@@ -232,7 +232,7 @@ export const AudioCard = ({
                     onClick={handleSendToReview}
                     disabled={!canSendToReview}
                   >
-                    Send to review →
+                    Send to process →
                   </Button>
                 </div>
               </div>

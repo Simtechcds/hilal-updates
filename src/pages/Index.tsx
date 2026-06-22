@@ -155,7 +155,11 @@ const Index = () => {
   );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
-  const showSources = activeTab === "sources" || activeTab === "sources-new" || activeTab === "sources-existing";
+  const showSources =
+    activeTab === "sources" ||
+    activeTab === "sources-new" ||
+    activeTab === "sources-review" ||
+    activeTab === "sources-existing";
   const showPending = activeTab === "all" || activeTab === "pending";
   const showReview = activeTab === "all" || activeTab === "review";
   const showAutomation = activeTab === "automation";
@@ -199,6 +203,7 @@ const Index = () => {
         onTabChange={(tab) => setActiveTab(tab as TabId)}
         counts={counts}
         sourceBadges={{
+          reviewSources: scanSnapshot.reviewSourceCount,
           newSources: scanSnapshot.newSourceCount,
           existingSources: scanSnapshot.csvItemCount + scanSnapshot.rssItemCount,
         }}
@@ -253,7 +258,13 @@ const Index = () => {
             <SourceMonitor
               onSendToReview={handleSendToReviewFromSources}
               queuedItemIds={queuedSourceItemIds}
-              sourceView={activeTab === "sources-existing" ? "existing" : "new"}
+              sourceView={
+                activeTab === "sources-existing"
+                  ? "existing"
+                  : activeTab === "sources" || activeTab === "sources-new"
+                    ? "new"
+                    : "review"
+              }
               onScanSnapshotChange={handleScanSnapshotChange}
               onRegisterRunScan={registerRunScan}
             />
@@ -353,11 +364,11 @@ const Index = () => {
               )
             ))}
 
-            {/* Review Queue */}
+            {/* Approve queue */}
             {showReview && reviewItems.length > 0 && (
               <section className="space-y-4">
                 <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Awaiting Review ({reviewItems.length})
+                  Awaiting approval ({reviewItems.length})
                 </h2>
                 {reviewItems.map((item) => (
                   <ReviewCard

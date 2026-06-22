@@ -5,7 +5,8 @@ import fs from "node:fs/promises";
 import { componentTagger } from "lovable-tagger";
 import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
 import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
-import { embedMetadataIntoAudio } from "./worker/embed-metadata-service.js";
+import { prepareAudioForOutput } from "./worker/prepare-audio-for-output.js";
+import { fetchRemoteAudioBuffer } from "./worker/fetch-remote-audio.js";
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
@@ -151,7 +152,7 @@ const masjidSiteScanBridge = () => ({
       }
 
       try {
-        const { scanMasjidSiteSource } = await import("./src/lib/audio-sources.ts");
+        const { scanMasjidSiteSource } = await import("./src/lib/audio-sources/masjid-site.ts");
         const summary = await scanMasjidSiteSource({ limit: 30 });
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
@@ -218,7 +219,7 @@ const liveMasjidScanBridge = () => ({
       try {
         const requestUrl = new URL(req.url ?? "/api/scan-live-masjid", "http://127.0.0.1");
         const limit = Number(requestUrl.searchParams.get("limit") ?? "5");
-        const { scanLiveMasjidSource } = await import("./src/lib/audio-sources.ts");
+        const { scanLiveMasjidSource } = await import("./src/lib/audio-sources/live-masjid.ts");
         const result = await scanLiveMasjidSource({ limit });
 
         res.statusCode = 200;
@@ -267,35 +268,34 @@ const embedMetadataBridge = () => ({
           category: fields.category?.[0],
         };
 
-        // Get audio file
-        const audioFile = files.audio?.[0];
-        if (!audioFile) {
-          throw new Error("No audio file provided");
-        }
-
-        // Read audio buffer
         const fs = await import("fs");
-        const audioBuffer = await fs.promises.readFile(audioFile.path);
+        const audioFile = files.audio?.[0];
+        const remoteAudioUrl = fields.audioUrl?.[0];
+
+        let audioBuffer: Buffer;
+        if (audioFile) {
+          audioBuffer = await fs.promises.readFile(audioFile.path);
+          await fs.promises.unlink(audioFile.path);
+        } else if (remoteAudioUrl) {
+          audioBuffer = await fetchRemoteAudioBuffer(remoteAudioUrl);
+        } else {
+          throw new Error("No audio file or audioUrl provided.");
+        }
 
         // Get artwork if provided
         let artworkBuffer = null;
         const artworkFile = files.artwork?.[0];
         if (artworkFile) {
           artworkBuffer = await fs.promises.readFile(artworkFile.path);
+          await fs.promises.unlink(artworkFile.path);
         }
 
-        // Embed metadata
-        const result = await embedMetadataIntoAudio(
+        // Transcode to 64kbps stereo @ 44.1kHz, then embed metadata
+        const result = await prepareAudioForOutput(
           audioBuffer,
           metadata,
           artworkBuffer
         ) as EmbeddedAudioResult;
-
-        // Clean up temp files
-        await fs.promises.unlink(audioFile.path);
-        if (artworkFile) {
-          await fs.promises.unlink(artworkFile.path);
-        }
 
         // Send the tagged audio file with bitrate info in headers
         res.statusCode = 200;
@@ -305,6 +305,72 @@ const embedMetadataBridge = () => ({
           res.setHeader("X-Audio-Bitrate", result.bitrate.toString());
         }
         res.end(result.audioBuffer);
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
+const proxyAudioBridge = () => ({
+  name: "proxy-audio-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/proxy-audio", async (req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        next();
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(req.url ?? "/api/proxy-audio", "http://127.0.0.1");
+        const targetUrl = requestUrl.searchParams.get("url");
+
+        if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+          throw new Error("url query parameter must be a valid http(s) address.");
+        }
+
+        const upstreamHeaders: Record<string, string> = {
+          "User-Agent": "hilal-updates-audio-fetch/1.0",
+          Accept: "audio/mpeg,audio/*,*/*",
+        };
+
+        if (req.headers.range) {
+          upstreamHeaders.Range = String(req.headers.range);
+        }
+
+        const upstream = await fetch(targetUrl, {
+          method: req.method,
+          headers: upstreamHeaders,
+          redirect: "follow",
+        });
+
+        res.statusCode = upstream.status;
+
+        for (const headerName of ["content-type", "content-length", "accept-ranges", "content-range"]) {
+          const value = upstream.headers.get(headerName);
+          if (value) {
+            res.setHeader(headerName, value);
+          }
+        }
+
+        if (!upstream.headers.get("content-type")) {
+          res.setHeader("Content-Type", "audio/mpeg");
+        }
+
+        if (req.method === "HEAD") {
+          res.end();
+          return;
+        }
+
+        const buffer = Buffer.from(await upstream.arrayBuffer());
+        res.end(buffer);
       } catch (error) {
         res.statusCode = 500;
         res.setHeader("Content-Type", "application/json");
@@ -364,6 +430,7 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && megaScanBridge(),
     mode === "development" && liveMasjidScanBridge(),
     mode === "development" && embedMetadataBridge(),
+    mode === "development" && proxyAudioBridge(),
     mode === "development" && testDropboxCredentialsBridge(),
   ].filter(Boolean),
   resolve: {

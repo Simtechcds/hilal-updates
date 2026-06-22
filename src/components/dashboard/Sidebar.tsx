@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList,
 } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ interface SidebarProps {
     published: number;
   };
   sourceBadges?: {
+    reviewSources: number;
     newSources: number;
     existingSources: number;
   };
@@ -112,7 +113,7 @@ function PipelineStrip({ counts, activeTab, onTabChange }: {
 }) {
   const stages = [
     { id: "pending",    label: "Needs metadata", count: counts.pending,    dot: "bg-amber-500",  text: "text-amber-700",  dimmed: false },
-    { id: "review",     label: "Review",         count: counts.review,     dot: "bg-blue-500",   text: "text-blue-700",   dimmed: false },
+    { id: "review",     label: "Approve",        count: counts.review,     dot: "bg-blue-500",   text: "text-blue-700",   dimmed: false },
     { id: "published",  label: "Published",      count: counts.published,  dot: "bg-green-600",  text: "text-green-700",  dimmed: false },
   ];
 
@@ -185,6 +186,7 @@ function SidebarContent({
   showCollapseButton?: boolean; onClose?: () => void;
 }) {
   const go = (tabId: string) => { onTabChange(getTabValue(tabId)); onClose?.(); };
+  const reviewSourcesBadge = sourceBadges?.reviewSources ?? 0;
   const newSourcesBadge = sourceBadges?.newSources ?? 0;
   const existingSourcesBadge = sourceBadges?.existingSources ?? 0;
 
@@ -219,6 +221,9 @@ function SidebarContent({
         {/* Audio Sources */}
         {!collapsed && <SectionLabel>Audio Sources</SectionLabel>}
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
+        <NavItem id="sources-review" label="Review" icon={ClipboardList}
+          isActive={activeTab === "sources-review"} onClick={() => go("sources-review")}
+          badge={reviewSourcesBadge > 0 ? reviewSourcesBadge : null} badgeVariant="blue" collapsed={collapsed} />
         <NavItem id="sources" label="New sources" icon={Clock}
           isActive={activeTab === "sources" || activeTab === "sources-new"} onClick={() => go("sources")}
           badge={newSourcesBadge > 0 ? newSourcesBadge : null} badgeVariant="amber" collapsed={collapsed} />

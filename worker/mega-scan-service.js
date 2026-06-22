@@ -93,6 +93,19 @@ const formatBytes = (value) => {
   return `${size.toFixed(precision)} ${units[unitIndex]}`;
 };
 
+const formatDateFromTimestamp = (timestampSeconds) => {
+  if (!timestampSeconds) {
+    return undefined;
+  }
+
+  const value = new Date(timestampSeconds * 1000);
+  if (Number.isNaN(value.getTime())) {
+    return undefined;
+  }
+
+  return value.toISOString().slice(0, 10);
+};
+
 const patchMegaFolderRoot = (folder) => {
   const originalRequest = folder.api.request.bind(folder.api);
 
@@ -117,7 +130,9 @@ const collectAudioFiles = (node, folderNames = []) => {
   }
 
   if (!node.children) {
-    return AUDIO_FILE_PATTERN.test(node.name ?? "") ? [{ file: node, folderNames }] : [];
+    const hasKnownAudioName = AUDIO_FILE_PATTERN.test(node.name ?? "");
+    const hasUndecryptedName = !node.name;
+    return hasKnownAudioName || hasUndecryptedName ? [{ file: node, folderNames }] : [];
   }
 
   const nextFolderNames = node.name ? [...folderNames, node.name] : folderNames;
@@ -157,8 +172,11 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
     }
 
     const file = entry.file;
-    const title = file.name ?? "Unknown audio";
-    const dedupeKey = title.trim().toLowerCase();
+    const fallbackDate = formatDateFromTimestamp(file.timestamp);
+    const title = file.name ?? (fallbackDate ? `Undecrypted MEGA audio (${fallbackDate})` : "Undecrypted MEGA audio");
+    const dedupeKey = file.name
+      ? title.trim().toLowerCase()
+      : `${file.downloadId ?? "unknown"}-${file.timestamp ?? 0}`;
     const section = inferMegaSection({ folderNames: entry.folderNames, title });
 
     if (seenTitles.has(dedupeKey)) {

@@ -1,9 +1,9 @@
-import { CheckCircle, Cloud, ExternalLink, Eye, Globe, Loader2, Radio, RefreshCw, Wifi } from "lucide-react";
+import { CheckCircle, Cloud, ExternalLink, Eye, Globe, Loader2, Pencil, Radio, RefreshCw, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
-import { MEGA_FOLDER_LINKS } from "@/lib/audio-sources";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import {
@@ -51,12 +51,14 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
     selectedQueueIds,
     selectedQueueIdSet,
     hasSelectedQueueItems,
-    queueableNewItems,
+    queueableItems,
     queuedPipelineItemIds,
+    isQueueSelectableItem,
     toggleQueueSelection,
     selectAllNewItems,
     clearSelectedNewItems,
     sendSelectedToReview,
+    sendSingleToReview,
     openSourcePreview,
     scrollToSourceResults,
     openSourceLink,
@@ -77,6 +79,10 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
     setMegaLookbackWeeks,
     megaLookbackDays,
     setMegaLookbackDays,
+    megaFolderLinks,
+    editingMegaLinks,
+    setEditingMegaLinks,
+    updateMegaFolderLink,
     liveMasjidAvailableDates,
     liveMasjidLookbackDays,
     setLiveMasjidLookbackDays,
@@ -167,7 +173,7 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                 </div>
                 <button
                   type="button"
-                  onClick={queueableNewItems.length > 0 ? selectAllNewItems : clearSelectedNewItems}
+                  onClick={queueableItems.length > 0 ? selectAllNewItems : clearSelectedNewItems}
                   className="text-xs font-medium text-primary hover:text-primary/80"
                 >
                   {selectedQueueIds.length > 0 ? "Clear selection" : "Select all"}
@@ -407,22 +413,57 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                   </div>
                 )}
 
-                {/* MEGA folder links footer */}
-                {result.provider === "mega-drive" && MEGA_FOLDER_LINKS.length > 0 && (
-                  <div className="mt-3 space-y-1 border-t border-border/30 pt-3">
-                    {MEGA_FOLDER_LINKS.map((folder) => (
-                      <a
-                        key={folder.section}
-                        href={folder.shareUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors"
+                {/* MEGA folder links */}
+                {result.provider === "mega-drive" && megaFolderLinks.length > 0 && (
+                  <div className="mt-3 space-y-2 border-t border-border/30 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-muted-foreground">MEGA folder links</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn("h-7 rounded-lg gap-1.5 text-xs", neutralSlateButtonClass)}
+                        onClick={() => setEditingMegaLinks((current) => !current)}
                       >
-                        <span className="text-primary font-medium">{folder.section}</span>
-                        <span className="truncate">{folder.shareUrl.replace(/^https?:\/\//, "")}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0 ml-auto" />
-                      </a>
-                    ))}
+                        <Pencil className="h-3 w-3" />
+                        {editingMegaLinks ? "Done" : "Edit links"}
+                      </Button>
+                    </div>
+
+                    {editingMegaLinks ? (
+                      <div className="space-y-2">
+                        {megaFolderLinks.map((folder) => (
+                          <div key={folder.section} className="rounded-xl border border-border/50 bg-background/70 p-2.5">
+                            <p className="mb-1.5 text-xs font-semibold text-primary">{folder.section}</p>
+                            <Input
+                              value={folder.shareUrl}
+                              onChange={(event) => updateMegaFolderLink(folder.section, event.target.value)}
+                              className="h-9 rounded-lg border-border/60 bg-background text-xs"
+                              placeholder="https://mega.nz/folder/..."
+                            />
+                          </div>
+                        ))}
+                        <p className="text-[11px] text-muted-foreground">
+                          Links are saved automatically. Run Scan Now to pick up updated folders.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {megaFolderLinks.map((folder) => (
+                          <a
+                            key={folder.section}
+                            href={folder.shareUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors"
+                          >
+                            <span className="text-primary font-medium shrink-0">{folder.section}</span>
+                            <span className="truncate">{folder.shareUrl.replace(/^https?:\/\//, "")}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0 ml-auto" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -485,8 +526,9 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                       const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
                       const queueId = `${result.provider}:${item.id}`;
                       const isQueuedInPending = queuedPipelineItemIds.has(queueId);
-                      const isSelectableNewItem = item.state === "new" && !isQueuedInPending;
+                      const isQueueSelectable = isQueueSelectableItem(result.provider, item);
                       const isSelected = selectedQueueIdSet.has(queueId);
+                      const isRerun = item.state === "duplicate" && isQueueSelectable;
 
                       return (
                         <div
@@ -501,11 +543,10 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                {item.state === "new" && (
+                                {isQueueSelectable && (
                                   <Checkbox
                                     checked={selectedQueueIdSet.has(queueId)}
                                     onCheckedChange={(checked) => toggleQueueSelection(queueId, checked === true)}
-                                    disabled={!isSelectableNewItem}
                                     className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
                                   />
                                 )}
@@ -518,6 +559,11 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                                 {item.state === "duplicate" && item.matchReason && (
                                   <span className="rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                                     {sourceMatchReasonLabels[item.matchReason]}
+                                  </span>
+                                )}
+                                {isRerun && (
+                                  <span className="rounded-full border border-amber-600/30 bg-amber-600/10 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                                    Rerun available
                                   </span>
                                 )}
                                 {isQueuedInPending && (
@@ -550,17 +596,31 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                             </div>
                             {item.audioUrl && (
                               <div className="flex flex-wrap items-center gap-2 lg:self-center">
-                                {item.state === "new" && (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
-                                    onClick={() => openSourcePreview(result, item)}
-                                  >
-                                    <Eye className="h-3.5 w-3.5" />
-                                    Preview
-                                  </Button>
+                                {isQueueSelectable && (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
+                                      onClick={() => openSourcePreview(result, item)}
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                      Preview
+                                    </Button>
+                                    {isRerun && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="rounded-lg gap-1.5 border-amber-600/30 bg-amber-600/10 text-amber-800 hover:bg-amber-600/15"
+                                        onClick={() => sendSingleToReview(queueId)}
+                                      >
+                                        <RefreshCw className="h-3.5 w-3.5" />
+                                        Rerun
+                                      </Button>
+                                    )}
+                                  </>
                                 )}
                                 <a
                                   href={item.audioUrl}
@@ -608,7 +668,7 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                     onClick={() => sendSelectedToReview(selectedQueueIds)}
                     disabled={!hasSelectedQueueItems}
                   >
-                    Send to review →
+                    Send to process →
                   </Button>
                 </div>
               </div>

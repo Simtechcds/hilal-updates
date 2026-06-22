@@ -1,12 +1,18 @@
-import { MEGA_FOLDER_LINKS } from "./config";
+import type { MegaFolderLink } from "@/lib/mega-folder-links";
+import { defaultMegaFolderLinks } from "@/lib/mega-folder-links";
 import { createSourceScanSummary, isBrowserRuntime } from "./shared";
 import type { SourceScanItem, SourceScanSummary } from "./types";
 
 export async function scanMegaDriveSource({
   limit = 100,
-}: { limit?: number } = {}): Promise<SourceScanSummary> {
+  folderLinks = defaultMegaFolderLinks(),
+}: {
+  limit?: number;
+  folderLinks?: MegaFolderLink[];
+} = {}): Promise<SourceScanSummary> {
   const allItems: SourceScanItem[] = [];
   const errors: string[] = [];
+  const activeFolderLinks = folderLinks.length > 0 ? folderLinks : defaultMegaFolderLinks();
 
   const scanSingleFolder = async (folderConfig: { section: string; shareUrl: string }) => {
     try {
@@ -42,7 +48,7 @@ export async function scanMegaDriveSource({
     }
   };
 
-  const results = await Promise.all(MEGA_FOLDER_LINKS.map(scanSingleFolder));
+  const results = await Promise.all(activeFolderLinks.map(scanSingleFolder));
   results.forEach((items) => allItems.push(...items));
 
   const seen = new Set<string>();
@@ -71,7 +77,7 @@ export async function scanMegaDriveSource({
       ? "error"
       : "empty";
   const message = dedupedItems.length > 0
-    ? `${failedFolderMessage}Loaded ${dedupedItems.length} audio file${dedupedItems.length === 1 ? "" : "s"} from ${MEGA_FOLDER_LINKS.length - errors.length}/${MEGA_FOLDER_LINKS.length} MEGA folder${MEGA_FOLDER_LINKS.length === 1 ? "" : "s"}. Latest files on MEGA are from ${dedupedItems[0]?.recordedAt ? new Date(dedupedItems[0].recordedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "unknown date"}.`
+    ? `${failedFolderMessage}Loaded ${dedupedItems.length} audio file${dedupedItems.length === 1 ? "" : "s"} from ${activeFolderLinks.length - errors.length}/${activeFolderLinks.length} MEGA folder${activeFolderLinks.length === 1 ? "" : "s"}. Latest files on MEGA are from ${dedupedItems[0]?.recordedAt ? new Date(dedupedItems[0].recordedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "unknown date"}.`
     : errors.length > 0
       ? `MEGA scan failed: ${errors.join("; ")}`
       : "No audio files found in MEGA folders.";
@@ -79,7 +85,7 @@ export async function scanMegaDriveSource({
   return createSourceScanSummary({
     sourceName: "Mega Drive",
     provider: "mega-drive",
-    scanUrl: MEGA_FOLDER_LINKS[0]?.shareUrl ?? "",
+    scanUrl: activeFolderLinks[0]?.shareUrl ?? "",
     scannedAt: new Date().toISOString(),
     transport: "live",
     status: status as SourceScanSummary["status"],

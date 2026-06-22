@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import { DASHBOARD_SOURCES, scanConfiguredAudioSources } from "@/lib/audio-sources";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
+import type { MegaFolderLink } from "@/lib/mega-folder-links";
+import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
 import type { AudioItem, Source } from "@/types/dashboard";
 import {
   CSV_CATEGORY_TABS,
@@ -39,11 +41,42 @@ import {
 } from "./utils";
 
 const REVIEW_READY_PROVIDERS = new Set<Source["provider"]>(["masjid-site", "mega-drive", "mixlr"]);
+const RERUNABLE_PROVIDERS = REVIEW_READY_PROVIDERS;
+
+const canQueueScanItem = (
+  provider: Source["provider"],
+  item: SourceScanItem,
+  queuedIds: Set<string>,
+) => {
+  const queueId = `${provider}:${item.id}`;
+
+  if (queuedIds.has(queueId)) {
+    return false;
+  }
+
+  if (item.state === "new") {
+    return true;
+  }
+
+  return item.state === "duplicate" && RERUNABLE_PROVIDERS.has(provider);
+};
+
+const resolveSourceTab = (sourceView: SourceMonitorProps["sourceView"]) => {
+  if (sourceView === "existing") {
+    return "existing";
+  }
+
+  if (sourceView === "new") {
+    return "new";
+  }
+
+  return "review";
+};
 
 export function useSourceMonitor({
   onSendToReview,
   queuedItemIds = [],
-  sourceView = "new",
+  sourceView = "review",
   onScanSnapshotChange,
   onRegisterRunScan,
 }: SourceMonitorProps) {
@@ -53,10 +86,10 @@ export function useSourceMonitor({
   const [isScanning, setIsScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
-  const [activeSourceTab, setActiveSourceTab] = useState(sourceView === "existing" ? "existing" : "review");
+  const [activeSourceTab, setActiveSourceTab] = useState(resolveSourceTab(sourceView));
 
   useEffect(() => {
-    setActiveSourceTab(sourceView === "existing" ? "existing" : "review");
+    setActiveSourceTab(resolveSourceTab(sourceView));
   }, [sourceView]);
   const [editingExistingSources, setEditingExistingSources] = useState(false);
   const [isExistingAudioScanning, setIsExistingAudioScanning] = useState(false);
@@ -79,6 +112,8 @@ export function useSourceMonitor({
   const [megaLookbackWeeks, setMegaLookbackWeeks] = useState("4");
   const [megaLimitMode, setMegaLimitMode] = useState<"items" | "days">("items");
   const [megaItemLimit, setMegaItemLimit] = useState("5");
+  const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
+  const [editingMegaLinks, setEditingMegaLinks] = useState(false);
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const existingAudioReference = useMemo(
@@ -341,18 +376,18 @@ export function useSourceMonitor({
     () => reviewScanResults.reduce((total, result) => total + result.items.length, 0),
     [reviewScanResults],
   );
-  const selectableNewItems = useMemo(
+  const selectableQueueItems = useMemo(
     () =>
       displayScanResults.flatMap((result) =>
         result.items
-          .filter(item => item.state === "new")
+          .filter((item) => canQueueScanItem(result.provider, item, queuedPipelineItemIds))
           .map((item) => ({
             queueId: `${result.provider}:${item.id}`,
             result,
             item,
           })),
       ),
-    [displayScanResults],
+    [displayScanResults, queuedPipelineItemIds],
   );
   const [selectedQueueIds, setSelectedQueueIds] = useState<string[]>([]);
   const [sourcePreviewItem, setSourcePreviewItem] = useState<SourcePreviewItem | null>(null);
@@ -361,9 +396,9 @@ export function useSourceMonitor({
     [selectedQueueIds],
   );
   const hasSelectedQueueItems = selectedQueueIds.length > 0;
-  const queueableNewItems = useMemo(
-    () => selectableNewItems.filter(entry => !queuedPipelineItemIds.has(entry.queueId)),
-    [queuedPipelineItemIds, selectableNewItems],
+  const queueableItems = useMemo(
+    () => selectableQueueItems.filter((entry) => !queuedPipelineItemIds.has(entry.queueId)),
+    [queuedPipelineItemIds, selectableQueueItems],
   );
   const reviewQueueableItems = useMemo(
     () =>
@@ -377,12 +412,26 @@ export function useSourceMonitor({
     [reviewScanResults],
   );
 
+  useEffect(() => {
+    persistMegaFolderLinks(megaFolderLinks);
+  }, [megaFolderLinks]);
+
+  const updateMegaFolderLink = useCallback((section: string, shareUrl: string) => {
+    setMegaFolderLinks((current) =>
+      current.map((folder) => (folder.section === section ? { ...folder, shareUrl } : folder)),
+    );
+  }, []);
+
   const runScan = useCallback(async () => {
     try {
       setIsScanning(true);
       setScanError(null);
       setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
-      const results = await scanConfiguredAudioSources({ limit: 30, liveMasjidLimit: 80 });
+      const results = await scanConfiguredAudioSources({
+        limit: 30,
+        liveMasjidLimit: 80,
+        megaFolderLinks,
+      });
       setScanResults(results);
       const completedAt = new Date();
       const formattedCompletedAt = formatScanTimestamp(completedAt.toISOString());
@@ -403,7 +452,7 @@ export function useSourceMonitor({
     } finally {
       setIsScanning(false);
     }
-  }, []);
+  }, [megaFolderLinks]);
 
   const scrollToSourceResults = (provider?: Source["provider"]) => {
     if (!provider) {
@@ -444,11 +493,7 @@ export function useSourceMonitor({
     });
   };
   const selectAllNewItems = () => {
-    setSelectedQueueIds(
-      selectableNewItems
-        .map(entry => entry.queueId)
-        .filter(queueId => !queuedPipelineItemIds.has(queueId)),
-    );
+    setSelectedQueueIds(queueableItems.map((entry) => entry.queueId));
   };
   const selectAllReviewItems = () => {
     setSelectedQueueIds(reviewQueueableItems.map(entry => entry.queueId));
@@ -469,20 +514,38 @@ export function useSourceMonitor({
       return;
     }
 
-    const itemsToQueue = selectableNewItems
-      .filter(entry => queueIds.includes(entry.queueId) && !queuedPipelineItemIds.has(entry.queueId))
-      .map(entry => createPendingAudioItem(entry.result, entry.item));
+    const selectedEntries = selectableQueueItems.filter(
+      (entry) => queueIds.includes(entry.queueId) && !queuedPipelineItemIds.has(entry.queueId),
+    );
+    const itemsToQueue = selectedEntries.map((entry) => createPendingAudioItem(entry.result, entry.item));
+    const rerunCount = selectedEntries.filter((entry) => entry.item.state === "duplicate").length;
 
     if (itemsToQueue.length === 0) {
-      toast.info("No new audio selected", {
-        description: "Choose at least one New audio item that is not already in the pipeline.",
+      toast.info("No audio selected", {
+        description: "Choose at least one item that is not already in the pipeline.",
       });
       return;
     }
 
     void onSendToReview(itemsToQueue);
-    setSelectedQueueIds((current) => current.filter(id => !queueIds.includes(id)));
+    setSelectedQueueIds((current) => current.filter((id) => !queueIds.includes(id)));
+
+    if (rerunCount > 0) {
+      toast.info("Rerun queued", {
+        description: `${rerunCount} matched item${rerunCount === 1 ? "" : "s"} sent for reprocessing.`,
+      });
+    }
   };
+
+  const sendSingleToReview = (queueId: string) => {
+    sendSelectedToReview([queueId]);
+  };
+
+  const isQueueSelectableItem = useCallback(
+    (provider: Source["provider"], item: SourceScanItem) =>
+      canQueueScanItem(provider, item, queuedPipelineItemIds),
+    [queuedPipelineItemIds],
+  );
 
   const toggleExistingAudioFeed = (id: string, enabled: boolean) => {
     setExistingAudioFeeds(current =>
@@ -718,13 +781,13 @@ export function useSourceMonitor({
 
   useEffect(() => {
     const validQueueIds = new Set(
-      selectableNewItems
-        .map(entry => entry.queueId)
-        .filter(queueId => !queuedPipelineItemIds.has(queueId)),
+      selectableQueueItems
+        .map((entry) => entry.queueId)
+        .filter((queueId) => !queuedPipelineItemIds.has(queueId)),
     );
 
-    setSelectedQueueIds((current) => current.filter(queueId => validQueueIds.has(queueId)));
-  }, [queuedPipelineItemIds, selectableNewItems]);
+    setSelectedQueueIds((current) => current.filter((queueId) => validQueueIds.has(queueId)));
+  }, [queuedPipelineItemIds, selectableQueueItems]);
 
   const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
   const hasVisibleExistingCsvBlock = existingSourceFilter === "all" || existingSourceFilter === "csv";
@@ -827,6 +890,7 @@ export function useSourceMonitor({
       lastScanLabel,
       existingMatchCounts,
       newSourceCount,
+      reviewSourceCount: reviewTotalItems,
       csvItemCount: csvExistingAudioResult?.items.length ?? 0,
       rssItemCount: existingRssPreviewCount,
       enabledRssFeedCount: enabledExistingFeeds.length,
@@ -841,6 +905,7 @@ export function useSourceMonitor({
     lastScanLabel,
     matchedScanResults,
     onScanSnapshotChange,
+    reviewTotalItems,
     scanError,
   ]);
 
@@ -931,14 +996,16 @@ export function useSourceMonitor({
     selectedQueueIds,
     selectedQueueIdSet,
     hasSelectedQueueItems,
-    queueableNewItems,
+    queueableItems,
     reviewQueueableItems,
     queuedPipelineItemIds,
+    isQueueSelectableItem,
     toggleQueueSelection,
     selectAllNewItems,
     selectAllReviewItems,
     clearSelectedNewItems,
     sendSelectedToReview,
+    sendSingleToReview,
     openSourcePreview,
     sourcePreviewItem,
     setSourcePreviewItem,
@@ -961,6 +1028,10 @@ export function useSourceMonitor({
     setMegaLookbackWeeks,
     megaLookbackDays,
     setMegaLookbackDays,
+    megaFolderLinks,
+    editingMegaLinks,
+    setEditingMegaLinks,
+    updateMegaFolderLink,
     liveMasjidAvailableDates,
     liveMasjidLookbackDays,
     setLiveMasjidLookbackDays,

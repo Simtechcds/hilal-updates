@@ -111,7 +111,7 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
               {reviewTotalItems} ready item{reviewTotalItems === 1 ? "" : "s"}
             </p>
             <p className="text-xs text-green-800/75">
-              Exact RSS/CSV matches are filtered out. CSV latest date is used only as a reference.
+              Exact RSS/CSV matches are filtered out. Use New sources to rerun matched items.
             </p>
           </div>
           <button
@@ -247,7 +247,7 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
                 onClick={() => sendSelectedToReview(selectedQueueIds)}
                 disabled={!hasSelectedQueueItems}
               >
-                Send to review →
+                Send to process →
               </Button>
             </div>
           </div>

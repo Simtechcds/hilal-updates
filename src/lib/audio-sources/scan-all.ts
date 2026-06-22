@@ -1,3 +1,4 @@
+import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { DEFAULT_SCAN_LIMIT, LIVE_MASJID_SOURCE_CONFIG } from "./config";
 import { scanLiveMasjidSource } from "./live-masjid";
 import { scanMasjidSiteSource } from "./masjid-site";
@@ -6,14 +7,22 @@ import { scanMixlrSource } from "./mixlr";
 import type { SourceScanSummary } from "./types";
 
 export async function scanConfiguredAudioSources(
-  options: number | { limit?: number; megaLimit?: number; liveMasjidLimit?: number } = DEFAULT_SCAN_LIMIT,
+  options:
+    | number
+    | {
+        limit?: number;
+        megaLimit?: number;
+        liveMasjidLimit?: number;
+        megaFolderLinks?: MegaFolderLink[];
+      } = DEFAULT_SCAN_LIMIT,
 ): Promise<SourceScanSummary[]> {
   const limit = typeof options === "number" ? options : options.limit ?? DEFAULT_SCAN_LIMIT;
   const megaLimit = typeof options === "number" ? options : options.megaLimit ?? 100;
   const liveMasjidLimit = typeof options === "number" ? options : options.liveMasjidLimit ?? limit;
+  const megaFolderLinks = typeof options === "number" ? undefined : options.megaFolderLinks;
   const [masjidSiteResult, megaDriveResult, mixlrResult, liveMasjidResult] = await Promise.all([
     scanMasjidSiteSource({ limit }),
-    scanMegaDriveSource({ limit: megaLimit }),
+    scanMegaDriveSource({ limit: megaLimit, folderLinks: megaFolderLinks }),
     scanMixlrSource(),
     scanLiveMasjidSource({ limit: liveMasjidLimit }),
   ]);

@@ -4,6 +4,7 @@ export type TabId =
   | "dashboard"
   | "sources"
   | "sources-new"
+  | "sources-review"
   | "sources-existing"
   | "pending"
   | "review"

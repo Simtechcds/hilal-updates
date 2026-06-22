@@ -13,8 +13,8 @@ const helpSections = [
     items: [
       "Dashboard gives a quick overview of queue counts, automation status, and overall health.",
       "Audio Sources is where scans happen for Masjid Site, MEGA, Mixlr, and Live Masjid.",
-      "Needs metadata holds recordings that still need title, speaker, or category before review.",
-      "Review Queue is for final checks and publishing to Dropbox and Captivate.",
+      "Needs metadata holds recordings that still need title, speaker, or category before approval.",
+      "Approve is for final checks and publishing to Dropbox and Captivate.",
     ],
   },
   {
@@ -29,14 +29,14 @@ const helpSections = [
     ],
   },
   {
-    title: "Review Workflow",
+    title: "Processing Workflow",
     icon: Eye,
     tone: "text-warning bg-warning/10",
     items: [
-      "Select New audio in Audio Sources and click Send to review to queue it immediately when metadata parses cleanly.",
-      "Items with missing title, speaker, or category land in Needs metadata until you fix and send them to review.",
-      "Review is where admins confirm final title, speaker, album, bitrate, and release metadata before publishing.",
-      "Turn on Auto-approve in Automation to publish complete items without opening Review.",
+      "Select New audio in Audio Sources and click Send to process to queue it immediately when metadata parses cleanly.",
+      "Items with missing title, speaker, or category land in Needs metadata until you fix and send them to Approve.",
+      "Approve is where admins confirm final title, speaker, album, bitrate, and release metadata before publishing.",
+      "Turn on Auto-approve in Automation to publish complete items without opening Approve.",
     ],
   },
   {
@@ -46,7 +46,7 @@ const helpSections = [
     items: [
       "Published shows what has already been exported to the archive and podcast destinations.",
       "Use this section to confirm the latest release, export time, and destination sync status.",
-      "If something is missing from Published, first check Notifications and the Review Queue.",
+      "If something is missing from Published, first check Notifications and Approve.",
       "Any publishing error should create a system notification and stay visible until resolved.",
     ],
   },
@@ -55,7 +55,7 @@ const helpSections = [
     icon: Bell,
     tone: "text-violet-600 bg-violet-500/10",
     items: [
-      "Use notifications for new source findings, queue items needing review, and system warnings.",
+      "Use notifications for new source findings, approve queue items, and system warnings.",
       "Admins should check notifications first when something looks missing from a source or destination.",
       "Unread notifications should represent actions worth attention, not minor background events.",
       "Toasts are for quick feedback; Notifications is the place for persistent activity and alerts.",
@@ -78,7 +78,7 @@ const quickChecks = [
   "If a source card says Snapshot, the browser is showing safe fallback data and not a live backend scan.",
   "If a source card says No new audio, the latest scan did not produce unseen files for that source.",
   "If a source card says Scan error, check Notifications and then retry the scan.",
-  "If users cannot find an audio file, check Source Monitoring, then Pending, then Review, then Published.",
+  "If users cannot find an audio file, check Source Monitoring, then Needs metadata, then Approve, then Published.",
 ];
 
 export const HelpContent = () => {

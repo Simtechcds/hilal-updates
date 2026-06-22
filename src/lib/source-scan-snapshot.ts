@@ -5,6 +5,7 @@ export type SourceScanSnapshot = {
   lastScanLabel: string | null;
   existingMatchCounts: Record<string, number>;
   newSourceCount: number;
+  reviewSourceCount: number;
   csvItemCount: number;
   rssItemCount: number;
   enabledRssFeedCount: number;
@@ -17,6 +18,7 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
   lastScanLabel: null,
   existingMatchCounts: {},
   newSourceCount: 0,
+  reviewSourceCount: 0,
   csvItemCount: 0,
   rssItemCount: 0,
   enabledRssFeedCount: 0,
