@@ -5,10 +5,8 @@ export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/wwlimDBS#Ep4AuLoTpLy
 
 export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
   { section: "Morning", shareUrl: "https://mega.nz/folder/wwlimDBS#Ep4AuLoTpLyNel65CXYiYQ" },
-  { section: "Jumuah", shareUrl: "https://mega.nz/folder/Np9HGAyB#tnlvytvggIZ3tlhwkrC_0A" },
-  { section: "Shubguzari", shareUrl: "https://mega.nz/folder/t4NBlYaK#VkvQPOm3-EDfTULPI5sSQQ" },
-  { section: "Shubguzari", shareUrl: "https://mega.nz/folder/lsMzRLgC#QTuBj5UzLncmxjxVXX8hUQ" },
-  { section: "Shubguzari", shareUrl: "https://mega.nz/folder/09EBQD4Q#Q7-GQ0hh-ooWmj4xLAVEIw" },
+  { section: "Jumuah", shareUrl: "https://mega.nz/folder/IgMihZDL#TwkEzJiz6yd-qxPyHn2jJg" },
+  { section: "Shubguzari", shareUrl: "https://mega.nz/folder/Y4EHCD6B#NFTyCOtH0syyY1oISL7GGA" },
   { section: "Special", shareUrl: "https://mega.nz/folder/ZgFhyYTZ#bLC6bt-OhTCEKOKtjHMO2Q" },
   { section: "Jalsa", shareUrl: "https://mega.nz/folder/o4N3WRSB#vmDqzUfRaEBSGoPnpQpd0g" },
 ];

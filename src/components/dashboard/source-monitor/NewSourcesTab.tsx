@@ -2,7 +2,6 @@ import { CheckCircle, Cloud, ExternalLink, Eye, Globe, Loader2, Pencil, Radio, R
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
@@ -26,6 +25,7 @@ import {
   transportStyles,
 } from "./constants";
 import { FilterTabs } from "./FilterTabs";
+import { LookbackControl } from "./LookbackControl";
 import { SourceCard } from "./SourceCard";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
 import { formatDateBadge, formatScanTimestamp, getLikelyLiveMasjidType } from "./utils";
@@ -71,14 +71,10 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
     selectedMegaSection,
     setSelectedMegaSection,
     megaSectionCounts,
-    megaLimitMode,
-    setMegaLimitMode,
-    megaItemLimit,
-    setMegaItemLimit,
-    megaLookbackWeeks,
-    setMegaLookbackWeeks,
-    megaLookbackDays,
-    setMegaLookbackDays,
+    megaLookback,
+    setMegaLookback,
+    mixlrLookback,
+    setMixlrLookback,
     megaFolderLinks,
     editingMegaLinks,
     setEditingMegaLinks,
@@ -259,23 +255,11 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                             </button>
                           ))}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-blue-700/25 bg-blue-700/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-blue-800">
-                            Lookback
-                          </span>
-                          <Select value={masjidSiteLookbackDays} onValueChange={setMasjidSiteLookbackDays}>
-                            <SelectTrigger className="h-9 w-[138px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                              {MASJID_SITE_DAY_OPTIONS.map((value) => (
-                                <SelectItem key={value} value={value}>
-                                  Last {value}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <LookbackControl
+                          value={masjidSiteLookbackDays}
+                          onValueChange={setMasjidSiteLookbackDays}
+                          options={MASJID_SITE_DAY_OPTIONS}
+                        />
                       </div>
                     </div>
                   </div>
@@ -340,76 +324,9 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                           ))}
                       </div>
                     </div>
-                    {/* Lookback controls — only for Morning, Jumuah, Shubguzari */}
-                    {!["Special", "Jalsa", "all"].includes(selectedMegaSection) && (
-                      <div className="flex flex-wrap justify-center items-center gap-2 mt-2">
-                        {/* Items / Days toggle */}
-                        <div className="inline-flex rounded-lg border border-border/50 bg-background/85 p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => setMegaLimitMode("items")}
-                            className={cn(
-                              "rounded-md px-3 py-1 text-xs font-medium transition-all",
-                              megaLimitMode === "items"
-                                ? "bg-slate-700 text-white shadow-sm"
-                                : "text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            Items
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setMegaLimitMode("days")}
-                            className={cn(
-                              "rounded-md px-3 py-1 text-xs font-medium transition-all",
-                              megaLimitMode === "days"
-                                ? "bg-slate-700 text-white shadow-sm"
-                                : "text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {["Jumuah", "Shubguzari"].includes(selectedMegaSection) ? "Weeks" : "Days"}
-                          </button>
-                        </div>
-
-                        {megaLimitMode === "items" ? (
-                          <Select value={megaItemLimit} onValueChange={setMegaItemLimit}>
-                            <SelectTrigger className="h-8 w-[140px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                              {["5", "10", "20", "50"].map((v) => (
-                                <SelectItem key={v} value={v}>Last {v} items</SelectItem>
-                              ))}
-                              <SelectItem value="all">All items</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        ) : ["Jumuah", "Shubguzari"].includes(selectedMegaSection) ? (
-                          <Select value={megaLookbackWeeks} onValueChange={setMegaLookbackWeeks}>
-                            <SelectTrigger className="h-8 w-[150px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                              {["1", "2", "4", "8", "12"].map((v) => (
-                                <SelectItem key={v} value={v}>Last {v} week{v === "1" ? "" : "s"}</SelectItem>
-                              ))}
-                              <SelectItem value="all">All time</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <Select value={megaLookbackDays} onValueChange={setMegaLookbackDays}>
-                            <SelectTrigger className="h-8 w-[140px] rounded-xl border-slate-400/50 bg-slate-200/80 text-sm font-semibold text-slate-700 shadow-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                              {["3", "7", "14", "30"].map((v) => (
-                                <SelectItem key={v} value={v}>Last {v} days</SelectItem>
-                              ))}
-                              <SelectItem value="all">All time</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </div>
-                    )}
+                    <div className="flex justify-center mt-2">
+                      <LookbackControl value={megaLookback} onValueChange={setMegaLookback} />
+                    </div>
                   </div>
                 )}
 
@@ -467,26 +384,21 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                   </div>
                 )}
 
+                {result.provider === "mixlr" && (
+                  <div className="mt-4 flex justify-center">
+                    <LookbackControl value={mixlrLookback} onValueChange={setMixlrLookback} />
+                  </div>
+                )}
+
                 {result.provider === "livemasjid" && liveMasjidAvailableDates.length > 0 && (
                   <div className="mt-4 rounded-2xl border border-border/40 bg-background/50 p-3">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
-                          Live Masjid Lookback
-                        </span>
-                        <Select value={liveMasjidLookbackDays} onValueChange={setLiveMasjidLookbackDays}>
-                          <SelectTrigger className="h-9 w-[138px] rounded-xl border-slate-300/80 bg-slate-100 text-sm text-slate-800 shadow-none">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                            {LIVE_MASJID_DAY_OPTIONS.map((value) => (
-                              <SelectItem key={value} value={value}>
-                                Last {value} Day{value === "1" ? "" : "s"}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                      <LookbackControl
+                        value={liveMasjidLookbackDays}
+                        onValueChange={setLiveMasjidLookbackDays}
+                        options={LIVE_MASJID_DAY_OPTIONS}
+                        formatOption={(value) => `Last ${value} day${value === "1" ? "" : "s"}`}
+                      />
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"

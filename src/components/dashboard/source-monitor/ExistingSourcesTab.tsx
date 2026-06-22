@@ -1,14 +1,12 @@
 import { CheckCircle, Loader2, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import {
   CSV_CATEGORY_TABS,
-  LOOKBACK_OPTIONS,
   RSS_FEED_TABS,
   clearPreviewButtonClass,
   existingAudioResultStyles,
@@ -20,6 +18,7 @@ import { CsvCategoryTabBar } from "./CsvCategoryTabBar";
 import { ExistingRssFeedRow } from "./ExistingRssFeedRow";
 import { ExistingSourceCard } from "./ExistingSourceCard";
 import { FilterTabs } from "./FilterTabs";
+import { LookbackControl } from "./LookbackControl";
 import { RssFeedTabBar } from "./RssFeedTabBar";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
 import { formatDateBadge } from "./utils";
@@ -52,6 +51,8 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
     existingRssPreviewCount,
     existingAudioLookback,
     setExistingAudioLookback,
+    existingCsvLookback,
+    setExistingCsvLookback,
     existingAudioResultsById,
     toggleExistingAudioFeed,
     updateExistingAudioFeed,
@@ -149,7 +150,13 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                       : "CSV source is off. Turn it on to expand and scan this section."}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex flex-col gap-2 self-start sm:flex-row sm:items-center sm:self-auto">
+                  {existingAudioCsvEnabled ? (
+                    <LookbackControl
+                      value={existingCsvLookback}
+                      onValueChange={setExistingCsvLookback}
+                    />
+                  ) : null}
                   {existingAudioCsvEnabled && csvExistingAudioResult && (
                     <Button
                       type="button"
@@ -204,7 +211,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
 
                           {getCsvCategoryTabCount(selectedCsvCategoryTab) > visibleCsvItemsForTab.length && (
                             <p className="mt-3 text-xs text-muted-foreground">
-                              Showing latest {visibleCsvItemsForTab.length} of {getCsvCategoryTabCount(selectedCsvCategoryTab)} rows in this category.
+                              Showing latest {visibleCsvItemsForTab.length} of {getCsvCategoryTabCount(selectedCsvCategoryTab)} rows in this category (lookback {existingCsvLookback}).
                             </p>
                           )}
 
@@ -276,26 +283,15 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-                  <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-violet-600">
-                    RSS Lookback
-                  </span>
+                  <LookbackControl
+                    value={existingAudioLookback}
+                    onValueChange={setExistingAudioLookback}
+                  />
                   {existingRssPreviewCount > 0 && (
                     <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
                       {existingRssPreviewCount} item{existingRssPreviewCount === 1 ? "" : "s"}
                     </span>
                   )}
-                  <Select value={existingAudioLookback} onValueChange={setExistingAudioLookback}>
-                    <SelectTrigger className="h-9 w-[132px] rounded-xl border-slate-400/50 bg-slate-100 text-sm text-slate-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className={cn("bg-background", GLASS_BORDER)}>
-                      {LOOKBACK_OPTIONS.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          Last {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
                 </div>
 

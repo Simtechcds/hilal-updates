@@ -108,10 +108,9 @@ export function useSourceMonitor({
   const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("7");
   const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
-  const [megaLookbackDays, setMegaLookbackDays] = useState("7");
-  const [megaLookbackWeeks, setMegaLookbackWeeks] = useState("4");
-  const [megaLimitMode, setMegaLimitMode] = useState<"items" | "days">("items");
-  const [megaItemLimit, setMegaItemLimit] = useState("5");
+  const [megaLookback, setMegaLookback] = useState("5");
+  const [mixlrLookback, setMixlrLookback] = useState("5");
+  const [existingCsvLookback, setExistingCsvLookback] = useState("5");
   const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
   const [editingMegaLinks, setEditingMegaLinks] = useState(false);
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
@@ -241,52 +240,31 @@ export function useSourceMonitor({
             ? result.items
             : result.items.filter((item) => getMegaSection(item) === selectedMegaSection);
 
-          const noLookbackSections = ["Special", "Jalsa", "all"];
-          const skipLookback = noLookbackSections.includes(selectedMegaSection);
-          const isWeeklySection = ["Jumuah", "Shubguzari"].includes(selectedMegaSection);
-
-          let items = sectionFiltered;
-
-          if (megaLimitMode === "days" && !skipLookback) {
-            if (isWeeklySection && megaLookbackWeeks !== "all") {
-              const cutoff = new Date();
-              cutoff.setDate(cutoff.getDate() - (Number(megaLookbackWeeks) * 7));
-              const cutoffStr = cutoff.toISOString().slice(0, 10);
-              items = sectionFiltered.filter((item) => {
-                const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
-                return date ? date >= cutoffStr : true;
-              });
-            } else if (!isWeeklySection && megaLookbackDays !== "all") {
-              const cutoff = new Date();
-              cutoff.setDate(cutoff.getDate() - Number(megaLookbackDays));
-              const cutoffStr = cutoff.toISOString().slice(0, 10);
-              items = sectionFiltered.filter((item) => {
-                const date = normalizeDateForMatch(item.recordedAt) ?? normalizeDateForMatch(item.title);
-                return date ? date >= cutoffStr : true;
-              });
-            }
-          } else if (megaLimitMode === "items" && !skipLookback && megaItemLimit !== "all") {
-            items = sectionFiltered.slice(0, Number(megaItemLimit));
-          }
-
+          const sortedItems = sortItemsByRecordedDateDesc(sectionFiltered, getSourceScanItemDateToken);
+          const items = sortedItems.slice(0, Number(megaLookback));
           const sectionLabel = selectedMegaSection === "all" ? "All sections" : selectedMegaSection;
-          const filterLabel = skipLookback
-            ? ""
-            : megaLimitMode === "items" && megaItemLimit !== "all"
-              ? ` (last ${megaItemLimit})`
-              : megaLimitMode === "days" && isWeeklySection && megaLookbackWeeks !== "all"
-                ? ` (last ${megaLookbackWeeks} week${megaLookbackWeeks === "1" ? "" : "s"})`
-                : megaLimitMode === "days" && !isWeeklySection && megaLookbackDays !== "all"
-                  ? ` (last ${megaLookbackDays} day${megaLookbackDays === "1" ? "" : "s"})`
-                  : "";
 
           return {
             ...result,
             items,
             message:
               items.length > 0
-                ? `${sectionLabel} — ${items.length} item${items.length === 1 ? "" : "s"}${filterLabel}`
-                : `No items found for ${sectionLabel}${filterLabel}.`,
+                ? `${sectionLabel} — ${items.length} item${items.length === 1 ? "" : "s"} (last ${megaLookback})`
+                : `No items found for ${sectionLabel} in the last ${megaLookback} entries.`,
+          };
+        }
+
+        if (result.provider === "mixlr") {
+          const sortedItems = sortItemsByRecordedDateDesc(result.items, getSourceScanItemDateToken);
+          const items = sortedItems.slice(0, Number(mixlrLookback));
+
+          return {
+            ...result,
+            items,
+            message:
+              items.length > 0
+                ? `Showing ${items.length} Mixlr item${items.length === 1 ? "" : "s"} from the last ${mixlrLookback}.`
+                : `No Mixlr items were found for the last ${mixlrLookback} entries.`,
           };
         }
 
@@ -315,16 +293,14 @@ export function useSourceMonitor({
     [
       liveMasjidLookbackDays,
       matchedScanResults,
-      selectedMegaSection,
-      megaLookbackDays,
-      megaLookbackWeeks,
-      megaLimitMode,
-      megaItemLimit,
+      megaLookback,
+      mixlrLookback,
       scopedLiveMasjidDates,
       scopedMasjidSiteDates,
       selectedLiveMasjidDate,
       selectedMasjidSiteDate,
       selectedMasjidSiteSection,
+      selectedMegaSection,
     ],
   );
   const visibleNewSources = useMemo(
@@ -854,8 +830,8 @@ export function useSourceMonitor({
       (csvExistingAudioResult?.items ?? [])
         .filter((item) => getCsvCategoryTab(item.category) === selectedCsvCategoryTab)
         .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""))
-        .slice(0, 60),
-    [csvExistingAudioResult?.items, selectedCsvCategoryTab],
+        .slice(0, Number(existingCsvLookback)),
+    [csvExistingAudioResult?.items, existingCsvLookback, selectedCsvCategoryTab],
   );
 
   useEffect(() => {
@@ -1020,14 +996,10 @@ export function useSourceMonitor({
     selectedMegaSection,
     setSelectedMegaSection,
     megaSectionCounts,
-    megaLimitMode,
-    setMegaLimitMode,
-    megaItemLimit,
-    setMegaItemLimit,
-    megaLookbackWeeks,
-    setMegaLookbackWeeks,
-    megaLookbackDays,
-    setMegaLookbackDays,
+    megaLookback,
+    setMegaLookback,
+    mixlrLookback,
+    setMixlrLookback,
     megaFolderLinks,
     editingMegaLinks,
     setEditingMegaLinks,
@@ -1060,6 +1032,8 @@ export function useSourceMonitor({
     existingRssPreviewCount,
     existingAudioLookback,
     setExistingAudioLookback,
+    existingCsvLookback,
+    setExistingCsvLookback,
     existingAudioFeeds,
     existingAudioResultsById,
     toggleExistingAudioFeed,
