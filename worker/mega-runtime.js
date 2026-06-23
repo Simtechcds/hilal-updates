@@ -10,7 +10,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load environment variables
+// Load environment variables (.env.local overrides .env)
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
 
 /**
@@ -38,7 +39,7 @@ export function validateMegaRuntime() {
     return {
       configured: false,
       valid: false,
-      message: 'MEGA credentials not found in .env.local file',
+      message: 'MEGA credentials not found in .env or .env.local',
     };
   }
 

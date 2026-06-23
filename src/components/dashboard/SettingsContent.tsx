@@ -51,6 +51,7 @@ type PodcastRuntimeState = {
 type DropboxRuntimeState = {
   configured: boolean;
   valid: boolean;
+  usesRefreshToken?: boolean;
   uploadFolder?: string;
   shareUrl?: string;
   message: string;
@@ -286,7 +287,7 @@ export const SettingsContent = () => {
             if (payload.dropbox.configured) {
               setCloudDriveConfig(current => ({
                 ...current,
-                uploadFolder: payload.dropbox.uploadFolder || current.archiveFolder,
+                archiveFolder: payload.dropbox.uploadFolder || current.archiveFolder,
                 shareUrl: payload.dropbox.shareUrl || current.shareUrl,
               }));
             }
@@ -310,11 +311,12 @@ export const SettingsContent = () => {
     () => [
       { label: "Provider", value: cloudDriveConfig.provider || "Not set" },
       { label: "Upload Folder", value: cloudDriveConfig.archiveFolder || "Not set" },
-      { label: "Dropbox Token", value: cloudDriveConfig.accessToken ? "Configured" : "Not configured" },
-      { label: "Server Credentials", value: dropboxRuntime.configured ? "In .env file" : "Not in .env" },
+      { label: "Server Credentials", value: dropboxRuntime.configured
+          ? (dropboxRuntime.usesRefreshToken ? "Refresh token (.env)" : "Static token (.env)")
+          : "Not in .env" },
       { label: "Publishing", value: publishDestinations.cloudDriveEnabled ? "Enabled" : "Disabled" },
     ],
-    [cloudDriveConfig, publishDestinations.cloudDriveEnabled, dropboxRuntime.configured],
+    [cloudDriveConfig, publishDestinations.cloudDriveEnabled, dropboxRuntime.configured, dropboxRuntime.usesRefreshToken],
   );
 
   const podcastFeedSummary = useMemo<SummaryItem[]>(
@@ -363,13 +365,21 @@ export const SettingsContent = () => {
 
     const hasRequiredValues =
       cloudDriveConfig.provider.trim().length > 0 &&
-      cloudDriveConfig.archiveFolder.trim().length > 0 &&
-      cloudDriveConfig.accessToken.trim().length > 0;
+      cloudDriveConfig.archiveFolder.trim().length > 0;
 
     if (!hasRequiredValues) {
       setCloudDriveTestState({
         status: "error",
-        message: "Add provider, upload folder, and access token before testing.",
+        message: "Add provider and upload folder before testing.",
+      });
+      toast.error("Cloud Drive test failed");
+      return;
+    }
+
+    if (!dropboxRuntime.configured) {
+      setCloudDriveTestState({
+        status: "error",
+        message: "Add Dropbox credentials to .env (DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN).",
       });
       toast.error("Cloud Drive test failed");
       return;
@@ -379,9 +389,7 @@ export const SettingsContent = () => {
       const response = await fetch(getApiUrl("/api/test-dropbox-credentials"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accessToken: cloudDriveConfig.accessToken,
-        }),
+        body: JSON.stringify({ useEnv: true }),
       });
 
       const { payload, text } = await readJsonSafely(response);
@@ -532,19 +540,12 @@ export const SettingsContent = () => {
             placeholder="/iHilal"
           />
           <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
-            {dropboxRuntime.configured 
-              ? `✓ Dropbox access token loaded from .env.local file`
-              : "Add DROPBOX_ACCESS_TOKEN to .env.local file for secure storage. Browser values are for testing only."}
+            {dropboxRuntime.configured
+              ? dropboxRuntime.usesRefreshToken
+                ? "✓ Dropbox refresh token loaded from .env — access tokens auto-renew on publish"
+                : "✓ Dropbox static access token loaded from .env"
+              : "Add DROPBOX_APP_KEY, DROPBOX_APP_SECRET, and DROPBOX_REFRESH_TOKEN to .env for auto-renewing uploads."}
           </div>
-          <ConfigField
-            label="Dropbox Access Token"
-            value={cloudDriveConfig.accessToken}
-            onChange={(value) => setCloudDriveConfig(current => ({ ...current, accessToken: value }))}
-            placeholder="Your Dropbox access token"
-            type="password"
-            showPasswordToggle={true}
-            fullWidth
-          />
           <ConfigField
             label="Share URL (Optional — shared folder link)"
             value={cloudDriveConfig.shareUrl}
@@ -552,9 +553,6 @@ export const SettingsContent = () => {
             placeholder="https://www.dropbox.com/scl/fo/..."
             fullWidth
           />
-          <div className="sm:col-span-2 rounded-full border border-amber-300/60 bg-amber-100/50 px-4 py-2 text-[11px] text-amber-700 font-medium">
-            Generate an access token from the Dropbox App Console at dropbox.com/developers/apps.
-          </div>
         </ConfigurationBlock>
 
         <ConfigurationBlock

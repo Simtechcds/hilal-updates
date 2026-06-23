@@ -5,7 +5,7 @@ import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js";
 import { uploadToDropbox } from "./dropbox-upload-service.js";
 import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
-import { getDropboxRuntimeConfig } from "./dropbox-runtime.js";
+import { getDropboxRuntimeConfig, resolveDropboxAccessToken } from "./dropbox-runtime.js";
 import { loadArtworkBuffer } from "./load-artwork-buffer.js";
 import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
 import { readPreparedAudio, getPreparedAudioPath } from "./prepared-audio-store.js";
@@ -214,10 +214,15 @@ export const executeLocalPublish = async ({
         console.log(`[Cloud Drive] Starting Dropbox upload for: ${metadata.title}`);
         
         // Use .env credentials if available, otherwise use passed credentials
-        const accessToken = dropboxEnvConfig.configured ? dropboxEnvConfig.accessToken : cloudDriveConfig.accessToken;
+        const accessToken = dropboxEnvConfig.configured
+          ? await resolveDropboxAccessToken()
+          : await resolveDropboxAccessToken(cloudDriveConfig.accessToken);
         const targetFolder = dropboxEnvConfig.configured ? dropboxEnvConfig.uploadFolder : cloudDriveConfig.archiveFolder;
         
         console.log(`[Cloud Drive] Using credentials from: ${dropboxEnvConfig.configured ? '.env file' : 'browser config'}`);
+        if (dropboxEnvConfig.usesRefreshToken) {
+          console.log("[Cloud Drive] Dropbox access token refreshed from refresh token.");
+        }
         
         const taggedAudio = await resolveTaggedAudio({ audioUrl, metadata, preparedAudioKey });
         const taggedAudioBuffer = taggedAudio.audioBuffer;

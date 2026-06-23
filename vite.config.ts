@@ -524,7 +524,11 @@ const testDropboxCredentialsBridge = () => ({
 
       try {
         const payload = await readRequestBody(req);
-        const result = await testDropboxCredentials(payload.accessToken);
+        const { resolveDropboxAccessToken } = await import("./worker/dropbox-runtime.js");
+        const accessToken = payload.useEnv
+          ? await resolveDropboxAccessToken()
+          : await resolveDropboxAccessToken(payload.accessToken);
+        const result = await testDropboxCredentials(accessToken);
 
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
