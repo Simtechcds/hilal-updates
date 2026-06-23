@@ -30,7 +30,7 @@ type UseQueueHandlersParams = {
   setReviewItems: React.Dispatch<React.SetStateAction<ReviewQueueItem[]>>;
   autoApprove: boolean;
   autoProcess: boolean;
-  handleApprovePublish: (
+  handleProcess: (
     id: number | string,
     metadata: PendingMetadataDraft,
     audioUrl?: string,
@@ -45,7 +45,7 @@ export const useQueueHandlers = ({
   setReviewItems,
   autoApprove,
   autoProcess,
-  handleApprovePublish,
+  handleProcess,
   recordActivity,
 }: UseQueueHandlersParams) => {
   const processedPendingIdsRef = useRef(new Set<string>());
@@ -97,7 +97,7 @@ export const useQueueHandlers = ({
       }
 
       if (autoApprove) {
-        await handleApprovePublish(item.id, draft, item.audioUrl);
+        await handleProcess(item.id, draft, item.audioUrl);
         return;
       }
 
@@ -118,7 +118,7 @@ export const useQueueHandlers = ({
       removePendingItem,
       enqueueReviewItem,
       autoApprove,
-      handleApprovePublish,
+      handleProcess,
       recordActivity,
     ],
   );
@@ -148,7 +148,7 @@ export const useQueueHandlers = ({
         reviewCount += 1;
 
         if (autoApprove) {
-          const published = await handleApprovePublish(item.id, draft, item.audioUrl);
+          const published = await handleProcess(item.id, draft, item.audioUrl);
           if (published) {
             publishedCount += 1;
           }
@@ -213,7 +213,7 @@ export const useQueueHandlers = ({
         });
       }
     },
-    [addPendingItems, enqueueReviewItem, autoApprove, handleApprovePublish, recordActivity],
+    [addPendingItems, enqueueReviewItem, autoApprove, handleProcess, recordActivity],
   );
 
   useEffect(() => {

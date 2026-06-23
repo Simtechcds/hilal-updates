@@ -89,6 +89,7 @@ export type PrepareAudioDownloadInput = {
   category: string;
   thumbnail?: string;
   artworkBlob?: Blob | null;
+  savePreparedKey?: string;
   onProgress?: (event: PipelineProgressEvent) => void;
 };
 
@@ -102,6 +103,7 @@ export const downloadPreparedAudio = async ({
   category,
   thumbnail,
   artworkBlob,
+  savePreparedKey,
   onProgress,
 }: PrepareAudioDownloadInput): Promise<Blob> => {
   const formData = new FormData();
@@ -115,6 +117,7 @@ export const downloadPreparedAudio = async ({
   formData.append("category", category);
   if (thumbnail) formData.append("thumbnail", thumbnail);
   if (artworkBlob) formData.append("artwork", artworkBlob, "artwork.webp");
+  if (savePreparedKey) formData.append("savePreparedKey", savePreparedKey);
 
   const response = await fetch(getApiUrl("/api/embed-metadata"), {
     method: "POST",

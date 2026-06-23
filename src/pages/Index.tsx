@@ -101,7 +101,9 @@ const Index = () => {
 
   const {
     retryingPublishId,
-    handleApprovePublish,
+    handlePrepareAudio,
+    handlePublishPrepared,
+    handleProcess,
     handleRetryPublish,
     handleDeletePublished,
     handleTogglePublishDestination,
@@ -124,7 +126,7 @@ const Index = () => {
     setReviewItems,
     autoApprove: automationSettings.autoApprove,
     autoProcess: automationSettings.autoProcess,
-    handleApprovePublish,
+    handleProcess,
     recordActivity,
   });
 
@@ -137,7 +139,6 @@ const Index = () => {
     () => notifications.filter((item) => item.unread).length,
     [notifications],
   );
-  const canApprovePublish = publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
 
   const counts = useMemo(
     () => ({
@@ -377,10 +378,10 @@ const Index = () => {
                   <ReviewCard
                     key={String(item.id ?? item.title)}
                     {...item}
-                    canApprovePublish={canApprovePublish}
                     publishDestinations={publishDestinations}
                     onToggleDestination={handleTogglePublishDestination}
-                    onApprovePublish={handleApprovePublish}
+                    onPrepareAudio={handlePrepareAudio}
+                    onPublishPrepared={handlePublishPrepared}
                     onMetadataChange={(reviewId, metadata) => {
                       setReviewItems((prev) =>
                         prev.map((it) =>

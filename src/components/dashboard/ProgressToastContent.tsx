@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type PipelineStepId = "artwork" | "extract" | "transcode" | "metadata" | "download";
+export type PipelineStepId = "artwork" | "extract" | "transcode" | "metadata" | "download" | "publish";
 
 export type PipelineStepState = {
   id: PipelineStepId;
@@ -17,7 +17,8 @@ export type ProgressToastState = {
   detail?: string;
 };
 
-const stepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "download"];
+const downloadStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "download"];
+const processStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "publish"];
 
 export const createInitialPipelineSteps = (): PipelineStepState[] => [
   { id: "artwork", label: "Loading artwork", status: "pending" },
@@ -27,11 +28,20 @@ export const createInitialPipelineSteps = (): PipelineStepState[] => [
   { id: "download", label: "Preparing download", status: "pending" },
 ];
 
+export const createPreparePipelineSteps = (): PipelineStepState[] => [
+  { id: "artwork", label: "Loading artwork", status: "pending" },
+  { id: "extract", label: "Extracting source audio", status: "pending" },
+  { id: "transcode", label: "Transcoding to 64kbps stereo", status: "pending" },
+  { id: "metadata", label: "Embedding ID3 metadata", status: "pending" },
+  { id: "download", label: "Ready for download & publish", status: "pending" },
+];
+
 export const applyPipelineProgressEvent = (
   steps: PipelineStepState[],
   event: { step: string; status?: string; message?: string; percent?: number },
 ): { steps: PipelineStepState[]; percent: number; detail?: string } => {
   const stepId = event.step as PipelineStepId;
+  const stepOrder = steps.some((step) => step.id === "publish") ? processStepOrder : downloadStepOrder;
   const activeIndex = stepOrder.indexOf(stepId);
 
   const nextSteps = steps.map((step) => {

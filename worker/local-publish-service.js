@@ -8,6 +8,8 @@ import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig } from "./dropbox-runtime.js";
 import { loadArtworkBuffer } from "./load-artwork-buffer.js";
 import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
+import { readPreparedAudio, getPreparedAudioPath } from "./prepared-audio-store.js";
+import { AUDIO_OUTPUT_BITRATE_KBPS } from "./audio-output-config.js";
 
 const sanitizeSlug = (value) =>
   String(value ?? "audio")
@@ -17,7 +19,7 @@ const sanitizeSlug = (value) =>
 
 const createJobId = () => `pub_${Date.now()}`;
 
-const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl }) => ({
+const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, preparedAudioPath }) => ({
   jobId,
   status: "queued",
   createdAt: getTimestamp(),
@@ -26,6 +28,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl }) =>
     id: reviewItemId,
     source: "Approve",
     audioUrl: audioUrl ?? "",
+    preparedAudioPath: preparedAudioPath ?? "",
     duration: "00:00:00",
     size: "Unknown",
   },
@@ -137,15 +140,53 @@ const toPublishedRecord = ({
   publishedAt: result.publishedAt,
 });
 
+const resolveTaggedAudio = async ({ audioUrl, metadata, preparedAudioKey }) => {
+  if (preparedAudioKey) {
+    const audioBuffer = await readPreparedAudio(preparedAudioKey);
+    return {
+      audioBuffer,
+      bitrate: AUDIO_OUTPUT_BITRATE_KBPS,
+      preparedAudioPath: getPreparedAudioPath(preparedAudioKey),
+    };
+  }
+
+  const audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
+  const artworkBuffer = await loadArtworkBuffer(metadata.thumbnail, {
+    category: metadata.category,
+    album: metadata.album,
+  });
+
+  const embeddedResult = await prepareAudioForOutput(
+    audioBuffer,
+    {
+      title: metadata.title,
+      artist: metadata.speaker,
+      album: metadata.album,
+      year: metadata.year,
+      genre: metadata.genre,
+      category: metadata.category,
+    },
+    artworkBuffer,
+  );
+
+  return {
+    audioBuffer: embeddedResult.audioBuffer,
+    bitrate: embeddedResult.bitrate,
+    preparedAudioPath: null,
+  };
+};
+
 export const executeLocalPublish = async ({
   reviewItemId,
   metadata,
   audioUrl,
+  preparedAudioKey,
   destinations,
   cloudDriveConfig,
   podcastFeedConfig,
 }) => {
   const records = [];
+  let sharedPreparedAudioPath = preparedAudioKey ? getPreparedAudioPath(preparedAudioKey) : null;
 
   if (destinations.cloudDriveEnabled) {
     const cloudJobId = `${createJobId()}_cloud`;
@@ -178,30 +219,12 @@ export const executeLocalPublish = async ({
         
         console.log(`[Cloud Drive] Using credentials from: ${dropboxEnvConfig.configured ? '.env file' : 'browser config'}`);
         
-        // Download audio file (MEGA links need megajs, not plain HTTP)
-        const audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
-        
-        // Load artwork from local public directory
-        const artworkBuffer = await loadArtworkBuffer(metadata.thumbnail, {
-          category: metadata.category,
-          album: metadata.album,
-        });
-        if (artworkBuffer) {
-          console.log(`[Cloud Drive] Loaded artwork from: ${metadata.thumbnail}`);
+        const taggedAudio = await resolveTaggedAudio({ audioUrl, metadata, preparedAudioKey });
+        const taggedAudioBuffer = taggedAudio.audioBuffer;
+        const detectedBitrate = taggedAudio.bitrate;
+        if (taggedAudio.preparedAudioPath) {
+          sharedPreparedAudioPath = taggedAudio.preparedAudioPath;
         }
-
-        // Transcode to 64kbps stereo @ 44.1kHz, then embed metadata
-        const embeddedResult = await prepareAudioForOutput(audioBuffer, {
-          title: metadata.title,
-          artist: metadata.speaker,
-          album: metadata.album,
-          year: metadata.year,
-          genre: metadata.genre,
-          category: metadata.category,
-        }, artworkBuffer);
-
-        const taggedAudioBuffer = embeddedResult.audioBuffer;
-        const detectedBitrate = embeddedResult.bitrate;
         
         console.log(`[Cloud Drive] Detected bitrate: ${detectedBitrate || 'unknown'} kbps`);
 
@@ -269,6 +292,7 @@ export const executeLocalPublish = async ({
       reviewItemId,
       metadata,
       audioUrl,
+      preparedAudioPath: sharedPreparedAudioPath,
     });
     const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
     await writeJson(podcastJobPath, podcastJob);

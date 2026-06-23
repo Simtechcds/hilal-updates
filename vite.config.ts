@@ -19,6 +19,7 @@ import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
 import { resetWorkspaceDataFiles } from "./worker/reset-workspace-data.js";
+import { savePreparedAudio } from "./worker/prepared-audio-store.js";
 import multiparty from "multiparty";
 
 type ParsedMultipartForm = {
@@ -367,6 +368,11 @@ const embedMetadataBridge = () => ({
           message: "Packaging tagged MP3 for download…",
           percent: 96,
         });
+
+        const savePreparedKey = fields.savePreparedKey?.[0];
+        if (savePreparedKey) {
+          await savePreparedAudio(savePreparedKey, result.audioBuffer);
+        }
 
         if (wantsProgressStream) {
           report({

@@ -6,6 +6,7 @@ export const runPublishBridge = async (payload) =>
     reviewItemId: payload.reviewItemId,
     metadata: payload.metadata,
     audioUrl: payload.audioUrl,
+    preparedAudioKey: payload.preparedAudioKey,
     destinations: payload.destinations,
     cloudDriveConfig: payload.cloudDriveConfig,
     podcastFeedConfig: payload.podcastFeedConfig,

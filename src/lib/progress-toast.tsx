@@ -3,6 +3,7 @@ import {
   ProgressToastContent,
   applyPipelineProgressEvent,
   createInitialPipelineSteps,
+  type PipelineStepState,
   type ProgressToastState,
 } from "@/components/dashboard/ProgressToastContent";
 
@@ -11,11 +12,15 @@ export type ProgressToastController = {
   dismiss: () => void;
 };
 
-export const showProgressToast = (title: string): ProgressToastController => {
+type ShowProgressToastOptions = {
+  steps?: PipelineStepState[];
+};
+
+export const showProgressToast = (title: string, options?: ShowProgressToastOptions): ProgressToastController => {
   let state: ProgressToastState = {
     title,
     percent: 0,
-    steps: createInitialPipelineSteps(),
+    steps: options?.steps ?? createInitialPipelineSteps(),
     detail: "Starting…",
   };
 

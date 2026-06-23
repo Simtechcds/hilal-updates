@@ -95,6 +95,18 @@ const downloadAudioToTempFile = async (audioUrl) => {
   };
 };
 
+const resolveEpisodeAudioFile = async (job) => {
+  const preparedAudioPath = job.sourceItem?.preparedAudioPath;
+  if (preparedAudioPath && preparedAudioPath.trim().length > 0) {
+    return {
+      filePath: preparedAudioPath,
+      cleanup: async () => {},
+    };
+  }
+
+  return downloadAudioToTempFile(job.sourceItem.audioUrl);
+};
+
 const getPublishDate = (job) => {
   const sourceDate = job.approvedAt ?? job.createdAt ?? getTimestamp();
   return new Date(sourceDate).toISOString().slice(0, 10);
@@ -223,7 +235,7 @@ const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
   }
 
   const showId = resolveShowId({ route, shows, showIdMap });
-  const { filePath, cleanup } = await downloadAudioToTempFile(job.sourceItem.audioUrl);
+  const { filePath, cleanup } = await resolveEpisodeAudioFile(job);
 
   try {
     const mediaId = await uploadCaptivateMedia({

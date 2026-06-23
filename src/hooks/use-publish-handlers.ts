@@ -6,6 +6,10 @@ import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
 import type { PublishDestinationSettings } from "@/lib/publish-destinations";
 import type { PublishRecord } from "@/lib/publish-history";
 import { getPublishWorkerErrorMessage, readJsonSafely } from "@/lib/publish-worker";
+import { createPreparePipelineSteps } from "@/components/dashboard/ProgressToastContent";
+import { showProgressToast } from "@/lib/progress-toast";
+import { downloadPreparedAudio } from "@/lib/prepare-audio-download";
+import { getCategoryThumbnail } from "@/lib/constants";
 import type { ReviewQueueItem } from "@/lib/queue-workflow";
 
 type RecordActivityFn = (input: {
@@ -44,13 +48,88 @@ export const usePublishHandlers = ({
 }: UsePublishHandlersParams) => {
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
 
-  const handleApprovePublish = useCallback(
+  const handlePrepareAudio = useCallback(
+    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+      const reviewId = String(id);
+
+      if (!audioUrl) {
+        toast.error("Audio URL Missing", {
+          description: "Cannot process without a valid audio file. Please scan for real audio from configured sources.",
+          duration: 6000,
+        });
+        return null;
+      }
+
+      const progressToast = showProgressToast(`Processing ${metadata.title}`, {
+        steps: createPreparePipelineSteps(),
+      });
+
+      try {
+        const artworkUrl = metadata.thumbnail || getCategoryThumbnail(metadata.album || metadata.category || "miscellaneous");
+        let artworkBlob: Blob | null = null;
+        try {
+          const artworkResponse = await fetch(artworkUrl);
+          if (artworkResponse.ok) artworkBlob = await artworkResponse.blob();
+        } catch {
+          // artwork optional
+        }
+
+        const preparedBlob = await downloadPreparedAudio({
+          audioUrl,
+          title: metadata.title || "Unknown Title",
+          artist: metadata.speaker || "Unknown Speaker",
+          album: metadata.album || "Unknown Album",
+          year: metadata.year || new Date().getFullYear().toString(),
+          genre: metadata.genre || "Lecture",
+          category: metadata.category || "Miscellaneous",
+          thumbnail: metadata.thumbnail,
+          artworkBlob,
+          savePreparedKey: reviewId,
+          onProgress: (event) => progressToast.updateFromEvent(event),
+        });
+
+        progressToast.dismiss();
+        recordActivity({
+          category: "queue",
+          level: "success",
+          title: "Audio processed",
+          message: `${metadata.title} is ready to download or publish.`,
+        });
+        toast.success("Processing Complete", {
+          description: `${metadata.title} is ready. Download locally or publish to enabled destinations.`,
+          duration: 5000,
+        });
+        return preparedBlob;
+      } catch (error) {
+        progressToast.dismiss();
+        const errorMsg = error instanceof Error ? error.message : "Unable to prepare audio.";
+        recordActivity({
+          category: "publish",
+          level: "error",
+          title: "Process failed",
+          message: `${metadata.title}: ${errorMsg}`,
+          notify: true,
+          notificationCategory: "system",
+          notificationTitle: "Process failed",
+          notificationDescription: `${metadata.title}: ${errorMsg}`,
+        });
+        toast.error("Process Failed", {
+          description: `${metadata.title}: ${errorMsg}`,
+          duration: 8000,
+        });
+        return null;
+      }
+    },
+    [recordActivity],
+  );
+
+  const handlePublishPrepared = useCallback(
     async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
       const reviewId = String(id);
 
       if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
         toast.error("Publishing Disabled", {
-          description: "Enable Cloud Drive or Podcast in Settings before publishing.",
+          description: "Turn on Dropbox or Captivate on the card to publish.",
           duration: 5000,
         });
         return false;
@@ -58,14 +137,20 @@ export const usePublishHandlers = ({
 
       if (!audioUrl) {
         toast.error("Audio URL Missing", {
-          description: "Cannot publish without a valid audio file. Please scan for real audio from configured sources.",
+          description: "Cannot publish without a valid audio file.",
           duration: 6000,
         });
         return false;
       }
 
-      const loadingToast = toast.loading("Publishing...", {
-        description: `Preparing ${metadata.title} for publishing`,
+      const progressToast = showProgressToast(`Publishing ${metadata.title}`, {
+        steps: createPreparePipelineSteps(),
+      });
+      progressToast.updateFromEvent({
+        step: "download",
+        status: "active",
+        message: "Uploading prepared audio to enabled destinations…",
+        percent: 80,
       });
 
       try {
@@ -78,6 +163,7 @@ export const usePublishHandlers = ({
             reviewItemId: reviewId,
             metadata,
             audioUrl,
+            preparedAudioKey: reviewId,
             destinations: publishDestinations,
             cloudDriveConfig,
             podcastFeedConfig,
@@ -96,7 +182,7 @@ export const usePublishHandlers = ({
             getPublishWorkerErrorMessage({
               response,
               text: typedPayload?.error || text,
-              fallback: "Unable to complete local publishing.",
+              fallback: "Unable to complete publishing.",
             }),
           );
         }
@@ -109,8 +195,8 @@ export const usePublishHandlers = ({
         setReviewItems((prev) => prev.filter((item) => String(item.id ?? item.title) !== reviewId));
 
         const destinations = [
-          publishDestinations.cloudDriveEnabled ? "Cloud Drive" : null,
-          publishDestinations.podcastEnabled ? "Podcast" : null,
+          publishDestinations.cloudDriveEnabled ? "Dropbox" : null,
+          publishDestinations.podcastEnabled ? "Captivate" : null,
         ].filter(Boolean);
 
         recordActivity({
@@ -120,14 +206,20 @@ export const usePublishHandlers = ({
           message: `${metadata.title} sent to ${destinations.join(" and ")}.`,
         });
 
-        toast.dismiss(loadingToast);
+        progressToast.updateFromEvent({
+          step: "download",
+          status: "done",
+          message: `Sent to ${destinations.join(" and ")}.`,
+          percent: 100,
+        });
+        progressToast.dismiss();
         toast.success("Published Successfully", {
-          description: `${metadata.title} was published to ${destinations.join(" and ")}. Check the Published tab for details.`,
+          description: `${metadata.title} was published to ${destinations.join(" and ")}.`,
           duration: 6000,
         });
         return true;
       } catch (error) {
-        toast.dismiss(loadingToast);
+        progressToast.dismiss();
         const errorMsg = error instanceof Error ? error.message : "Unable to reach the local publish worker.";
         recordActivity({
           category: "publish",
@@ -147,6 +239,22 @@ export const usePublishHandlers = ({
       }
     },
     [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity, persistPublishHistory, setPublishedItems, setReviewItems],
+  );
+
+  const handleProcess = useCallback(
+    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+      const preparedBlob = await handlePrepareAudio(id, metadata, audioUrl);
+      if (!preparedBlob) {
+        return false;
+      }
+
+      if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
+        return true;
+      }
+
+      return handlePublishPrepared(id, metadata, audioUrl);
+    },
+    [handlePrepareAudio, handlePublishPrepared, publishDestinations.cloudDriveEnabled, publishDestinations.podcastEnabled],
   );
 
   const handleDeletePublished = useCallback(
@@ -339,7 +447,9 @@ export const usePublishHandlers = ({
 
   return {
     retryingPublishId,
-    handleApprovePublish,
+    handlePrepareAudio,
+    handlePublishPrepared,
+    handleProcess,
     handleRetryPublish,
     handleDeletePublished,
     handleTogglePublishDestination,
