@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { ClipboardList, CheckCircle2 } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.webp";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -7,6 +8,7 @@ import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar"
 import { DashboardView } from "@/components/dashboard/DashboardView";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
+import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
 import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
 import { PAGE_TITLES } from "@/config/page-config";
 import { useDashboardSettings } from "@/hooks/use-dashboard-settings";
@@ -173,7 +175,7 @@ const Index = () => {
   const showPublished = activeTab === "published";
   const showAutomationIndicator =
     !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "review" || activeTab === "published");
-  const pageTitle = activeTab === "all" ? "Dashboard" : PAGE_TITLES[activeTab];
+  const pageTitle = activeTab === "all" ? "All Stages" : PAGE_TITLES[activeTab];
   const queueSections = useMemo(
     () => [
       {
@@ -224,6 +226,7 @@ const Index = () => {
             subtitle="Manage and process audio files for podcast distribution"
             notificationCount={unreadNotifications}
             onNotificationsClick={() => setActiveTab("notifications")}
+            onNavigate={(tab) => setActiveTab(tab as TabId)}
           />
 
           {/* Dashboard view - automation + pipeline + sources */}
@@ -341,6 +344,24 @@ const Index = () => {
 
           {/* Audio Queues */}
           <div className="space-y-6">
+            {activeTab === "pending" && pendingItems.length === 0 && (
+              <EmptyStatePanel
+                icon={ClipboardList}
+                title="No audio waiting to be tagged"
+                description="Items sent from sources for tagging appear here."
+                detail="Run a scan and send audio to process, or enable auto-process in Rules & triggers."
+              />
+            )}
+
+            {activeTab === "review" && reviewItems.length === 0 && (
+              <EmptyStatePanel
+                icon={CheckCircle2}
+                title="Nothing awaiting approval"
+                description="Tagged audio ready for review and publishing appears here."
+                detail="Complete metadata on a tagging item and send it to process to populate this queue."
+              />
+            )}
+
             {queueSections.map((section) => (
               section.visible && (
                 <section key={section.key} className="space-y-4">

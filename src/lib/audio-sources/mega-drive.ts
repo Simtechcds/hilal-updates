@@ -1,7 +1,12 @@
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { defaultMegaFolderLinks } from "@/lib/mega-folder-links";
+import { getApiUrl } from "../api-client";
 import { createSourceScanSummary, isBrowserRuntime } from "./shared";
 import type { SourceScanItem, SourceScanSummary } from "./types";
+
+// Held in a variable (not an inline string literal) so the bundler treats the
+// Node-only worker import as fully dynamic and never pulls it into the client.
+const MEGA_SCAN_WORKER_MODULE = "../../../worker/mega-scan-service.js";
 
 export async function scanMegaDriveSource({
   limit = 100,
@@ -17,13 +22,14 @@ export async function scanMegaDriveSource({
   // ── Authenticated scan: try account tree first (server and browser) ──────────
   try {
     if (!isBrowserRuntime) {
-      // Server-side: direct Node.js call
-      const { scanMegaAccountFolders } = await import("../../../worker/mega-scan-service.js");
+      // Server-side: direct Node.js call. The specifier is held in a variable so
+      // Rollup does not statically bundle server-only worker code into the client.
+      const { scanMegaAccountFolders } = await import(/* @vite-ignore */ MEGA_SCAN_WORKER_MODULE);
       const authResult = await scanMegaAccountFolders({ limit: limit * activeFolderLinks.length }) as SourceScanSummary | null;
       if (authResult) return createSourceScanSummary(authResult);
     } else {
       // Browser: call the dedicated all-folders endpoint
-      const response = await fetch(`/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`);
+      const response = await fetch(getApiUrl(`/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`));
       if (response.ok) {
         const payload = (await response.json()) as { ok: boolean; summary?: SourceScanSummary };
         if (payload.ok && payload.summary) return createSourceScanSummary(payload.summary);
@@ -37,7 +43,7 @@ export async function scanMegaDriveSource({
   const scanSingleFolder = async (folderConfig: { section: string; shareUrl: string }) => {
     try {
       if (!isBrowserRuntime) {
-        const { scanMegaSharedFolder } = await import("../../../worker/mega-scan-service.js");
+        const { scanMegaSharedFolder } = await import(/* @vite-ignore */ MEGA_SCAN_WORKER_MODULE);
         const result = await scanMegaSharedFolder({ shareUrl: folderConfig.shareUrl, limit }) as SourceScanSummary;
         return result.items.map((item: SourceScanItem) => ({
           ...item,
@@ -46,7 +52,7 @@ export async function scanMegaDriveSource({
       }
 
       const response = await fetch(
-        `/api/scan-mega?shareUrl=${encodeURIComponent(folderConfig.shareUrl)}&limit=${limit}`,
+        getApiUrl(`/api/scan-mega?shareUrl=${encodeURIComponent(folderConfig.shareUrl)}&limit=${limit}`),
       );
       const payload = (await response.json()) as {
         ok: boolean;

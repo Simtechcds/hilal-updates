@@ -13,13 +13,18 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { SYSTEM_STATUS_STYLES } from "@/lib/constants";
 
-const accountMenuItems = ["Profile", "Settings", "API Keys"] as const;
+const accountMenuItems = [
+  { label: "Settings", tab: "settings" },
+  { label: "Logs", tab: "logs" },
+  { label: "Help", tab: "help" },
+] as const;
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
   notificationCount?: number;
   onNotificationsClick?: () => void;
+  onNavigate?: (tab: string) => void;
   systemStatus?: "online" | "offline";
 }
 
@@ -28,6 +33,7 @@ export const Header = ({
   subtitle,
   notificationCount = 0,
   onNotificationsClick,
+  onNavigate,
   systemStatus = "online",
 }: HeaderProps) => {
   const statusLabel = systemStatus === "online" ? "Online" : "Offline";
@@ -88,17 +94,17 @@ export const Header = ({
                 align="end"
                 className="w-48 rounded-xl bg-popover border-border shadow-lg z-50"
               >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">My Account</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-xs text-muted-foreground">Quick access</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {accountMenuItems.map((item) => (
-                  <DropdownMenuItem key={item} className="cursor-pointer rounded-lg">
-                    {item}
+                  <DropdownMenuItem
+                    key={item.tab}
+                    className="cursor-pointer rounded-lg"
+                    onClick={() => onNavigate?.(item.tab)}
+                  >
+                    {item.label}
                   </DropdownMenuItem>
                 ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer rounded-lg text-destructive focus:text-destructive">
-                  Log out
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

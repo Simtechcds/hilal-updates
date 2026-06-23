@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell,
 } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
@@ -27,9 +27,7 @@ interface SidebarProps {
   notificationCount?: number;
 }
 
-const getTabValue = (tabId: string) => (tabId === "dashboard" ? "all" : tabId);
-const isTabActive = (activeTab: string, tabId: string) =>
-  activeTab === tabId || (tabId === "dashboard" && activeTab === "all");
+const isTabActive = (activeTab: string, tabId: string) => activeTab === tabId;
 
 /* ── Section label ─────────────────────────────────────────────────────────── */
 
@@ -176,7 +174,7 @@ function FooterButton({ id, label, icon: Icon, isActive, onClick, collapsed }: {
 
 function SidebarContent({
   activeTab, onTabChange, counts, sourceBadges, collapsed,
-  onCollapsedChange, showCollapseButton = true, onClose,
+  onCollapsedChange, showCollapseButton = true, onClose, notificationCount = 0,
 }: {
   activeTab: string; onTabChange: (tab: string) => void;
   counts: SidebarProps["counts"];
@@ -184,8 +182,9 @@ function SidebarContent({
   collapsed: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   showCollapseButton?: boolean; onClose?: () => void;
+  notificationCount?: number;
 }) {
-  const go = (tabId: string) => { onTabChange(getTabValue(tabId)); onClose?.(); };
+  const go = (tabId: string) => { onTabChange(tabId); onClose?.(); };
   const reviewSourcesBadge = sourceBadges?.reviewSources ?? 0;
   const newSourcesBadge = sourceBadges?.newSources ?? 0;
   const existingSourcesBadge = sourceBadges?.existingSources ?? 0;
@@ -241,10 +240,17 @@ function SidebarContent({
         {!collapsed && <SectionLabel>Pipeline</SectionLabel>}
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
         <NavItem id="all" label="All stages" icon={Layers}
-          isActive={activeTab === "all"} onClick={() => go("dashboard")} collapsed={collapsed} />
+          isActive={activeTab === "all"} onClick={() => go("all")} collapsed={collapsed} />
 
         {/* Pipeline strip — expanded only */}
         {!collapsed && <PipelineStrip counts={counts} activeTab={activeTab} onTabChange={(id) => go(id)} />}
+
+        {/* Notifications */}
+        {!collapsed && <SectionLabel>Activity</SectionLabel>}
+        {collapsed && <div className="my-1.5 border-t border-border/20" />}
+        <NavItem id="notifications" label="Notifications" icon={Bell}
+          isActive={activeTab === "notifications"} onClick={() => go("notifications")}
+          badge={notificationCount > 0 ? notificationCount : null} badgeVariant="amber" collapsed={collapsed} />
       </nav>
 
       {/* Footer */}
@@ -296,7 +302,7 @@ export function Sidebar({
           <SheetContent side="left" className="w-64 p-0 sidebar-glass border-r border-border/50">
             <div className="flex flex-col h-full">
               <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
-                collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} />
+                collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} notificationCount={notificationCount} />
             </div>
           </SheetContent>
         </Sheet>
@@ -309,7 +315,7 @@ export function Sidebar({
         collapsed ? "w-[72px]" : "w-64",
       )}>
         <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
-          collapsed={collapsed} onCollapsedChange={onCollapsedChange} showCollapseButton />
+          collapsed={collapsed} onCollapsedChange={onCollapsedChange} showCollapseButton notificationCount={notificationCount} />
       </aside>
     </TooltipProvider>
   );

@@ -138,7 +138,7 @@ export const downloadPreparedAudio = async ({
   const reader = response.body.getReader();
   const progressDecoder = new TextDecoder();
   let pendingProgressChunks: Uint8Array[] = [];
-  let binaryChunks: Uint8Array[] = [];
+  const binaryChunks: Uint8Array[] = [];
   let inBinaryMode = false;
 
   while (true) {
