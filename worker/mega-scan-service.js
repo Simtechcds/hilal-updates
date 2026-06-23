@@ -61,8 +61,25 @@ const parseRecordedDateFromTitle = (title) => {
   return undefined;
 };
 
-const getRecordedSortTimestamp = ({ title, fileTimestamp }) => {
-  const parsedDate = parseRecordedDateFromTitle(title);
+const parseRecordedDateFromFolderNames = (folderNames) => {
+  for (let index = folderNames.length - 1; index >= 0; index -= 1) {
+    const parsedDate = parseRecordedDateFromTitle(folderNames[index]);
+
+    if (parsedDate) {
+      return parsedDate;
+    }
+  }
+
+  return undefined;
+};
+
+const resolveRecordedDate = ({ title, folderNames, fileTimestamp }) =>
+  parseRecordedDateFromTitle(title) ??
+  parseRecordedDateFromFolderNames(folderNames) ??
+  formatDateFromTimestamp(fileTimestamp);
+
+const getRecordedSortTimestamp = ({ title, folderNames, fileTimestamp }) => {
+  const parsedDate = parseRecordedDateFromTitle(title) ?? parseRecordedDateFromFolderNames(folderNames);
 
   if (parsedDate) {
     const parsedTimestamp = Date.parse(`${parsedDate}T00:00:00Z`);
@@ -159,8 +176,16 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
   const loadedFolder = await folder.loadAttributes();
   const files = collectAudioFiles(loadedFolder).sort(
     (left, right) =>
-      getRecordedSortTimestamp({ title: right.file.name, fileTimestamp: right.file.timestamp }) -
-      getRecordedSortTimestamp({ title: left.file.name, fileTimestamp: left.file.timestamp }),
+      getRecordedSortTimestamp({
+        title: right.file.name,
+        folderNames: right.folderNames,
+        fileTimestamp: right.file.timestamp,
+      }) -
+      getRecordedSortTimestamp({
+        title: left.file.name,
+        folderNames: left.folderNames,
+        fileTimestamp: left.file.timestamp,
+      }),
   );
 
   const seenTitles = new Set();
@@ -192,16 +217,16 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
       audioUrl = undefined;
     }
 
-    const recordedDate = parseRecordedDateFromTitle(title);
+    const recordedDate = resolveRecordedDate({
+      title,
+      folderNames: entry.folderNames,
+      fileTimestamp: file.timestamp,
+    });
 
     items.push({
       id: audioUrl ?? `${file.downloadId}-${dedupeKey}`,
       title,
-      recordedAt: recordedDate
-        ? `${recordedDate}T00:00:00.000Z`
-        : file.timestamp
-          ? new Date(file.timestamp * 1000).toISOString()
-          : undefined,
+      recordedAt: recordedDate ? `${recordedDate}T00:00:00.000Z` : undefined,
       size: formatBytes(file.size),
       audioUrl,
       section,
