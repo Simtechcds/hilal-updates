@@ -67,6 +67,11 @@ export const useAppActivity = () => {
     });
   }, []);
 
+  const clearAllNotifications = useCallback(() => {
+    setNotifications([]);
+    persistNotifications([]);
+  }, []);
+
   const clearActivityLogs = useCallback(() => {
     setActivityLogs([]);
     persistActivityLog([]);
@@ -77,6 +82,7 @@ export const useAppActivity = () => {
     notifications,
     recordActivity,
     markAllNotificationsRead,
+    clearAllNotifications,
     clearActivityLogs,
   };
 };

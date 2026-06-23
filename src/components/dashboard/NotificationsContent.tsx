@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Bell, CheckCircle2, Clock3, RadioTower, TriangleAlert } from "lucide-react";
+import { Bell, CheckCircle2, Clock3, RadioTower, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ export type { NotificationItem };
 interface NotificationsContentProps {
   items: NotificationItem[];
   onMarkAllRead?: () => void;
+  onClearAll?: () => void;
 }
 
 const categoryConfig = {
@@ -40,7 +41,7 @@ const unreadBadgeClassName =
 const clearNotificationsButtonClassName =
   "rounded-xl border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800";
 
-export const NotificationsContent = ({ items, onMarkAllRead }: NotificationsContentProps) => {
+export const NotificationsContent = ({ items, onMarkAllRead, onClearAll }: NotificationsContentProps) => {
   const unreadCount = useMemo(
     () => items.filter((item) => item.unread).length,
     [items],
@@ -67,6 +68,15 @@ export const NotificationsContent = ({ items, onMarkAllRead }: NotificationsCont
             disabled={unreadCount === 0}
           >
             Mark all read
+          </Button>
+          <Button
+            variant="outline"
+            className="rounded-xl border-red-600/30 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800"
+            onClick={onClearAll}
+            disabled={items.length === 0}
+          >
+            <Trash2 className="h-4 w-4" />
+            Clear all
           </Button>
         </div>
       </div>

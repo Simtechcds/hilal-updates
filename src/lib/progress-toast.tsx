@@ -1,0 +1,50 @@
+import { toast } from "@/components/ui/sonner";
+import {
+  ProgressToastContent,
+  applyPipelineProgressEvent,
+  createInitialPipelineSteps,
+  type ProgressToastState,
+} from "@/components/dashboard/ProgressToastContent";
+
+export type ProgressToastController = {
+  updateFromEvent: (event: { step: string; status?: string; message?: string; percent?: number }) => void;
+  dismiss: () => void;
+};
+
+export const showProgressToast = (title: string): ProgressToastController => {
+  let state: ProgressToastState = {
+    title,
+    percent: 0,
+    steps: createInitialPipelineSteps(),
+    detail: "Starting…",
+  };
+
+  const toastId = toast.custom(() => <ProgressToastContent state={state} />, {
+    duration: Infinity,
+    className:
+      "!w-[min(100vw-2rem,24rem)] group-[.toaster]:border-white/10 group-[.toaster]:bg-[hsl(150_15%_10%/0.96)]",
+  });
+
+  const render = () => {
+    toast.custom(() => <ProgressToastContent state={state} />, { id: toastId });
+  };
+
+  return {
+    updateFromEvent(event) {
+      const applied = applyPipelineProgressEvent(state.steps, event);
+      state = {
+        ...state,
+        steps: applied.steps,
+        percent:
+          typeof event.percent === "number"
+            ? Math.max(state.percent, Math.max(0, Math.min(100, event.percent)))
+            : state.percent,
+        detail: applied.detail || state.detail,
+      };
+      render();
+    },
+    dismiss() {
+      toast.dismiss(toastId);
+    },
+  };
+};

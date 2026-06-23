@@ -6,6 +6,8 @@ import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js"
 import { uploadToDropbox } from "./dropbox-upload-service.js";
 import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig } from "./dropbox-runtime.js";
+import { loadArtworkBuffer } from "./load-artwork-buffer.js";
+import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
 
 const sanitizeSlug = (value) =>
   String(value ?? "audio")
@@ -176,25 +178,13 @@ export const executeLocalPublish = async ({
         
         console.log(`[Cloud Drive] Using credentials from: ${dropboxEnvConfig.configured ? '.env file' : 'browser config'}`);
         
-        // Download audio file
-        const audioResponse = await fetch(audioUrl);
-        if (!audioResponse.ok) {
-          throw new Error(`Failed to download audio: ${audioResponse.statusText}`);
-        }
-        const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+        // Download audio file (MEGA links need megajs, not plain HTTP)
+        const audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
         
         // Load artwork from local public directory
-        let artworkBuffer = null;
-        if (metadata.thumbnail) {
-          try {
-            // thumbnail is a relative URL like "/audio/iHilal_webp/02iHilalMorning.webp"
-            // Resolve it to the local public/ directory
-            const artworkPath = resolveFromRoot("public", metadata.thumbnail.replace(/^\//, ""));
-            artworkBuffer = await fs.readFile(artworkPath);
-            console.log(`[Cloud Drive] Loaded artwork from: ${artworkPath}`);
-          } catch (error) {
-            console.warn(`[Cloud Drive] Could not load artwork: ${error.message}`);
-          }
+        const artworkBuffer = await loadArtworkBuffer(metadata.thumbnail);
+        if (artworkBuffer) {
+          console.log(`[Cloud Drive] Loaded artwork from: ${metadata.thumbnail}`);
         }
 
         // Transcode to 64kbps stereo @ 44.1kHz, then embed metadata

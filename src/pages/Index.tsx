@@ -17,6 +17,7 @@ import { useScanActivityLog } from "@/hooks/use-scan-activity-log";
 import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
 import { useAppActivity } from "@/hooks/use-app-activity";
 import { emptySourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+import { reviewQueueItemFromDraft } from "@/lib/queue-workflow";
 import { cn } from "@/lib/utils";
 import type { TabId } from "@/types/dashboard";
 
@@ -62,6 +63,7 @@ const Index = () => {
     notifications,
     recordActivity,
     markAllNotificationsRead,
+    clearAllNotifications,
     clearActivityLogs,
   } = useAppActivity();
 
@@ -322,6 +324,7 @@ const Index = () => {
                 <NotificationsContent
                   items={notifications}
                   onMarkAllRead={markAllNotificationsRead}
+                  onClearAll={clearAllNotifications}
                 />
               </Suspense>
             </div>
@@ -378,6 +381,15 @@ const Index = () => {
                     publishDestinations={publishDestinations}
                     onToggleDestination={handleTogglePublishDestination}
                     onApprovePublish={handleApprovePublish}
+                    onMetadataChange={(reviewId, metadata) => {
+                      setReviewItems((prev) =>
+                        prev.map((it) =>
+                          String(it.id ?? it.title) === String(reviewId)
+                            ? reviewQueueItemFromDraft(it, metadata)
+                            : it,
+                        ),
+                      );
+                    }}
                     onReject={(id) => {
                       setReviewItems((prev) => prev.filter((it) => String(it.id ?? it.title) !== String(id)));
                     }}

@@ -14,7 +14,7 @@ import {
 import { toast } from "@/components/ui/sonner";
 import {
   buildMetadataFromAudioItem,
-  resolveAudioBitrate,
+  DEFAULT_OUTPUT_BITRATE,
 } from "@/lib/queue-workflow";
 import type { AudioItem } from "@/types/dashboard";
 
@@ -77,22 +77,6 @@ export const AudioCard = ({
     setIsEditingMetadata(false);
   }, [item]);
 
-  useEffect(() => {
-    if (!audioUrl) return;
-
-    let cancelled = false;
-
-    void resolveAudioBitrate(audioUrl, size).then((bitrate) => {
-      if (cancelled || !bitrate || bitrate === "Unknown") return;
-      setDraft((current) => ({ ...current, bitrate }));
-      setSavedDraft((current) => ({ ...current, bitrate }));
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [audioUrl, size]);
-
   const displayTitle = draft.title || title;
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
@@ -120,17 +104,20 @@ export const AudioCard = ({
       });
       return;
     }
+    const readyDraft = { ...draft, bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE };
     if (onProcess) {
-      onProcess(id, draft);
+      onProcess(id, readyDraft);
       return;
     }
     toast.info("Send to process", { description: `Queueing ${displayTitle} for processing.` });
   };
 
   const handleSave = () => {
-    setSavedDraft(draft);
+    const nextDraft = { ...draft, bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE };
+    setDraft(nextDraft);
+    setSavedDraft(nextDraft);
     setIsEditingMetadata(false);
-    const nextMissing = getMissingRequiredMetadataFields(draft);
+    const nextMissing = getMissingRequiredMetadataFields(nextDraft);
     toast.success("Metadata updated", {
       description:
         nextMissing.length === 0
@@ -139,7 +126,7 @@ export const AudioCard = ({
     });
 
     if (autoProcess && nextMissing.length === 0 && onProcess) {
-      onProcess(id, draft);
+      onProcess(id, nextDraft);
     }
   };
 

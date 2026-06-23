@@ -6,7 +6,15 @@ import { componentTagger } from "lovable-tagger";
 import { readPublishBridgeRuntime, runPublishBridge } from "./worker/publish-bridge.js";
 import { validateCaptivateRuntime } from "./worker/captivate/runtime.js";
 import { prepareAudioForOutput } from "./worker/prepare-audio-for-output.js";
+import { loadArtworkBuffer } from "./worker/load-artwork-buffer.js";
 import { fetchRemoteAudioBuffer } from "./worker/fetch-remote-audio.js";
+import { parseMegaFileUrl } from "./worker/mega-shared-utils.js";
+import {
+  beginProgressStream,
+  endProgressStreamWithAudio,
+  endProgressStreamWithError,
+  writePipelineProgress,
+} from "./worker/audio-pipeline-progress.js";
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
@@ -259,6 +267,8 @@ const embedMetadataBridge = () => ({
           });
         });
 
+        const wantsProgressStream = fields.stream?.[0] === "1";
+
         // Extract metadata from fields
         const metadata = {
           title: fields.title?.[0],
@@ -269,36 +279,104 @@ const embedMetadataBridge = () => ({
           category: fields.category?.[0],
         };
 
-        const fs = await import("fs");
+        const report = (event: {
+          step: string;
+          status?: string;
+          message?: string;
+          percent?: number;
+        }) => {
+          if (wantsProgressStream) {
+            writePipelineProgress(res, event);
+          }
+        };
+
+        if (wantsProgressStream) {
+          beginProgressStream(res);
+        }
+
+        report({
+          step: "artwork",
+          status: "active",
+          message: "Loading category artwork for ID3 embed…",
+          percent: 5,
+        });
+
         const audioFile = files.audio?.[0];
         const remoteAudioUrl = fields.audioUrl?.[0];
 
+        let artworkBuffer = null;
+        const artworkFile = files.artwork?.[0];
+        if (artworkFile) {
+          artworkBuffer = await fs.readFile(artworkFile.path);
+          await fs.unlink(artworkFile.path);
+        } else {
+          artworkBuffer = await loadArtworkBuffer(fields.thumbnail?.[0]);
+        }
+
+        report({
+          step: "artwork",
+          status: "done",
+          message: artworkBuffer ? "Artwork loaded." : "Continuing without artwork.",
+          percent: 10,
+        });
+
         let audioBuffer: Buffer;
         if (audioFile) {
-          audioBuffer = await fs.promises.readFile(audioFile.path);
-          await fs.promises.unlink(audioFile.path);
+          report({
+            step: "extract",
+            status: "active",
+            message: "Reading uploaded audio file…",
+            percent: 15,
+          });
+          audioBuffer = await fs.readFile(audioFile.path);
+          await fs.unlink(audioFile.path);
+          report({
+            step: "extract",
+            status: "done",
+            message: `Loaded ${Math.round(audioBuffer.length / 1024 / 1024)} MB uploaded audio.`,
+            percent: 40,
+          });
         } else if (remoteAudioUrl) {
-          audioBuffer = await fetchRemoteAudioBuffer(remoteAudioUrl);
+          const extractMessage = parseMegaFileUrl(remoteAudioUrl)
+            ? "Extracting encrypted audio from MEGA shared folder…"
+            : "Downloading source audio from remote URL…";
+          report({
+            step: "extract",
+            status: "active",
+            message: extractMessage,
+            percent: 12,
+          });
+          audioBuffer = await fetchRemoteAudioBuffer(remoteAudioUrl, { onProgress: report });
         } else {
           throw new Error("No audio file or audioUrl provided.");
         }
 
-        // Get artwork if provided
-        let artworkBuffer = null;
-        const artworkFile = files.artwork?.[0];
-        if (artworkFile) {
-          artworkBuffer = await fs.promises.readFile(artworkFile.path);
-          await fs.promises.unlink(artworkFile.path);
-        }
-
-        // Transcode to 64kbps stereo @ 44.1kHz, then embed metadata
         const result = await prepareAudioForOutput(
           audioBuffer,
           metadata,
-          artworkBuffer
+          artworkBuffer,
+          { onProgress: report },
         ) as EmbeddedAudioResult;
 
-        // Send the tagged audio file with bitrate info in headers
+        report({
+          step: "download",
+          status: "active",
+          message: "Packaging tagged MP3 for download…",
+          percent: 96,
+        });
+
+        if (wantsProgressStream) {
+          report({
+            step: "download",
+            status: "done",
+            message: "Ready to save file.",
+            percent: 100,
+          });
+          endProgressStreamWithAudio(res, result.audioBuffer);
+          return;
+        }
+
+        // Legacy non-streaming response
         res.statusCode = 200;
         res.setHeader("Content-Type", "audio/mpeg");
         res.setHeader("Content-Disposition", `attachment; filename="${metadata.title || 'audio'}.mp3"`);
@@ -307,6 +385,11 @@ const embedMetadataBridge = () => ({
         }
         res.end(result.audioBuffer);
       } catch (error) {
+        if (res.headersSent) {
+          endProgressStreamWithError(res, error);
+          return;
+        }
+
         res.statusCode = 500;
         res.setHeader("Content-Type", "application/json");
         res.end(
@@ -335,6 +418,41 @@ const proxyAudioBridge = () => ({
 
         if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
           throw new Error("url query parameter must be a valid http(s) address.");
+        }
+
+        if (parseMegaFileUrl(targetUrl)) {
+          const buffer = await fetchRemoteAudioBuffer(targetUrl);
+
+          if (req.method === "HEAD") {
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "audio/mpeg");
+            res.setHeader("Content-Length", String(buffer.length));
+            res.setHeader("Accept-Ranges", "bytes");
+            res.end();
+            return;
+          }
+
+          const rangeHeader = req.headers.range ? String(req.headers.range) : "";
+          const rangeMatch = /^bytes=(\d+)-(\d*)$/i.exec(rangeHeader);
+
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "audio/mpeg");
+          res.setHeader("Accept-Ranges", "bytes");
+          res.setHeader("Content-Length", String(buffer.length));
+
+          if (rangeMatch) {
+            const start = Number(rangeMatch[1]);
+            const end = rangeMatch[2] ? Number(rangeMatch[2]) : buffer.length - 1;
+            const chunk = buffer.subarray(start, end + 1);
+            res.statusCode = 206;
+            res.setHeader("Content-Range", `bytes ${start}-${end}/${buffer.length}`);
+            res.setHeader("Content-Length", String(chunk.length));
+            res.end(chunk);
+            return;
+          }
+
+          res.end(buffer);
+          return;
         }
 
         const upstreamHeaders: Record<string, string> = {

@@ -26,6 +26,7 @@ export async function transcodeAudioBuffer(
     bitrateKbps = AUDIO_OUTPUT_BITRATE_KBPS,
     sampleRate = AUDIO_OUTPUT_SAMPLE_RATE,
     channels = AUDIO_OUTPUT_CHANNELS,
+    onProgress,
   } = {},
 ) {
   if (!ffmpegStatic) {
@@ -52,6 +53,18 @@ export async function transcodeAudioBuffer(
         .audioFrequency(sampleRate)
         .audioChannels(channels)
         .format("mp3")
+        .on("progress", (progress) => {
+          if (!onProgress || !Number.isFinite(progress.percent)) {
+            return;
+          }
+
+          onProgress({
+            step: "transcode",
+            status: "active",
+            message: `Transcoding to ${bitrateKbps}kbps stereo @ ${sampleRate}Hz… ${Math.round(progress.percent)}%`,
+            percent: 45 + Math.min(30, progress.percent * 0.3),
+          });
+        })
         .on("end", () => resolve())
         .on("error", (error) => reject(error))
         .save(outputPath);

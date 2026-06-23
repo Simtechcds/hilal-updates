@@ -1,3 +1,5 @@
+import { fetchMegaAudioBuffer, parseMegaFileUrl } from "./mega-shared-utils.js";
+
 const isLikelyMp3Buffer = (buffer) => {
   if (!buffer || buffer.length < 256) {
     return false;
@@ -10,10 +12,13 @@ const isLikelyMp3Buffer = (buffer) => {
   return buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0;
 };
 
-export const fetchRemoteAudioBuffer = async (url) => {
-  if (!url || !/^https?:\/\//i.test(url)) {
-    throw new Error("A valid http(s) audio URL is required.");
-  }
+const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
+  onProgress?.({
+    step: "extract",
+    status: "active",
+    message: "Downloading source audio…",
+    percent: 18,
+  });
 
   const response = await fetch(url, {
     headers: {
@@ -33,5 +38,24 @@ export const fetchRemoteAudioBuffer = async (url) => {
     throw new Error("Downloaded file does not look like a valid MP3.");
   }
 
+  onProgress?.({
+    step: "extract",
+    status: "done",
+    message: `Downloaded ${Math.round(buffer.length / 1024 / 1024)} MB source audio.`,
+    percent: 40,
+  });
+
   return buffer;
+};
+
+export const fetchRemoteAudioBuffer = async (url, { onProgress } = {}) => {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw new Error("A valid http(s) audio URL is required.");
+  }
+
+  if (parseMegaFileUrl(url)) {
+    return fetchMegaAudioBuffer(url, { onProgress });
+  }
+
+  return fetchHttpAudioBuffer(url, { onProgress });
 };

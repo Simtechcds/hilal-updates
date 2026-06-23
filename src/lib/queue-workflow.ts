@@ -6,14 +6,18 @@ import { getCategoryThumbnail } from "@/lib/constants";
 import { detectAudioBitrate, parseAudioTitle } from "@/lib/audio-utils";
 import type { AudioItem } from "@/types/dashboard";
 
+export const DEFAULT_OUTPUT_BITRATE = "64kbps";
+
 export type ReviewQueueItem = {
   id?: string | number;
   title: string;
   artist: string;
   album: string;
+  category?: string;
   year: string;
   genre: string;
   bitrate: string;
+  thumbnail?: string;
   duration: string;
   currentTime: string;
   audioUrl?: string;
@@ -32,7 +36,7 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
     album: category,
     year,
     genre: "Lecture",
-    bitrate: "",
+    bitrate: DEFAULT_OUTPUT_BITRATE,
     thumbnail: getCategoryThumbnail(category),
   };
 };
@@ -49,19 +53,40 @@ export const reviewMetadataFromDraft = (metadata: PendingMetadataDraft): Pending
 export const buildReviewQueueItem = (
   item: AudioItem,
   metadata: PendingMetadataDraft,
-  bitrate: string,
+  bitrate: string = DEFAULT_OUTPUT_BITRATE,
 ): ReviewQueueItem => ({
   id: item.id,
   title: metadata.title,
   artist: metadata.speaker,
   album: metadata.album || metadata.category,
+  category: metadata.category,
   year: metadata.year,
   genre: metadata.genre || "Lecture",
-  bitrate,
+  bitrate: bitrate || DEFAULT_OUTPUT_BITRATE,
+  thumbnail: metadata.thumbnail || getCategoryThumbnail(metadata.category || metadata.album),
   duration: item.duration,
   currentTime: "0:00",
   audioUrl: item.audioUrl,
 });
+
+export const reviewQueueItemFromDraft = (
+  item: ReviewQueueItem,
+  metadata: PendingMetadataDraft,
+): ReviewQueueItem => {
+  const normalized = reviewMetadataFromDraft(metadata);
+
+  return {
+    ...item,
+    title: normalized.title,
+    artist: normalized.speaker,
+    album: normalized.album || normalized.category,
+    category: normalized.category,
+    year: normalized.year,
+    genre: normalized.genre || "Lecture",
+    bitrate: normalized.bitrate || DEFAULT_OUTPUT_BITRATE,
+    thumbnail: normalized.thumbnail,
+  };
+};
 
 const estimateBitrateFromSize = (size: string | undefined, durationSeconds: number): string => {
   const sizeMatch = size?.match(/([\d.]+)\s*(KB|MB|GB)/i);

@@ -12,20 +12,26 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { getApiUrl, getProxiedAudioUrl } from "@/lib/api-client";
+import { DEFAULT_OUTPUT_BITRATE } from "@/lib/queue-workflow";
+import { getProxiedAudioUrl } from "@/lib/api-client";
+import { downloadPreparedAudio } from "@/lib/prepare-audio-download";
+import { showProgressToast } from "@/lib/progress-toast";
 import { cn } from "@/lib/utils";
 
 interface ReviewCardProps {
   title: string;
   artist: string;
   album: string;
+  category?: string;
   year: string;
   genre: string;
   duration: string;
   bitrate: string;
+  thumbnail?: string;
   audioUrl?: string;
   id?: string | number;
   onReject?: (id: string | number) => void;
+  onMetadataChange?: (id: string | number, metadata: PendingMetadataDraft) => void;
   onApprovePublish?: (id: string | number, metadata: PendingMetadataDraft, audioUrl?: string) => void;
   canApprovePublish?: boolean;
   publishDestinations?: {
@@ -51,13 +57,16 @@ export const ReviewCard = ({
   title,
   artist,
   album,
+  category,
   year,
   genre,
   duration,
   bitrate,
+  thumbnail,
   audioUrl,
   id,
   onReject,
+  onMetadataChange,
   onApprovePublish,
   canApprovePublish = true,
   publishDestinations = { cloudDriveEnabled: false, podcastEnabled: false },
@@ -74,12 +83,12 @@ export const ReviewCard = ({
   const makeDraft = (): PendingMetadataDraft => ({
     title,
     speaker: artist,
-    category: album || "Miscellaneous",
-    album,
+    category: category || album || "Miscellaneous",
+    album: album || category || "Miscellaneous",
     year,
     genre,
-    bitrate,
-    thumbnail: getCategoryThumbnail(album || "miscellaneous"),
+    bitrate: bitrate || DEFAULT_OUTPUT_BITRATE,
+    thumbnail: thumbnail || getCategoryThumbnail(category || album || "miscellaneous"),
   });
 
   const [draft, setDraft] = useState<PendingMetadataDraft>(makeDraft);
@@ -91,7 +100,7 @@ export const ReviewCard = ({
     setSavedDraft(next);
     setIsEditingMetadata(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [album, artist, bitrate, genre, title, year]);
+  }, [album, artist, bitrate, category, genre, thumbnail, title, year]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -140,36 +149,42 @@ export const ReviewCard = ({
       return;
     }
     setIsDownloading(true);
-    const downloadToast = toast.loading("Preparing Download", {
-      description: "Transcoding to 64kbps stereo @ 44.1kHz and embedding metadata...",
+    const progressToast = showProgressToast(`Preparing ${draft.title || "audio"}`);
+    progressToast.updateFromEvent({
+      step: "artwork",
+      status: "active",
+      message: "Loading category artwork…",
+      percent: 2,
     });
+
     try {
-      const artworkUrl = getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
+      const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
       let artworkBlob: Blob | null = null;
       try {
         const artworkResponse = await fetch(artworkUrl);
         if (artworkResponse.ok) artworkBlob = await artworkResponse.blob();
       } catch { /* artwork optional */ }
 
-      const formData = new FormData();
-      formData.append("audioUrl", audioUrl);
-      formData.append("title", draft.title || "Unknown Title");
-      formData.append("artist", draft.speaker || "Unknown Speaker");
-      formData.append("album", draft.album || "Unknown Album");
-      formData.append("year", draft.year || new Date().getFullYear().toString());
-      formData.append("genre", draft.genre || "Lecture");
-      formData.append("category", draft.category || "Miscellaneous");
-      if (artworkBlob) formData.append("artwork", artworkBlob, "artwork.webp");
+      const taggedBlob = await downloadPreparedAudio({
+        audioUrl,
+        title: draft.title || "Unknown Title",
+        artist: draft.speaker || "Unknown Speaker",
+        album: draft.album || "Unknown Album",
+        year: draft.year || new Date().getFullYear().toString(),
+        genre: draft.genre || "Lecture",
+        category: draft.category || "Miscellaneous",
+        thumbnail: draft.thumbnail,
+        artworkBlob,
+        onProgress: (event) => progressToast.updateFromEvent(event),
+      });
 
-      const response = await fetch(getApiUrl("/api/embed-metadata"), { method: "POST", body: formData });
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error || "Failed to embed metadata");
-      }
-      const taggedBlob = await response.blob();
-      if (taggedBlob.size < 1024) {
-        throw new Error("Tagged audio file is empty. Check that the source URL is still valid.");
-      }
+      progressToast.updateFromEvent({
+        step: "download",
+        status: "done",
+        message: "Starting browser download…",
+        percent: 100,
+      });
+
       const url = URL.createObjectURL(taggedBlob);
       const link = document.createElement("a");
       link.href = url;
@@ -178,13 +193,13 @@ export const ReviewCard = ({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.dismiss(downloadToast);
+      progressToast.dismiss();
       toast.success("Download Complete", {
         description: `${draft.title} downloaded as 64kbps stereo MP3 with metadata and artwork.`,
         duration: 5000,
       });
     } catch (error) {
-      toast.dismiss(downloadToast);
+      progressToast.dismiss();
       toast.error("Download Failed", {
         description: error instanceof Error ? error.message : "Unable to download audio with metadata.",
         duration: 6000,
@@ -197,7 +212,7 @@ export const ReviewCard = ({
   const playableAudioUrl = getProxiedAudioUrl(audioUrl);
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
-  const artworkUrl = getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
+  const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
   const artworkSideLabel = [draft.category, draft.genre, draft.year].filter(Boolean).join(" • ");
   const artworkRibbonClass = getReviewRibbonClass(draft.category || draft.album || "miscellaneous");
 
@@ -270,8 +285,13 @@ export const ReviewCard = ({
                 draft={draft}
                 onChange={setDraft}
                 onSave={() => {
-                  setSavedDraft(draft);
+                  const nextDraft = { ...draft, bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE };
+                  setDraft(nextDraft);
+                  setSavedDraft(nextDraft);
                   setIsEditingMetadata(false);
+                  if (id !== undefined) {
+                    onMetadataChange?.(id, nextDraft);
+                  }
                   toast.success("Metadata updated");
                 }}
                 onCancel={() => {

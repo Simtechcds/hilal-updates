@@ -1,4 +1,5 @@
 import { File } from "megajs";
+import { patchMegaFolderRoot } from "./mega-shared-utils.js";
 
 const AUDIO_FILE_PATTERN = /\.(mp3|m4a|aac|wav|ogg)$/i;
 
@@ -121,24 +122,6 @@ const formatDateFromTimestamp = (timestampSeconds) => {
   }
 
   return value.toISOString().slice(0, 10);
-};
-
-const patchMegaFolderRoot = (folder) => {
-  const originalRequest = folder.api.request.bind(folder.api);
-
-  folder.api.request = (req, cb) =>
-    originalRequest(req, (error, response) => {
-      if (response && Array.isArray(response.f)) {
-        const handles = new Set(response.f.map((node) => node.h));
-        const rootNode = response.f.find((node) => node.t === 1 && node.p && !handles.has(node.p));
-
-        if (rootNode?.k && rootNode.k.split(":")[0] !== rootNode.h) {
-          rootNode.k = `${rootNode.h}:${rootNode.k}`;
-        }
-      }
-
-      cb(error, response);
-    });
 };
 
 const collectAudioFiles = (node, folderNames = []) => {

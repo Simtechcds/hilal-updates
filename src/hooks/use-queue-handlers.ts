@@ -5,8 +5,8 @@ import { pluralize } from "@/lib/format-utils";
 import {
   buildMetadataFromAudioItem,
   buildReviewQueueItem,
+  DEFAULT_OUTPUT_BITRATE,
   isMetadataComplete,
-  resolveAudioBitrate,
   reviewMetadataFromDraft,
   type ReviewQueueItem,
 } from "@/lib/queue-workflow";
@@ -53,8 +53,12 @@ export const useQueueHandlers = ({
   const enqueueReviewItem = useCallback(
     async (item: AudioItem, metadata: PendingMetadataDraft) => {
       const normalizedId = String(item.id);
-      const bitrate = await resolveAudioBitrate(item.audioUrl, item.size, metadata.bitrate);
-      const reviewItem = buildReviewQueueItem(item, reviewMetadataFromDraft(metadata), bitrate);
+      const normalizedMetadata = reviewMetadataFromDraft(metadata);
+      const reviewItem = buildReviewQueueItem(
+        item,
+        normalizedMetadata,
+        normalizedMetadata.bitrate || DEFAULT_OUTPUT_BITRATE,
+      );
 
       let added = false;
       setReviewItems((prev) => {
