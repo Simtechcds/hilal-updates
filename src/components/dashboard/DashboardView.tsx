@@ -4,6 +4,7 @@ import { GLASS_BORDER } from "@/lib/constants";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import type { SourceScanSummary } from "@/lib/audio-sources";
+import { getAutomationModeLabel } from "@/lib/automation-ui";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -92,11 +93,12 @@ function AutomationBar({
   settings: AutomationSettings;
   onChange?: (settings: AutomationSettings) => void;
 }) {
-  const isManual = settings.scanInterval === "disabled" && !settings.autoProcess && !settings.autoApprove;
+  const modeLabel = getAutomationModeLabel(settings);
+  const isManual = modeLabel === "Manual";
 
   const pills = [
     {
-      label: `Mode: ${isManual ? "Manual" : "Auto"}`,
+      label: `Mode: ${modeLabel}`,
       tooltip: "Overall automation mode — determined by your scan/process/approve settings",
       active: !isManual,
       activeClass: "border-green-600/40 bg-green-600/10 text-green-700",

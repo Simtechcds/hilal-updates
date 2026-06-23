@@ -310,7 +310,10 @@ const Index = () => {
           {showSettings && (
             <div className="mb-6 md:mb-7">
               <Suspense fallback={<TabLoadingFallback />}>
-                <SettingsContent />
+                <SettingsContent
+                  initialCloudDriveConfig={cloudDriveConfig}
+                  initialPublishDestinations={publishDestinations}
+                />
               </Suspense>
             </div>
           )}

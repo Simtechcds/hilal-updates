@@ -11,13 +11,11 @@ import {
   defaultCloudDriveConfig,
   PUBLISH_CONFIG_STORAGE_KEYS,
   persistStoredPublishConfig,
-  readStoredPublishConfig,
   type CloudDriveConfig,
 } from "@/lib/publish-config";
 import {
   defaultPublishDestinationSettings,
   persistPublishDestinationSettings,
-  readPublishDestinationSettings,
   type PublishDestinationSettings,
 } from "@/lib/publish-destinations";
 import { resetWorkspace } from "@/lib/reset-workspace";
@@ -34,10 +32,18 @@ import {
   type TestState,
 } from "./SettingsContent.shared";
 
-export const SettingsContent = () => {
-  const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
+type SettingsContentProps = {
+  initialCloudDriveConfig?: CloudDriveConfig;
+  initialPublishDestinations?: PublishDestinationSettings;
+};
+
+export const SettingsContent = ({
+  initialCloudDriveConfig = defaultCloudDriveConfig,
+  initialPublishDestinations = defaultPublishDestinationSettings,
+}: SettingsContentProps = {}) => {
+  const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(initialCloudDriveConfig);
   const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
-    defaultPublishDestinationSettings,
+    initialPublishDestinations,
   );
   const [cloudDriveTestState, setCloudDriveTestState] = useState<TestState>(
     createIdleTestState("Add your drive details, then run a test."),
@@ -60,9 +66,14 @@ export const SettingsContent = () => {
   });
 
   useEffect(() => {
-    setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
-    setPublishDestinations(readPublishDestinationSettings());
+    setCloudDriveConfig(initialCloudDriveConfig);
+  }, [initialCloudDriveConfig]);
 
+  useEffect(() => {
+    setPublishDestinations(initialPublishDestinations);
+  }, [initialPublishDestinations]);
+
+  useEffect(() => {
     fetch(getApiUrl("/api/publish-runtime"))
       .then(async (response) => {
         const { payload, text } = await readJsonSafely(response);

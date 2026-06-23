@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
 import type { AutomationSettings } from "@/lib/automation-settings";
+import { formatScanLabel } from "@/lib/automation-ui";
 
 type AutomationControlsProps = {
   settings: AutomationSettings;
@@ -116,7 +117,7 @@ export const AutomationControls = ({
                     : "bg-green-50 border border-green-600/60 text-green-700 hover:bg-green-100/60 focus-visible:ring-2 focus-visible:ring-green-500/60",
                 )}
               >
-                <SelectValue />
+                <SelectValue>{formatScanLabel(settings.scanInterval)}</SelectValue>
               </SelectTrigger>
               <SelectContent
                 className={cn(

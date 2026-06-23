@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/sonner";
-import { DASHBOARD_SOURCES, scanConfiguredAudioSources } from "@/lib/audio-sources";
+import { DASHBOARD_SOURCES } from "@/lib/audio-sources";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
@@ -30,16 +30,15 @@ import {
   getMasjidSiteSection,
   getMegaSection,
   getRssFeedTab,
-  isValidHttpUrl,
   normalizeDateForMatch,
   sortItemsByRecordedDateDesc,
 } from "./utils";
-import { getCsvPreviewItems, getRssPreviewItems } from "./utils-feed-preview";
 import {
   buildExistingAudioReference,
   getExistingAudioMatch,
   getSourceScanItemDateToken,
 } from "./utils-existing-match";
+import { runConfiguredSourceScan, scanExistingAudioSources } from "./scan-actions";
 
 const REVIEW_READY_PROVIDERS = new Set<Source["provider"]>(["masjid-site", "mega-drive", "mixlr"]);
 const RERUNABLE_PROVIDERS = REVIEW_READY_PROVIDERS;
@@ -412,18 +411,10 @@ export function useSourceMonitor({
       setIsScanning(true);
       setScanError(null);
       setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
-      const results = await scanConfiguredAudioSources({
-        limit: 30,
-        liveMasjidLimit: 80,
-        megaFolderLinks,
-      });
+      const { results, completedAt, loadedItems } = await runConfiguredSourceScan({ megaFolderLinks });
       setScanResults(results);
-      const completedAt = new Date();
-      const formattedCompletedAt = formatScanTimestamp(completedAt.toISOString());
-      const loadedItems = results.reduce((total, result) => total + result.items.length, 0);
-
-      setLastScanLabel(formattedCompletedAt);
-      setScanNotice(`Scan completed at ${formattedCompletedAt}`);
+      setLastScanLabel(completedAt);
+      setScanNotice(`Scan completed at ${completedAt}`);
       toast.success("Audio sources scan completed", {
         description: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${results.length} sources.`,
       });
@@ -568,114 +559,16 @@ export function useSourceMonitor({
 
   const scanExistingAudios = useCallback(async ({ showToast = true }: { showToast?: boolean } = {}) => {
     const lookbackCount = Number(existingAudioLookback);
-    const results: ExistingAudioScanResult[] = [];
 
     try {
       setIsExistingAudioScanning(true);
       setExistingAudioScanNotice("Scanning configured CSV and RSS sources...");
-
-      if (existingAudioCsvEnabled) {
-        if (!isValidHttpUrl(existingAudioCsvUrl)) {
-          results.push({
-            id: "csv-source",
-            label: "CSV Source",
-            type: "csv",
-            url: existingAudioCsvUrl,
-            status: "error",
-            message: "Enter a valid CSV URL before scanning.",
-            items: [],
-          });
-        } else {
-          try {
-            const response = await fetch(existingAudioCsvUrl);
-
-            if (!response.ok) {
-              throw new Error(`Request failed with status ${response.status}`);
-            }
-
-            const csvContent = await response.text();
-            const items = getCsvPreviewItems(csvContent);
-
-            results.push({
-              id: "csv-source",
-              label: "CSV Source",
-              type: "csv",
-              url: existingAudioCsvUrl,
-              status: "success",
-              message: `Loaded ${items.length} CSV row${items.length === 1 ? "" : "s"} across the published category list.`,
-              items,
-            });
-          } catch (error) {
-            const message = error instanceof Error ? error.message : "CSV scan failed";
-
-            results.push({
-              id: "csv-source",
-              label: "CSV Source",
-              type: "csv",
-              url: existingAudioCsvUrl,
-              status: "configured",
-              message: `CSV source is configured, but the browser could not fetch it directly (${message}).`,
-              items: [],
-            });
-          }
-        }
-      }
-
-      const enabledFeeds = existingAudioFeeds.filter(feed => feed.enabled);
-
-      for (const feed of enabledFeeds) {
-        if (!isValidHttpUrl(feed.url)) {
-          results.push({
-            id: feed.id,
-            label: feed.category,
-            type: "rss",
-            url: feed.url,
-            status: "error",
-            message: "Enter a valid RSS URL before scanning.",
-            items: [],
-          });
-          continue;
-        }
-
-        try {
-          const response = await fetch(feed.url);
-
-          if (!response.ok) {
-            throw new Error(`Request failed with status ${response.status}`);
-          }
-
-          const rssContent = await response.text();
-          const items = getRssPreviewItems(rssContent, lookbackCount).map(item => ({
-            ...item,
-            category: feed.category,
-          }));
-
-          results.push({
-            id: feed.id,
-            label: feed.category,
-            type: "rss",
-            url: feed.url,
-            status: items.length > 0 ? "success" : "configured",
-            message:
-              items.length > 0
-                ? `Loaded ${items.length} feed item${items.length === 1 ? "" : "s"} from the latest ${lookbackCount} entries.`
-                : `Feed is configured, but no RSS items were parsed from the latest ${lookbackCount} entries.`,
-            items,
-          });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "RSS scan failed";
-
-          results.push({
-            id: feed.id,
-            label: feed.category,
-            type: "rss",
-            url: feed.url,
-            status: "configured",
-            message: `Feed is configured for the last ${lookbackCount} entries, but the browser could not fetch it directly (${message}).`,
-            items: [],
-          });
-        }
-      }
+      const results = await scanExistingAudioSources({
+        existingAudioCsvEnabled,
+        existingAudioCsvUrl,
+        existingAudioFeeds,
+        lookbackCount,
+      });
 
       setExistingAudioResults(results);
       const completedAt = new Date();
