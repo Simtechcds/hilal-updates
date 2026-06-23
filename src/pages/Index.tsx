@@ -9,7 +9,6 @@ import { DashboardView } from "@/components/dashboard/DashboardView";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
-import { SourceMonitor } from "@/components/dashboard/SourceMonitor";
 import { PAGE_TITLES } from "@/config/page-config";
 import { useDashboardSettings } from "@/hooks/use-dashboard-settings";
 import { usePendingItems } from "@/hooks/use-pending-items";
@@ -20,7 +19,6 @@ import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
 import { useAppActivity } from "@/hooks/use-app-activity";
 import { emptySourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import { reviewQueueItemFromDraft } from "@/lib/queue-workflow";
-import { cn } from "@/lib/utils";
 import type { TabId } from "@/types/dashboard";
 
 const SettingsContent = lazy(() =>
@@ -46,6 +44,11 @@ const LogsContent = lazy(() =>
 const NotificationsContent = lazy(() =>
   import("@/components/dashboard/NotificationsContent").then((module) => ({
     default: module.NotificationsContent,
+  })),
+);
+const SourceMonitor = lazy(() =>
+  import("@/components/dashboard/SourceMonitor").then((module) => ({
+    default: module.SourceMonitor,
   })),
 );
 
@@ -260,21 +263,25 @@ const Index = () => {
             </div>
           )}
 
-          <div className={cn("mb-6 md:mb-7", !showSources && "hidden")}>
-            <SourceMonitor
-              onSendToReview={handleSendToReviewFromSources}
-              queuedItemIds={queuedSourceItemIds}
-              sourceView={
-                activeTab === "sources-existing"
-                  ? "existing"
-                  : activeTab === "sources" || activeTab === "sources-new"
-                    ? "new"
-                    : "review"
-              }
-              onScanSnapshotChange={handleScanSnapshotChange}
-              onRegisterRunScan={registerRunScan}
-            />
-          </div>
+          {showSources && (
+            <div className="mb-6 md:mb-7">
+              <Suspense fallback={<TabLoadingFallback />}>
+                <SourceMonitor
+                  onSendToReview={handleSendToReviewFromSources}
+                  queuedItemIds={queuedSourceItemIds}
+                  sourceView={
+                    activeTab === "sources-existing"
+                      ? "existing"
+                      : activeTab === "sources" || activeTab === "sources-new"
+                        ? "new"
+                        : "review"
+                  }
+                  onScanSnapshotChange={handleScanSnapshotChange}
+                  onRegisterRunScan={registerRunScan}
+                />
+              </Suspense>
+            </div>
+          )}
 
           {showAutomation && (
             <div className="mb-6 md:mb-7">

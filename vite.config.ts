@@ -16,7 +16,7 @@ import {
   writePipelineProgress,
 } from "./worker/audio-pipeline-progress.js";
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
-import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
+import { validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder, scanMegaAccountFolders } from "./worker/mega-scan-service.js";
 import { resetWorkspaceDataFiles } from "./worker/reset-workspace-data.js";
 import { savePreparedAudio } from "./worker/prepared-audio-store.js";

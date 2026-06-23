@@ -236,7 +236,6 @@ export const useQueueHandlers = ({
   }, [pendingItems, autoProcess, handleSendToReviewFromPending]);
 
   return {
-    enqueueReviewItem,
     handleSendToReviewFromPending,
     handleSendToReviewFromSources,
   };

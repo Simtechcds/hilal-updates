@@ -46,7 +46,7 @@ export async function scanConfiguredAudioSources(
             : "No new Live Masjid recordings were detected.",
       items: liveMasjidResult.items.map(item => ({
         id: item.dedupeKey,
-        title: `${LIVE_MASJID_SOURCE_CONFIG.slug}-${item.recordedAt.replace(/[-:\s]/g, "")}.mp3`,
+        title: `${LIVE_MASJID_SOURCE_CONFIG.slug}-${item.recordedAt.replace(/[-: ]/g, "")}.mp3`,
         recordedAt: item.recordedAt,
         size: item.size,
         duration: item.duration,

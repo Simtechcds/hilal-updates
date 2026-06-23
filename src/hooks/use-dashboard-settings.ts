@@ -90,7 +90,6 @@ export const useDashboardSettings = () => {
     publishedItems,
     setPublishedItems,
     automationSettings,
-    setAutomationSettings,
     publishDestinations,
     setPublishDestinations,
     cloudDriveConfig,
