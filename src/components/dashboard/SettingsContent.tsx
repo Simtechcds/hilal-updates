@@ -24,6 +24,7 @@ import {
   type PublishDestinationSettings,
 } from "@/lib/publish-destinations";
 import type { LucideIcon } from "lucide-react";
+import { resetWorkspace } from "@/lib/reset-workspace";
 
 type TestState = {
   status: "idle" | "success" | "error";
@@ -607,6 +608,40 @@ export const SettingsContent = () => {
             Credentials load from server env: <span className="font-bold">{podcastRuntime.credentialEnvKeys.userIdEnv}</span> and <span className="font-bold">{podcastRuntime.credentialEnvKeys.apiKeyEnv}</span>. This keeps secrets out of the browser.
           </div>
         </ConfigurationBlock>
+
+        <div className={cn("rounded-3xl border-2 border-red-500/25 bg-red-500/5 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h3 className="font-semibold text-foreground">Reset workspace</h3>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Clear all pipeline queues, published history, notifications, activity logs, and local publish job files.
+                Dashboard counts return to zero. Source links, automation rules, and destination settings are kept.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0 rounded-xl border-red-600/35 bg-red-600/10 text-red-700 hover:bg-red-600/15 hover:text-red-800"
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Reset the whole workspace? All queue items, published records, logs, and notifications will be cleared.",
+                  )
+                ) {
+                  return;
+                }
+
+                void resetWorkspace().catch(() => {
+                  toast.error("Reset failed", {
+                    description: "Could not clear workspace data. Try again with the dev server running.",
+                  });
+                });
+              }}
+            >
+              Reset workspace
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ export const MEGA_FOLDER_LINKS_STORAGE_KEY = "hilal-mega-folder-links";
 export const MEGA_FOLDER_LINKS_VERSION_KEY = "hilal-mega-folder-links-version";
 
 /** Bump when default share URLs change so browsers pick up verified links. */
-export const MEGA_FOLDER_LINKS_VERSION = 6;
+export const MEGA_FOLDER_LINKS_VERSION = 8;
 
 export const defaultMegaFolderLinks = (): MegaFolderLink[] =>
   MEGA_FOLDER_LINKS.map((folder) => ({ ...folder }));

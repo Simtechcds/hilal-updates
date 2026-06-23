@@ -10,6 +10,7 @@ import { fetchRemoteAudioBuffer } from "./worker/fetch-remote-audio.js";
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
+import { resetWorkspaceDataFiles } from "./worker/reset-workspace-data.js";
 import multiparty from "multiparty";
 
 type ParsedMultipartForm = {
@@ -415,6 +416,35 @@ const testDropboxCredentialsBridge = () => ({
   },
 });
 
+const resetWorkspaceBridge = () => ({
+  name: "reset-workspace-bridge",
+  configureServer(server) {
+    server.middlewares.use("/api/reset-workspace", async (req, res, next) => {
+      if (req.method !== "POST") {
+        next();
+        return;
+      }
+
+      try {
+        const result = await resetWorkspaceDataFiles();
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
@@ -432,6 +462,7 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && embedMetadataBridge(),
     mode === "development" && proxyAudioBridge(),
     mode === "development" && testDropboxCredentialsBridge(),
+    mode === "development" && resetWorkspaceBridge(),
   ].filter(Boolean),
   resolve: {
     alias: {

@@ -1,11 +1,11 @@
 import { scanMegaSharedFolder } from "../worker/mega-scan-service.js";
 
 const folders = [
-  { section: "Morning", shareUrl: "https://mega.nz/folder/wwlimDBS#Ep4AuLoTpLyNel65CXYiYQ" },
+  { section: "Morning", shareUrl: "https://mega.nz/folder/J4NWybLS#nW5-_7b4jkEXXireUdWcKQ" },
   { section: "Jumuah", shareUrl: "https://mega.nz/folder/IgMihZDL#TwkEzJiz6yd-qxPyHn2jJg" },
   { section: "Shubguzari", shareUrl: "https://mega.nz/folder/Y4EHCD6B#NFTyCOtH0syyY1oISL7GGA" },
-  { section: "Special", shareUrl: "https://mega.nz/folder/ZgFhyYTZ#bLC6bt-OhTCEKOKtjHMO2Q" },
-  { section: "Jalsa", shareUrl: "https://mega.nz/folder/o4N3WRSB#vmDqzUfRaEBSGoPnpQpd0g" },
+  { section: "Special", shareUrl: "https://mega.nz/folder/I0NHgajK#JHGoiVMW63egFSQ2i9uwzA" },
+  { section: "Jalsa", shareUrl: "https://mega.nz/folder/dtlnGapY#Gd4EnWxoV3XTN32waoMp6w" },
 ];
 
 for (const folder of folders) {
