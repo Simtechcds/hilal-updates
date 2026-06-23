@@ -7,6 +7,8 @@ export type PipelineProgressEvent = {
   percent?: number;
 };
 
+const BINARY_MARKER = new TextEncoder().encode("BINARY:\n");
+
 const parseProgressLine = (line: string): PipelineProgressEvent | null => {
   if (!line.startsWith("PROGRESS:")) {
     return null;
@@ -16,6 +18,64 @@ const parseProgressLine = (line: string): PipelineProgressEvent | null => {
     return JSON.parse(line.slice("PROGRESS:".length)) as PipelineProgressEvent;
   } catch {
     return null;
+  }
+};
+
+const concatUint8Arrays = (chunks: Uint8Array[]) => {
+  const totalLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const merged = new Uint8Array(totalLength);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  return merged;
+};
+
+const findSubarray = (haystack: Uint8Array, needle: Uint8Array) => {
+  if (needle.length === 0 || haystack.length < needle.length) {
+    return -1;
+  }
+
+  for (let index = 0; index <= haystack.length - needle.length; index += 1) {
+    let matched = true;
+
+    for (let offset = 0; offset < needle.length; offset += 1) {
+      if (haystack[index + offset] !== needle[offset]) {
+        matched = false;
+        break;
+      }
+    }
+
+    if (matched) {
+      return index;
+    }
+  }
+
+  return -1;
+};
+
+const parseProgressText = (
+  text: string,
+  onProgress?: (event: PipelineProgressEvent) => void,
+) => {
+  for (const line of text.split("\n")) {
+    if (!line.trim()) {
+      continue;
+    }
+
+    const event = parseProgressLine(line);
+    if (!event) {
+      continue;
+    }
+
+    if (event.step === "error" || event.status === "error") {
+      throw new Error(event.message || "Audio preparation failed.");
+    }
+
+    onProgress?.(event);
   }
 };
 
@@ -73,10 +133,10 @@ export const downloadPreparedAudio = async ({
   }
 
   const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let textBuffer = "";
-  let binaryMode = false;
-  const binaryChunks: Uint8Array[] = [];
+  const progressDecoder = new TextDecoder();
+  let pendingProgressChunks: Uint8Array[] = [];
+  let binaryChunks: Uint8Array[] = [];
+  let inBinaryMode = false;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -88,45 +148,41 @@ export const downloadPreparedAudio = async ({
       continue;
     }
 
-    if (binaryMode) {
+    if (inBinaryMode) {
       binaryChunks.push(value);
       continue;
     }
 
-    textBuffer += decoder.decode(value, { stream: true });
+    pendingProgressChunks.push(value);
+    const combined = concatUint8Arrays(pendingProgressChunks);
+    const markerIndex = findSubarray(combined, BINARY_MARKER);
 
-    let newlineIndex = textBuffer.indexOf("\n");
-    while (newlineIndex >= 0) {
-      const line = textBuffer.slice(0, newlineIndex);
-      textBuffer = textBuffer.slice(newlineIndex + 1);
+    if (markerIndex >= 0) {
+      const progressText = progressDecoder.decode(combined.subarray(0, markerIndex));
+      parseProgressText(progressText, onProgress);
 
-      if (line === "BINARY:") {
-        binaryMode = true;
-        if (textBuffer.length > 0) {
-          binaryChunks.push(new TextEncoder().encode(textBuffer));
-          textBuffer = "";
-        }
-        break;
+      inBinaryMode = true;
+      const audioStart = markerIndex + BINARY_MARKER.length;
+      if (audioStart < combined.length) {
+        binaryChunks.push(combined.subarray(audioStart));
       }
-
-      const event = parseProgressLine(line);
-      if (event) {
-        if (event.step === "error" || event.status === "error") {
-          throw new Error(event.message || "Audio preparation failed.");
-        }
-        onProgress?.(event);
-      }
-
-      newlineIndex = textBuffer.indexOf("\n");
+      pendingProgressChunks = [];
+      continue;
     }
 
-    if (binaryMode && textBuffer.length > 0) {
-      binaryChunks.push(new TextEncoder().encode(textBuffer));
-      textBuffer = "";
+    const lastNewline = combined.lastIndexOf(0x0a);
+    if (lastNewline >= 0) {
+      const completeText = progressDecoder.decode(combined.subarray(0, lastNewline + 1));
+      parseProgressText(completeText, onProgress);
+      pendingProgressChunks = [combined.subarray(lastNewline + 1)];
     }
   }
 
-  if (!binaryMode) {
+  if (!inBinaryMode) {
+    if (pendingProgressChunks.length > 0) {
+      parseProgressText(progressDecoder.decode(concatUint8Arrays(pendingProgressChunks)), onProgress);
+    }
+
     if (!response.ok) {
       throw new Error("Audio preparation failed before download was ready.");
     }

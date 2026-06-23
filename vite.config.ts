@@ -310,7 +310,10 @@ const embedMetadataBridge = () => ({
           artworkBuffer = await fs.readFile(artworkFile.path);
           await fs.unlink(artworkFile.path);
         } else {
-          artworkBuffer = await loadArtworkBuffer(fields.thumbnail?.[0]);
+          artworkBuffer = await loadArtworkBuffer(fields.thumbnail?.[0], {
+            category: metadata.category,
+            album: metadata.album,
+          });
         }
 
         report({

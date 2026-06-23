@@ -182,7 +182,10 @@ export const executeLocalPublish = async ({
         const audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
         
         // Load artwork from local public directory
-        const artworkBuffer = await loadArtworkBuffer(metadata.thumbnail);
+        const artworkBuffer = await loadArtworkBuffer(metadata.thumbnail, {
+          category: metadata.category,
+          album: metadata.album,
+        });
         if (artworkBuffer) {
           console.log(`[Cloud Drive] Loaded artwork from: ${metadata.thumbnail}`);
         }

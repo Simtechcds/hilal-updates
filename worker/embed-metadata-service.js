@@ -1,6 +1,7 @@
 import NodeID3 from 'node-id3';
 import sharp from 'sharp';
 import { parseBuffer } from 'music-metadata';
+import { stripAllId3Tags } from './strip-id3-tags.js';
 
 /**
  * Detects the actual bitrate of an MP3 audio file
@@ -78,7 +79,8 @@ export async function embedMetadataIntoAudio(audioBuffer, metadata, artworkBuffe
       throw new Error("Audio file is empty or too small to tag.");
     }
 
-    const taggedAudioBuffer = NodeID3.write(tags, audioBuffer);
+    const cleanAudioBuffer = stripAllId3Tags(audioBuffer);
+    const taggedAudioBuffer = NodeID3.write(tags, cleanAudioBuffer);
 
     if (!Buffer.isBuffer(taggedAudioBuffer)) {
       throw taggedAudioBuffer instanceof Error

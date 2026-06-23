@@ -53,6 +53,7 @@ export async function transcodeAudioBuffer(
         .audioFrequency(sampleRate)
         .audioChannels(channels)
         .format("mp3")
+        .outputOptions(["-map_metadata", "-1", "-write_id3v1", "0"])
         .on("progress", (progress) => {
           if (!onProgress || !Number.isFinite(progress.percent)) {
             return;
