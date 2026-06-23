@@ -80,7 +80,9 @@ export function useSourceMonitor({
   onScanSnapshotChange,
   onRegisterRunScan,
 }: SourceMonitorProps) {
+  const hasAutoScannedRef = useRef(false);
   const hasAutoScannedExistingRef = useRef(false);
+  const scanInFlightRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -399,6 +401,12 @@ export function useSourceMonitor({
   }, []);
 
   const runScan = useCallback(async () => {
+    if (scanInFlightRef.current) {
+      return;
+    }
+
+    scanInFlightRef.current = true;
+
     try {
       setIsScanning(true);
       setScanError(null);
@@ -426,6 +434,7 @@ export function useSourceMonitor({
         description: message,
       });
     } finally {
+      scanInFlightRef.current = false;
       setIsScanning(false);
     }
   }, [megaFolderLinks]);
@@ -699,6 +708,11 @@ export function useSourceMonitor({
   );
 
   useEffect(() => {
+    if (hasAutoScannedRef.current) {
+      return;
+    }
+
+    hasAutoScannedRef.current = true;
     void runScan();
   }, [runScan]);
 

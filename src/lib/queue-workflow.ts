@@ -4,6 +4,7 @@ import {
 } from "@/components/dashboard/PendingMetadataDialog";
 import { getCategoryThumbnail } from "@/lib/constants";
 import { detectAudioBitrate, parseAudioTitle } from "@/lib/audio-utils";
+import { buildSpeakerRegistry, extractSpeakerXtract, resolveCanonicalSpeaker } from "@/lib/speaker-xtract";
 import type { AudioItem } from "@/types/dashboard";
 
 export const DEFAULT_OUTPUT_BITRATE = "64kbps";
@@ -24,10 +25,22 @@ export type ReviewQueueItem = {
 };
 
 export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraft => {
-  const { cleanTitle, speaker, category, year: parsedYear } = parseAudioTitle(item.title);
+  const { cleanTitle, speaker: parsedSpeaker, category, year: parsedYear } = parseAudioTitle(item.title);
   const year =
     parsedYear ||
     (item.detectedTime.match(/\b(20\d{2})\b/)?.[1] ?? new Date().getFullYear().toString());
+
+  // Use extractSpeakerXtract as the primary source (handles bayaan mode,
+  // extended honorifics, and returns undefined when uncertain). Fall back
+  // to what parseAudioTitle already found via hyphen-splitting.
+  const rawSpeaker =
+    extractSpeakerXtract(item.title) ??
+    extractSpeakerXtract(item.audioUrl) ??
+    parsedSpeaker;
+
+  // Resolve to the canonical display form used in previous publish records
+  const registry = buildSpeakerRegistry();
+  const speaker = resolveCanonicalSpeaker(rawSpeaker || undefined, registry) ?? rawSpeaker ?? "";
 
   return {
     title: cleanTitle,

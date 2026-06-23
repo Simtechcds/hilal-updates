@@ -14,6 +14,26 @@ export async function scanMegaDriveSource({
   const errors: string[] = [];
   const activeFolderLinks = folderLinks.length > 0 ? folderLinks : defaultMegaFolderLinks();
 
+  // ── Authenticated scan: try account tree first (server and browser) ──────────
+  try {
+    if (!isBrowserRuntime) {
+      // Server-side: direct Node.js call
+      const { scanMegaAccountFolders } = await import("../../../worker/mega-scan-service.js");
+      const authResult = await scanMegaAccountFolders({ limit: limit * activeFolderLinks.length }) as SourceScanSummary | null;
+      if (authResult) return createSourceScanSummary(authResult);
+    } else {
+      // Browser: call the dedicated all-folders endpoint
+      const response = await fetch(`/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`);
+      if (response.ok) {
+        const payload = (await response.json()) as { ok: boolean; summary?: SourceScanSummary };
+        if (payload.ok && payload.summary) return createSourceScanSummary(payload.summary);
+      }
+    }
+  } catch {
+    // authenticated scan unavailable — fall through to per-folder share URL scan
+  }
+
+  // ── Per-folder scan (browser or auth not available) ──────────────────────────
   const scanSingleFolder = async (folderConfig: { section: string; shareUrl: string }) => {
     try {
       if (!isBrowserRuntime) {

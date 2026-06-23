@@ -2,11 +2,14 @@
  * Audio utility functions
  */
 
+import { extractSpeakerXtract, normalizeSpeakerName } from "@/lib/speaker-xtract";
+
 /**
  * Speaker title prefixes — the speaker name always starts with one of these.
- * Used to split the category portion from the speaker portion.
+ * Used to split the category portion from the speaker portion in hyphen-parsed titles.
  */
-const SPEAKER_PREFIXES = ["moulana", "mufti", "sheikh", "shaykh", "imam", "hafiz", "qari"];
+const SPEAKER_PREFIXES = ["moulana", "mufti", "sheikh", "shaykh", "imam", "hafiz", "qari",
+  "hajee", "haji", "bhai", "dr", "molana", "shaikh"];
 
 /**
  * Parses a structured audio filename into clean metadata fields.
@@ -91,7 +94,11 @@ export function parseAudioTitle(raw: string): {
   }
 
   const categoryRaw = categoryWords.join(" ");
-  const speaker = speakerWords.join(" ").replace(/\s+/g, " ").trim();
+  // Prefer extractSpeakerXtract on the raw input so bayaan-mode and
+  // extended honorifics (Hajee, Bhai, Dr …) are handled; fall back to
+  // the hyphen-token join for titles that were already split correctly.
+  const hyphenSpeaker = normalizeSpeakerName(speakerWords.join(" "));
+  const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
   const category = inferCategory(categoryRaw || name);
 
   // Build clean title: "DD Month YYYY - Category - Speaker"

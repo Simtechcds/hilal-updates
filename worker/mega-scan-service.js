@@ -1,61 +1,44 @@
 import { File } from "megajs";
 import { patchMegaFolderRoot } from "./mega-shared-utils.js";
+import { getAuthenticatedStorage } from "./mega-auth.js";
 
 const AUDIO_FILE_PATTERN = /\.(mp3|m4a|aac|wav|ogg)$/i;
 
 const MONTH_INDEX = {
-  jan: 0,
-  january: 0,
-  feb: 1,
-  february: 1,
-  mar: 2,
-  march: 2,
-  apr: 3,
-  april: 3,
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
   may: 4,
-  jun: 5,
-  june: 5,
-  jul: 6,
-  july: 6,
-  aug: 7,
-  august: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  oct: 9,
-  october: 9,
-  nov: 10,
-  november: 10,
-  dec: 11,
-  december: 11,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
 };
 
+// ─── Date helpers ─────────────────────────────────────────────────────────────
+
 const parseRecordedDateFromTitle = (title) => {
-  if (!title) {
-    return undefined;
-  }
+  if (!title) return undefined;
 
   const spacedMatch = title.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})\b/);
-
   if (spacedMatch) {
-    const [, dayValue, monthValue, yearValue] = spacedMatch;
-    const monthIndex = MONTH_INDEX[monthValue.toLowerCase()];
-
-    if (monthIndex !== undefined) {
-      return `${yearValue}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(dayValue)).padStart(2, "0")}`;
-    }
+    const [, day, month, year] = spacedMatch;
+    const idx = MONTH_INDEX[month.toLowerCase()];
+    if (idx !== undefined)
+      return `${year}-${String(idx + 1).padStart(2, "0")}-${String(Number(day)).padStart(2, "0")}`;
   }
 
   const dashedMatch = title.match(/\b(\d{1,2})-([A-Za-z]{3})-(\d{2,4})\b/);
-
   if (dashedMatch) {
-    const [, dayValue, monthValue, yearValue] = dashedMatch;
-    const monthIndex = MONTH_INDEX[monthValue.toLowerCase()];
-
-    if (monthIndex !== undefined) {
-      const normalizedYear = yearValue.length === 2 ? `20${yearValue}` : yearValue;
-
-      return `${normalizedYear}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(dayValue)).padStart(2, "0")}`;
+    const [, day, month, year] = dashedMatch;
+    const idx = MONTH_INDEX[month.toLowerCase()];
+    if (idx !== undefined) {
+      const yr = year.length === 2 ? `20${year}` : year;
+      return `${yr}-${String(idx + 1).padStart(2, "0")}-${String(Number(day)).padStart(2, "0")}`;
     }
   }
 
@@ -63,15 +46,17 @@ const parseRecordedDateFromTitle = (title) => {
 };
 
 const parseRecordedDateFromFolderNames = (folderNames) => {
-  for (let index = folderNames.length - 1; index >= 0; index -= 1) {
-    const parsedDate = parseRecordedDateFromTitle(folderNames[index]);
-
-    if (parsedDate) {
-      return parsedDate;
-    }
+  for (let i = folderNames.length - 1; i >= 0; i--) {
+    const d = parseRecordedDateFromTitle(folderNames[i]);
+    if (d) return d;
   }
-
   return undefined;
+};
+
+const formatDateFromTimestamp = (ts) => {
+  if (!ts) return undefined;
+  const d = new Date(ts * 1000);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString().slice(0, 10);
 };
 
 const resolveRecordedDate = ({ title, folderNames, fileTimestamp }) =>
@@ -80,104 +65,101 @@ const resolveRecordedDate = ({ title, folderNames, fileTimestamp }) =>
   formatDateFromTimestamp(fileTimestamp);
 
 const getRecordedSortTimestamp = ({ title, folderNames, fileTimestamp }) => {
-  const parsedDate = parseRecordedDateFromTitle(title) ?? parseRecordedDateFromFolderNames(folderNames);
-
-  if (parsedDate) {
-    const parsedTimestamp = Date.parse(`${parsedDate}T00:00:00Z`);
-
-    if (!Number.isNaN(parsedTimestamp)) {
-      return parsedTimestamp;
-    }
+  const parsed = parseRecordedDateFromTitle(title) ?? parseRecordedDateFromFolderNames(folderNames);
+  if (parsed) {
+    const ts = Date.parse(`${parsed}T00:00:00Z`);
+    if (!Number.isNaN(ts)) return ts;
   }
-
   return fileTimestamp ? fileTimestamp * 1000 : 0;
 };
 
 const formatBytes = (value) => {
-  if (!Number.isFinite(value) || value <= 0) {
-    return undefined;
-  }
-
+  if (!Number.isFinite(value) || value <= 0) return undefined;
   const units = ["B", "KB", "MB", "GB", "TB"];
   let size = value;
-  let unitIndex = 0;
-
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024;
-    unitIndex += 1;
-  }
-
-  const precision = size >= 10 || unitIndex === 0 ? 0 : 1;
-  return `${size.toFixed(precision)} ${units[unitIndex]}`;
+  let ui = 0;
+  while (size >= 1024 && ui < units.length - 1) { size /= 1024; ui++; }
+  return `${size.toFixed(size >= 10 || ui === 0 ? 0 : 1)} ${units[ui]}`;
 };
 
-const formatDateFromTimestamp = (timestampSeconds) => {
-  if (!timestampSeconds) {
-    return undefined;
-  }
-
-  const value = new Date(timestampSeconds * 1000);
-  if (Number.isNaN(value.getTime())) {
-    return undefined;
-  }
-
-  return value.toISOString().slice(0, 10);
-};
+// ─── File collection ──────────────────────────────────────────────────────────
 
 const collectAudioFiles = (node, folderNames = []) => {
-  if (!node) {
-    return [];
-  }
-
+  if (!node) return [];
   if (!node.children) {
-    const hasKnownAudioName = AUDIO_FILE_PATTERN.test(node.name ?? "");
-    const hasUndecryptedName = !node.name;
-    return hasKnownAudioName || hasUndecryptedName ? [{ file: node, folderNames }] : [];
+    const hasAudio = AUDIO_FILE_PATTERN.test(node.name ?? "");
+    const undecrypted = !node.name;
+    return hasAudio || undecrypted ? [{ file: node, folderNames }] : [];
   }
-
-  const nextFolderNames = node.name ? [...folderNames, node.name] : folderNames;
-  return node.children.flatMap((child) => collectAudioFiles(child, nextFolderNames));
+  const next = node.name ? [...folderNames, node.name] : folderNames;
+  return node.children.flatMap((child) => collectAudioFiles(child, next));
 };
 
 const inferMegaSection = ({ folderNames, title }) => {
   const value = [...folderNames, title].join(" ").toLowerCase();
-
   if (value.includes("morning")) return "Morning";
   if (/jumu|jumuah|jummuah/.test(value)) return "Jumuah";
   if (/shubg/.test(value)) return "Shubguzari";
   if (value.includes("special")) return "Special";
   if (value.includes("jalsa") || value.includes("hifz")) return "Jalsa";
   if (value.includes("ramadaan") || value.includes("ramadan")) return "Ramadaan";
-
   return folderNames.at(-1) || "Other";
 };
 
-export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
-  const folder = File.fromURL(shareUrl);
-  patchMegaFolderRoot(folder);
+// ─── Account tree navigation ──────────────────────────────────────────────────
 
-  const loadedFolder = await folder.loadAttributes();
-  const files = collectAudioFiles(loadedFolder).sort(
-    (left, right) =>
-      getRecordedSortTimestamp({
-        title: right.file.name,
-        folderNames: right.folderNames,
-        fileTimestamp: right.file.timestamp,
-      }) -
-      getRecordedSortTimestamp({
-        title: left.file.name,
-        folderNames: left.folderNames,
-        fileTimestamp: left.file.timestamp,
-      }),
+/**
+ * Ensure a node's children are loaded. megajs only loads children on demand
+ * for account folders when `loadAttributes()` is called.
+ */
+const ensureChildren = async (node) => {
+  if (node?.children?.length > 0) return node;
+  try { await node?.loadAttributes(); } catch { /* ignore */ }
+  return node;
+};
+
+/**
+ * Navigate: storage.root → "MEGAsync Uploads" → "[year]" folder.
+ * Returns the year folder (with its children loaded) or null if not found.
+ */
+const findYearFolder = async (storage, year) => {
+  const root = storage.root;
+  await ensureChildren(root);
+
+  const uploadsFolder = root.children?.find((c) =>
+    c.name && /megasync.{0,4}uploads?/i.test(c.name),
+  );
+  if (!uploadsFolder) {
+    console.warn("[MEGA] Could not find 'MEGAsync Uploads' folder in account root.");
+    return null;
+  }
+
+  await ensureChildren(uploadsFolder);
+
+  const yearFolder = uploadsFolder.children?.find((c) => c.name === String(year));
+  if (!yearFolder) {
+    console.warn(`[MEGA] Year folder "${year}" not found inside ${uploadsFolder.name}.`);
+    return null;
+  }
+
+  await ensureChildren(yearFolder);
+  return yearFolder;
+};
+
+// ─── Item builder ─────────────────────────────────────────────────────────────
+
+const buildItems = async (files, limit) => {
+  const sorted = files.sort(
+    (l, r) =>
+      getRecordedSortTimestamp({ title: r.file.name, folderNames: r.folderNames, fileTimestamp: r.file.timestamp }) -
+      getRecordedSortTimestamp({ title: l.file.name, folderNames: l.folderNames, fileTimestamp: l.file.timestamp }),
   );
 
   const seenTitles = new Set();
   const items = [];
 
-  for (const entry of files) {
-    if (items.length >= limit) {
-      break;
-    }
+  for (const entry of sorted) {
+    if (items.length >= limit) break;
 
     const file = entry.file;
     const fallbackDate = formatDateFromTimestamp(file.timestamp);
@@ -187,18 +169,11 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
       : `${file.downloadId ?? "unknown"}-${file.timestamp ?? 0}`;
     const section = inferMegaSection({ folderNames: entry.folderNames, title });
 
-    if (seenTitles.has(dedupeKey)) {
-      continue;
-    }
-
+    if (seenTitles.has(dedupeKey)) continue;
     seenTitles.add(dedupeKey);
 
     let audioUrl;
-    try {
-      audioUrl = await file.link({});
-    } catch {
-      audioUrl = undefined;
-    }
+    try { audioUrl = await file.link({}); } catch { audioUrl = undefined; }
 
     const recordedDate = resolveRecordedDate({
       title,
@@ -207,7 +182,7 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
     });
 
     items.push({
-      id: audioUrl ?? `${file.downloadId}-${dedupeKey}`,
+      id: audioUrl ?? `${file.downloadId ?? "unknown"}-${dedupeKey}`,
       title,
       recordedAt: recordedDate ? `${recordedDate}T00:00:00.000Z` : undefined,
       size: formatBytes(file.size),
@@ -215,6 +190,89 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
       section,
     });
   }
+
+  return items;
+};
+
+// ─── Folder loading (anonymous / share-link fallback) ─────────────────────────
+
+const parseFolderIdFromShareUrl = (shareUrl) => {
+  const match = shareUrl.match(/mega\.nz\/folder\/([^#/?]+)/i);
+  return match?.[1] ?? null;
+};
+
+const loadFolderAnonymous = async (shareUrl) => {
+  const folder = File.fromURL(shareUrl);
+  patchMegaFolderRoot(folder);
+  await folder.loadAttributes();
+  return folder;
+};
+
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Scan ALL programme folders under MEGAsync Uploads/[year] using an
+ * authenticated Storage session.  Returns all audio items with sections
+ * inferred from folder names, or null if the year folder cannot be found.
+ */
+export const scanMegaAccountFolders = async ({ year = new Date().getFullYear(), limit = 100 } = {}) => {
+  const storage = await getAuthenticatedStorage().catch(() => null);
+  if (!storage) return null;
+
+  const yearFolder = await findYearFolder(storage, year);
+  if (!yearFolder) return null;
+
+  // Load all programme subfolder children
+  const programmeFolders = (yearFolder.children ?? []).filter(
+    (c) => c && (c.directory || c.t === 1),
+  );
+
+  console.log(`[MEGA] Authenticated scan: found ${programmeFolders.length} programme folder(s) in ${year}.`);
+
+  await Promise.all(programmeFolders.map(ensureChildren));
+
+  const allFiles = programmeFolders.flatMap((folder) => collectAudioFiles(folder));
+  const items = await buildItems(allFiles, limit);
+
+  return {
+    sourceName: "Mega Drive",
+    provider: "mega-drive",
+    scanUrl: yearFolder.name ?? String(year),
+    scannedAt: new Date().toISOString(),
+    transport: "live",
+    status: items.length > 0 ? "success" : "empty",
+    message:
+      items.length > 0
+        ? `Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} from ${programmeFolders.length} MEGA folder${programmeFolders.length === 1 ? "" : "s"} (authenticated).`
+        : "No audio files found in MEGA account folders.",
+    items,
+  };
+};
+
+/**
+ * Scan a single MEGA shared folder by share URL.
+ * Used as fallback when authenticated account scan is not available.
+ */
+export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
+  let folder;
+
+  try {
+    folder = await loadFolderAnonymous(shareUrl);
+  } catch (err) {
+    return {
+      sourceName: "Mega Drive",
+      provider: "mega-drive",
+      scanUrl: shareUrl,
+      scannedAt: new Date().toISOString(),
+      transport: "live",
+      status: "error",
+      message: `MEGA scan failed: ${err.message}`,
+      items: [],
+    };
+  }
+
+  const files = collectAudioFiles(folder);
+  const items = await buildItems(files, limit);
 
   return {
     sourceName: "Mega Drive",
@@ -225,8 +283,8 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
     status: items.length > 0 ? "success" : "empty",
     message:
       items.length > 0
-        ? `Loaded ${items.length} unique audio file${items.length === 1 ? "" : "s"} from the MEGA shared folder.`
-        : "The MEGA shared folder responded, but no audio files were detected.",
+        ? `Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} from MEGA folder.`
+        : "The MEGA folder responded but no audio files were detected.",
     items,
   };
 };

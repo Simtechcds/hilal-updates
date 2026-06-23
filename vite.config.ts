@@ -17,7 +17,7 @@ import {
 } from "./worker/audio-pipeline-progress.js";
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { getDropboxRuntimeConfig, validateDropboxRuntime } from "./worker/dropbox-runtime.js";
-import { scanMegaSharedFolder } from "./worker/mega-scan-service.js";
+import { scanMegaSharedFolder, scanMegaAccountFolders } from "./worker/mega-scan-service.js";
 import { resetWorkspaceDataFiles } from "./worker/reset-workspace-data.js";
 import { savePreparedAudio } from "./worker/prepared-audio-store.js";
 import multiparty from "multiparty";
@@ -184,6 +184,30 @@ const masjidSiteScanBridge = () => ({
 const megaScanBridge = () => ({
   name: "mega-scan-bridge",
   configureServer(server) {
+    // Authenticated full-account scan — tries MEGAsync Uploads/[year]/*
+    server.middlewares.use("/api/scan-mega-all", async (req, res, next) => {
+      if (req.method !== "GET") { next(); return; }
+      try {
+        const requestUrl = new URL(req.url ?? "/api/scan-mega-all", "http://127.0.0.1");
+        const limit = Number(requestUrl.searchParams.get("limit") ?? "100");
+        const summary = await scanMegaAccountFolders({ limit });
+        if (!summary) {
+          res.statusCode = 503;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ ok: false, error: "Authenticated MEGA session not available." }));
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, summary }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+      }
+    });
+
+    // Per-folder share-URL scan (fallback / browser path)
     server.middlewares.use("/api/scan-mega", async (req, res, next) => {
       if (req.method !== "GET") {
         next();

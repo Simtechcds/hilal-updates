@@ -575,12 +575,12 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
                       "rounded-xl h-10 px-5 text-sm font-semibold gap-2",
                       hasSelectedQueueItems
                         ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-md"
-                        : "bg-slate-200 text-slate-400 cursor-not-allowed",
+                        : "border border-emerald-700/35 bg-emerald-700/10 text-emerald-900 cursor-not-allowed",
                     )}
                     onClick={() => sendSelectedToReview(selectedQueueIds)}
                     disabled={!hasSelectedQueueItems}
                   >
-                    Send to process →
+                    {hasSelectedQueueItems ? "Send to process →" : "Select Audio"}
                   </Button>
                 </div>
               </div>

@@ -214,12 +214,12 @@ export const AudioCard = ({
                       "h-9 rounded-xl px-4 text-xs font-semibold",
                       canSendToReview
                         ? "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/15"
-                        : "border-border/30 text-muted-foreground opacity-60",
+                        : "border border-emerald-700/35 bg-emerald-700/10 text-emerald-900 cursor-not-allowed",
                     )}
                     onClick={handleSendToReview}
                     disabled={!canSendToReview}
                   >
-                    Send to process →
+                    {canSendToReview ? "Send to process →" : "Complete metadata"}
                   </Button>
                 </div>
               </div>

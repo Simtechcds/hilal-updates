@@ -1,5 +1,6 @@
 import type { SourceScanItem } from "@/lib/audio-sources";
 import type { Source } from "@/types/dashboard";
+import { extractSpeakerXtract } from "@/lib/speaker-xtract";
 import { DATE_MONTH_INDEX, MASJID_SITE_SECTION_LABELS, type CsvCategoryTabId, type RssFeedTabId } from "./constants";
 import type {
   ExistingAudioFeed,
@@ -406,21 +407,10 @@ export const normalizeCategoryForMatch = (value?: string) => {
     .trim();
 };
 
-export const extractSpeakerFromText = (value?: string) => {
-  if (!value) {
-    return undefined;
-  }
-
-  const sanitizedValue = value.replace(/\.mp3$/i, "").trim();
-  const bySpeakerMatch = sanitizedValue.match(/\bby\s+((?:ml|moulana|maulana|mufti|molana|shaykh|sheikh)\b[\w.\s'-]*)$/i);
-
-  if (bySpeakerMatch?.[1]) {
-    return bySpeakerMatch[1].trim();
-  }
-
-  const trailingSpeakerMatch = sanitizedValue.match(/(?:[-–—]\s*)((?:ml|moulana|maulana|mufti|molana|shaykh|sheikh)\b[\w.\s'-]*)$/i);
-
-  return trailingSpeakerMatch?.[1]?.trim();
+export const extractSpeakerFromText = (value?: string): string | undefined => {
+  // Delegate to Speaker_xtract so honorific + bayaan mode apply everywhere
+  // (duplicate-scan, CSV/RSS preview, source-monitor cards).
+  return extractSpeakerXtract(value);
 };
 
 export const normalizeSpeakerForMatch = (value?: string) => {
