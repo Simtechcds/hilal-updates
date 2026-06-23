@@ -91,7 +91,11 @@ export const LogsContent = ({ entries, onClearLogs }: LogsContentProps) => {
         <Button
           variant="outline"
           className="rounded-xl border-slate-400/50 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-800"
-          onClick={onClearLogs}
+          onClick={() => {
+            if (window.confirm("Clear all activity logs for this session? This cannot be undone.")) {
+              onClearLogs();
+            }
+          }}
           disabled={entries.length === 0}
         >
           <Trash2 className="h-4 w-4" />

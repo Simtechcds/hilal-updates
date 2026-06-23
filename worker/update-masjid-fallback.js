@@ -6,6 +6,8 @@
  * and output them in a format you can copy into audio-sources.ts
  */
 
+import { fetchWithTimeout } from "./http.js";
+
 const MASJID_SITE_PAGES = [
   { slug: "fajr", label: "Fajr", url: "https://alhilal.co.za/2026.html#fajr" },
   { slug: "jumuah", label: "Jumuah", url: "https://alhilal.co.za/2026.html#jumuah" },
@@ -39,7 +41,7 @@ async function fetchMasjidSiteRecordings() {
     
     try {
       // Fetch the main page
-      const pageResponse = await fetch(page.url);
+      const pageResponse = await fetchWithTimeout(page.url);
       if (!pageResponse.ok) {
         console.log(`  ❌ Failed to fetch ${page.label} page`);
         continue;
@@ -57,7 +59,7 @@ async function fetchMasjidSiteRecordings() {
       console.log(`  Found iframe: ${iframeUrl}`);
       
       // Fetch iframe content
-      const iframeResponse = await fetch(iframeUrl);
+      const iframeResponse = await fetchWithTimeout(iframeUrl);
       if (!iframeResponse.ok) {
         console.log(`  ❌ Failed to fetch iframe content`);
         continue;

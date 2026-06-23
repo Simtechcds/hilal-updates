@@ -245,14 +245,15 @@ export const usePublishHandlers = ({
     async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
       const preparedBlob = await handlePrepareAudio(id, metadata, audioUrl);
       if (!preparedBlob) {
-        return false;
+        return { prepared: false, published: false };
       }
 
       if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
-        return true;
+        return { prepared: true, published: false };
       }
 
-      return handlePublishPrepared(id, metadata, audioUrl);
+      const published = await handlePublishPrepared(id, metadata, audioUrl);
+      return { prepared: true, published };
     },
     [handlePrepareAudio, handlePublishPrepared, publishDestinations.cloudDriveEnabled, publishDestinations.podcastEnabled],
   );

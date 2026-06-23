@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "../http.js";
 import { readJson, resolveFromRoot } from "./shared.js";
 
 const defaultConfigPath = resolveFromRoot("config", "captivate-publishing.json");
@@ -72,7 +73,7 @@ export const validateCaptivateRuntime = async (configPath = defaultConfigPath) =
     token: runtime.credentials.apiKey,
   });
 
-  const authResponse = await fetch(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
+  const authResponse = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
@@ -101,7 +102,7 @@ export const validateCaptivateRuntime = async (configPath = defaultConfigPath) =
     };
   }
 
-  const showsResponse = await fetch(`${CAPTIVATE_API_BASE_URL}/users/${runtime.credentials.userId}/shows`, {
+  const showsResponse = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/users/${runtime.credentials.userId}/shows`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

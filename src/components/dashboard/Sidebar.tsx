@@ -6,7 +6,7 @@ import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 
 interface SidebarProps {
@@ -204,7 +204,7 @@ function SidebarContent({
             </div>
           )}
           {onClose && (
-            <Button variant="ghost" size="icon" onClick={onClose} className="md:hidden">
+            <Button variant="ghost" size="icon" onClick={onClose} className="md:hidden" aria-label="Close navigation menu">
               <X className="h-5 w-5" />
             </Button>
           )}
@@ -266,6 +266,7 @@ function SidebarContent({
         {showCollapseButton && onCollapsedChange && (
           <Button variant="ghost" size="sm"
             onClick={() => onCollapsedChange(!collapsed)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn("w-full mt-1 rounded-xl text-muted-foreground hover:bg-accent/50 text-xs", collapsed && "px-0")}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <><ChevronLeft className="w-4 h-4 mr-1.5" /><span>Collapse</span></>}
@@ -295,11 +296,12 @@ export function Sidebar({
       <div className="fixed top-4 left-4 z-50 md:hidden">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-background/80 backdrop-blur-sm border-border/50 shadow-lg">
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-background/80 backdrop-blur-sm border-border/50 shadow-lg" aria-label="Open navigation menu">
               <Menu className="h-5 w-5" />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-64 p-0 sidebar-glass border-r border-border/50">
+            <SheetTitle className="sr-only">Navigation menu</SheetTitle>
             <div className="flex flex-col h-full">
               <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
                 collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} notificationCount={notificationCount} />

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
+  scanStatusStyles,
   sourceFilterTabs,
   statusBannerStyles,
 } from "./constants";

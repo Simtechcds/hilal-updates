@@ -34,7 +34,7 @@ type UseQueueHandlersParams = {
     id: number | string,
     metadata: PendingMetadataDraft,
     audioUrl?: string,
-  ) => Promise<boolean>;
+  ) => Promise<{ prepared: boolean; published: boolean }>;
   recordActivity: RecordActivityFn;
 };
 
@@ -148,7 +148,7 @@ export const useQueueHandlers = ({
         reviewCount += 1;
 
         if (autoApprove) {
-          const published = await handleProcess(item.id, draft, item.audioUrl);
+          const { published } = await handleProcess(item.id, draft, item.audioUrl);
           if (published) {
             publishedCount += 1;
           }

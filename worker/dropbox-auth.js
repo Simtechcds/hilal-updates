@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "./http.js";
+
 const DROPBOX_TOKEN_URL = "https://api.dropboxapi.com/oauth2/token";
 const REFRESH_BUFFER_MS = 60_000;
 
@@ -26,7 +28,7 @@ export const refreshDropboxAccessToken = async ({ appKey, appSecret, refreshToke
     client_secret: appSecret,
   });
 
-  const response = await fetch(DROPBOX_TOKEN_URL, {
+  const response = await fetchWithTimeout(DROPBOX_TOKEN_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",

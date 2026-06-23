@@ -55,13 +55,28 @@ const deletePublishedRecordBridge = () => ({
       try {
         const payload = await readRequestBody(req);
         const rootDirectory = path.resolve(__dirname);
-        const candidatePaths = [payload?.jobFilePath, payload?.resultFilePath]
-          .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-          .map((value) => path.resolve(rootDirectory, value));
+        const allowedRoots = [
+          path.join(rootDirectory, "data", "publish-jobs"),
+          path.join(rootDirectory, "data", "publish-results"),
+        ];
+        const rawValues = [payload?.jobFilePath, payload?.resultFilePath].filter(
+          (value): value is string => typeof value === "string" && value.trim().length > 0,
+        );
 
-        for (const candidatePath of candidatePaths) {
-          if (!candidatePath.startsWith(rootDirectory)) {
-            throw new Error("Refusing to delete a file outside the project directory.");
+        for (const value of rawValues) {
+          // Stored job/result paths are always project-relative; reject absolute paths outright.
+          if (path.isAbsolute(value)) {
+            throw new Error("Refusing to delete an absolute path.");
+          }
+
+          const candidatePath = path.resolve(rootDirectory, value);
+          const isContained = allowedRoots.some((root) => {
+            const relative = path.relative(root, candidatePath);
+            return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+          });
+
+          if (!isContained) {
+            throw new Error("Refusing to delete a file outside the publish data directories.");
           }
 
           await fs.rm(candidatePath, { force: true });

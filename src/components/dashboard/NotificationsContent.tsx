@@ -72,7 +72,11 @@ export const NotificationsContent = ({ items, onMarkAllRead, onClearAll }: Notif
           <Button
             variant="outline"
             className="rounded-xl border-red-600/30 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800"
-            onClick={onClearAll}
+            onClick={() => {
+              if (window.confirm("Clear all notifications? This cannot be undone.")) {
+                onClearAll();
+              }
+            }}
             disabled={items.length === 0}
           >
             <Trash2 className="h-4 w-4" />

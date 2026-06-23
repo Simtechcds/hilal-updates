@@ -21,6 +21,12 @@ dist-ssr
 # Temporary files
 data/temp
 
+# Generated publish artifacts (may contain credentials); keep example fixtures tracked
+data/publish-jobs/*
+!data/publish-jobs/example-*
+data/publish-results/*
+!data/publish-results/example-*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

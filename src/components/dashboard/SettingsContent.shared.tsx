@@ -118,12 +118,14 @@ export const ConfigField = ({
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const inputType = showPasswordToggle ? (showPassword ? "text" : "password") : type;
+  const fieldId = `config-field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;
 
   return (
     <div className={cn("space-y-1", fullWidth && "sm:col-span-2")}>
-      <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</label>
+      <label htmlFor={fieldId} className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</label>
       <div className="relative">
         <Input
+          id={fieldId}
           type={inputType}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -134,6 +136,8 @@ export const ConfigField = ({
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

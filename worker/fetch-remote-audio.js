@@ -1,3 +1,4 @@
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from "./http.js";
 import { fetchMegaAudioBuffer, parseMegaFileUrl } from "./mega-shared-utils.js";
 
 const isLikelyMp3Buffer = (buffer) => {
@@ -20,13 +21,17 @@ const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
     percent: 18,
   });
 
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": "hilal-updates-audio-fetch/1.0",
-      Accept: "audio/mpeg,audio/*,*/*",
+  const response = await fetchWithTimeout(
+    url,
+    {
+      headers: {
+        "User-Agent": "hilal-updates-audio-fetch/1.0",
+        Accept: "audio/mpeg,audio/*,*/*",
+      },
+      redirect: "follow",
     },
-    redirect: "follow",
-  });
+    AUDIO_FETCH_TIMEOUT_MS,
+  );
 
   if (!response.ok) {
     throw new Error(`Failed to download audio (HTTP ${response.status}).`);

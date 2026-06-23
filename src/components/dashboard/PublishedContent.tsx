@@ -146,7 +146,15 @@ const PublishedItemCard = ({
           variant="outline"
           size="sm"
           className="rounded-full border-red-600/40 bg-red-600/10 text-red-700 hover:bg-red-600/20 hover:text-red-800"
-          onClick={() => onDeletePublished?.(item)}
+          onClick={() => {
+            if (
+              window.confirm(
+                `Remove "${item.title}" from the Dashboard? This also deletes its local job and result files and cannot be undone.`,
+              )
+            ) {
+              onDeletePublished?.(item);
+            }
+          }}
         >
           <Trash2 className="h-3.5 w-3.5 mr-1.5" />
           Delete
@@ -186,6 +194,16 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
   const failedItems = items.filter(item => item.status === "failed");
 
   const retryAllFailed = () => {
+    if (failedItems.length === 0) {
+      return;
+    }
+    if (
+      !window.confirm(
+        `Retry publishing ${failedItems.length} failed item${failedItems.length === 1 ? "" : "s"}?`,
+      )
+    ) {
+      return;
+    }
     failedItems.forEach(item => onRetryPublish(item));
     toast.success(`Retrying ${failedItems.length} failed publish${failedItems.length > 1 ? 'es' : ''}`);
   };

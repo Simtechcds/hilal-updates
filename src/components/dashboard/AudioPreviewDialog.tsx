@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { X, Play, Pause, Volume2, VolumeX } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -116,6 +117,7 @@ export const AudioPreviewDialog = ({
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold pr-8">{title}</DialogTitle>
+          <DialogDescription className="sr-only">Audio preview player</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
@@ -150,6 +152,7 @@ export const AudioPreviewDialog = ({
                   size="lg"
                   onClick={togglePlayPause}
                   className="rounded-full h-12 w-12 p-0"
+                  aria-label={isPlaying ? "Pause" : "Play"}
                 >
                   {isPlaying ? (
                     <Pause className="h-5 w-5" />
@@ -164,6 +167,7 @@ export const AudioPreviewDialog = ({
                     variant="ghost"
                     onClick={toggleMute}
                     className="h-8 w-8"
+                    aria-label={isMuted ? "Unmute" : "Mute"}
                   >
                     {isMuted ? (
                       <VolumeX className="h-4 w-4" />

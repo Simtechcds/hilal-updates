@@ -5,6 +5,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from './http.js';
 
 const DROPBOX_UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
 const DROPBOX_SHARE_URL = 'https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings';
@@ -17,7 +18,7 @@ async function ensureDropboxFolder({ accessToken, targetFolder }) {
     return;
   }
 
-  const metadataResponse = await fetch(DROPBOX_GET_METADATA_URL, {
+  const metadataResponse = await fetchWithTimeout(DROPBOX_GET_METADATA_URL, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${accessToken}`,
@@ -37,7 +38,7 @@ async function ensureDropboxFolder({ accessToken, targetFolder }) {
     throw new Error(`Dropbox folder lookup failed (${metadataResponse.status}): ${metadataError}`);
   }
 
-  const createFolderResponse = await fetch(DROPBOX_CREATE_FOLDER_URL, {
+  const createFolderResponse = await fetchWithTimeout(DROPBOX_CREATE_FOLDER_URL, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${accessToken}`,
@@ -72,20 +73,24 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
     await ensureDropboxFolder({ accessToken, targetFolder });
 
     // Upload file
-    const uploadResponse = await fetch(DROPBOX_UPLOAD_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Dropbox-API-Arg': JSON.stringify({
-          path: dropboxPath,
-          mode: 'add',
-          autorename: true,
-          mute: false,
-        }),
-        'Content-Type': 'application/octet-stream',
+    const uploadResponse = await fetchWithTimeout(
+      DROPBOX_UPLOAD_URL,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Dropbox-API-Arg': JSON.stringify({
+            path: dropboxPath,
+            mode: 'add',
+            autorename: true,
+            mute: false,
+          }),
+          'Content-Type': 'application/octet-stream',
+        },
+        body: fileBuffer,
       },
-      body: fileBuffer,
-    });
+      AUDIO_FETCH_TIMEOUT_MS,
+    );
 
     if (!uploadResponse.ok) {
       const errorBody = await uploadResponse.text();
@@ -98,7 +103,7 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
     // Create shared link
     let fileShareLink = null;
     try {
-      const shareResponse = await fetch(DROPBOX_SHARE_URL, {
+      const shareResponse = await fetchWithTimeout(DROPBOX_SHARE_URL, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
@@ -139,7 +144,7 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
  */
 export async function testDropboxCredentials(accessToken) {
   try {
-    const response = await fetch(DROPBOX_ACCOUNT_URL, {
+    const response = await fetchWithTimeout(DROPBOX_ACCOUNT_URL, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${accessToken}`,

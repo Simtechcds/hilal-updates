@@ -247,6 +247,9 @@ export const ReviewCard = ({
 
   const handleReject = () => {
     if (id !== undefined && onReject) {
+      if (!window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)) {
+        return;
+      }
       onReject(id);
       toast.error("Audio Rejected", {
         description: `${draft.title} was removed from the approve queue.`,
@@ -332,7 +335,8 @@ export const ReviewCard = ({
                 size="icon"
                 className="h-8 w-8 shrink-0 rounded-full bg-green-600 text-white shadow-md hover:bg-green-700"
                 onClick={() => void togglePlay()}
-                disabled={isBusy}
+                disabled={isBusy || !playableAudioUrl}
+                aria-label={isPlaying ? "Pause preview" : "Play preview"}
               >
                 {isPlaying
                   ? <Pause className="h-3.5 w-3.5" />

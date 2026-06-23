@@ -86,9 +86,11 @@ export const AudioCard = ({
   const styles = STATUS_STYLES.pending;
 
   const handleIgnore = () => {
+    if (!window.confirm(`Remove "${displayTitle}" from the tagging queue?`)) {
+      return;
+    }
     if (onIgnore) {
       onIgnore(id);
-      return;
     }
     toast.success("Ignored", { description: `${displayTitle} removed from queue.` });
   };

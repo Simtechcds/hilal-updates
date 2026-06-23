@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "../http.js";
 import { readCaptivateRuntime } from "./runtime.js";
 import { resolveFromRoot } from "./shared.js";
 
@@ -18,7 +19,7 @@ const getShows = async () => {
     token: runtime.credentials.apiKey,
   });
 
-  const authResponse = await fetch(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
+  const authResponse = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
@@ -35,7 +36,7 @@ const getShows = async () => {
   const token = authData?.user?.token;
 
   // Get shows
-  const showsResponse = await fetch(`${CAPTIVATE_API_BASE_URL}/users/${runtime.credentials.userId}/shows`, {
+  const showsResponse = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/users/${runtime.credentials.userId}/shows`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

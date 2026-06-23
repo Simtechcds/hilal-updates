@@ -83,6 +83,7 @@ export function useSourceMonitor({
   const hasAutoScannedRef = useRef(false);
   const hasAutoScannedExistingRef = useRef(false);
   const scanInFlightRef = useRef(false);
+  const existingScanInFlightRef = useRef(false);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -558,8 +559,12 @@ export function useSourceMonitor({
   };
 
   const scanExistingAudios = useCallback(async ({ showToast = true }: { showToast?: boolean } = {}) => {
+    if (existingScanInFlightRef.current) {
+      return;
+    }
     const lookbackCount = Number(existingAudioLookback);
 
+    existingScanInFlightRef.current = true;
     try {
       setIsExistingAudioScanning(true);
       setExistingAudioScanNotice("Scanning configured CSV and RSS sources...");
@@ -592,6 +597,7 @@ export function useSourceMonitor({
         });
       }
     } finally {
+      existingScanInFlightRef.current = false;
       setIsExistingAudioScanning(false);
     }
   }, [existingAudioCsvEnabled, existingAudioCsvUrl, existingAudioFeeds, existingAudioLookback]);

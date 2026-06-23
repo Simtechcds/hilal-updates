@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import path from "node:path";
 import { resolveFromRoot } from "./captivate/shared.js";
 import { resolveCategoryThumbnailPath } from "./category-thumbnail.js";
 
@@ -18,7 +19,13 @@ export async function loadArtworkBuffer(thumbnailPath, { category, album } = {})
   }
 
   try {
-    const artworkPath = resolveFromRoot("public", resolvedPath.replace(/^\//, ""));
+    const publicRoot = resolveFromRoot("public");
+    const artworkPath = path.resolve(publicRoot, resolvedPath.replace(/^\//, ""));
+    const relative = path.relative(publicRoot, artworkPath);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+      console.warn("Refusing to load artwork outside the public directory:", resolvedPath);
+      return null;
+    }
     return await fs.readFile(artworkPath);
   } catch (error) {
     console.warn(

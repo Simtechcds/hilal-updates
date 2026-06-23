@@ -66,6 +66,11 @@ export const Header = ({
               size="icon"
               className="relative h-9 w-9 rounded-xl hover:bg-secondary/80"
               onClick={onNotificationsClick}
+              aria-label={
+                notificationCount > 0
+                  ? `Notifications, ${notificationCount} unread`
+                  : "Notifications"
+              }
             >
               <Bell className="h-4 w-4" />
               {notificationCount > 0 && (

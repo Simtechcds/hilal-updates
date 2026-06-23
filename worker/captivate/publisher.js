@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from "../http.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue } from "./shared.js";
 const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
 
@@ -78,7 +79,7 @@ const downloadAudioToTempFile = async (audioUrl) => {
     throw new Error("Audio URL is required for live Captivate publishing.");
   }
 
-  const response = await fetch(audioUrl);
+  const response = await fetchWithTimeout(audioUrl, {}, AUDIO_FETCH_TIMEOUT_MS);
   if (!response.ok || !response.body) {
     throw new Error(`Unable to download source audio (${response.status}).`);
   }
@@ -143,7 +144,7 @@ const authenticateCaptivate = async (credentials) => {
   formData.append("username", credentials.userId);
   formData.append("token", credentials.apiKey);
 
-  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
+  const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
     method: "POST",
     body: formData,
   });
@@ -158,7 +159,7 @@ const authenticateCaptivate = async (credentials) => {
 };
 
 const getCaptivateShows = async ({ credentials, token }) => {
-  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/users/${credentials.userId}/shows`, {
+  const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/users/${credentials.userId}/shows`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -176,13 +177,17 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
     path.basename(filePath),
   );
 
-  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
+  const response = await fetchWithTimeout(
+    `${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
     },
-    body: formData,
-  });
+    AUDIO_FETCH_TIMEOUT_MS,
+  );
   const data = await assertCaptivateResponse(response, "Captivate media upload failed");
 
   const mediaId = data?.media?.id;
@@ -215,7 +220,7 @@ const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) 
     formData.append("episode_art", payload.metadata.thumbnail);
   }
 
-  const response = await fetch(`${CAPTIVATE_API_BASE_URL}/episodes`, {
+  const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/episodes`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,

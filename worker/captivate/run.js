@@ -24,6 +24,23 @@ const jobPath = jobArg
   ? resolveFromRoot(jobArg.slice("--job=".length))
   : resolveFromRoot("data", "publish-jobs", "example-approved-audio.json");
 
+const redactPublishRequest = (request) => {
+  if (!request || typeof request !== "object") {
+    return request;
+  }
+  const { authentication, ...rest } = request;
+  if (!authentication) {
+    return rest;
+  }
+  return {
+    ...rest,
+    authentication: {
+      userId: authentication.userId,
+      apiKey: authentication.apiKey ? "[redacted]" : undefined,
+    },
+  };
+};
+
 const createResultPayload = ({ job, route, publishResult, config, jobFilePath }) => ({
   jobId: job.jobId,
   status: publishResult.mode === "live" ? "published" : "dry-run",
@@ -48,7 +65,7 @@ const createResultPayload = ({ job, route, publishResult, config, jobFilePath })
     genre: job.metadata.genre,
     thumbnail: route.artwork ?? job.metadata.thumbnail ?? config.artwork?.fallback,
   },
-  publishRequest: publishResult.request,
+  publishRequest: redactPublishRequest(publishResult.request),
   updatedAt: getTimestamp(),
 });
 

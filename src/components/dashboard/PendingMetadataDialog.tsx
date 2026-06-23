@@ -95,13 +95,13 @@ type MetadataGridProps = {
 export const MetadataGrid = ({ draft, className }: MetadataGridProps) => (
   <div className={cn("flex-1 min-w-0", className)}>
     {/* Row 1 */}
-    <div className="grid grid-cols-3 border-b border-border/30">
+    <div className="grid grid-cols-2 border-b border-border/30 sm:grid-cols-3">
       <MetaCell label="Speaker" value={draft.speaker} />
       <MetaCell label="Category" value={draft.category} />
       <MetaCell label="Album" value={draft.album} borderRight={false} />
     </div>
     {/* Row 2 */}
-    <div className="grid grid-cols-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3">
       <MetaCell label="Year" value={draft.year} />
       <MetaCell label="Genre" value={draft.genre} />
       <MetaCell label="Bitrate" value={draft.bitrate} borderRight={false} />
@@ -140,8 +140,8 @@ export const MetadataEditForm = ({
       />
     </div>
 
-    {/* Other fields — 3-column grid matching the view grid */}
-    <div className="grid grid-cols-3 gap-2">
+    {/* Other fields — responsive grid matching the view grid */}
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {(
         [
           { key: "speaker", label: "Speaker", placeholder: "Speaker name" },

@@ -26,13 +26,17 @@ export async function scanMegaDriveSource({
       // Rollup does not statically bundle server-only worker code into the client.
       const { scanMegaAccountFolders } = await import(/* @vite-ignore */ MEGA_SCAN_WORKER_MODULE);
       const authResult = await scanMegaAccountFolders({ limit: limit * activeFolderLinks.length }) as SourceScanSummary | null;
-      if (authResult) return createSourceScanSummary(authResult);
+      // Only short-circuit when the authenticated scan actually found files;
+      // an empty result (e.g. wrong year folder) should fall through to share URLs.
+      if (authResult && authResult.items.length > 0) return createSourceScanSummary(authResult);
     } else {
       // Browser: call the dedicated all-folders endpoint
       const response = await fetch(getApiUrl(`/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`));
       if (response.ok) {
         const payload = (await response.json()) as { ok: boolean; summary?: SourceScanSummary };
-        if (payload.ok && payload.summary) return createSourceScanSummary(payload.summary);
+        if (payload.ok && payload.summary && payload.summary.items.length > 0) {
+          return createSourceScanSummary(payload.summary);
+        }
       }
     }
   } catch {
