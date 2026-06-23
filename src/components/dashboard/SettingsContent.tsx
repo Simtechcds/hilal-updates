@@ -10,12 +10,10 @@ import { getApiUrl } from "@/lib/api-client";
 import { getPublishWorkerErrorMessage, LOCAL_PUBLISH_WORKER_MESSAGE, readJsonSafely } from "@/lib/publish-worker";
 import {
   defaultCloudDriveConfig,
-  defaultPodcastFeedConfig,
   PUBLISH_CONFIG_STORAGE_KEYS,
   persistStoredPublishConfig,
   readStoredPublishConfig,
   type CloudDriveConfig,
-  type PodcastFeedConfig,
 } from "@/lib/publish-config";
 import {
   defaultPublishDestinationSettings,
@@ -25,6 +23,7 @@ import {
 } from "@/lib/publish-destinations";
 import type { LucideIcon } from "lucide-react";
 import { resetWorkspace } from "@/lib/reset-workspace";
+import { CAPTIVATE_PROGRAMME_FEED_COUNT, CAPTIVATE_PROGRAMME_FEEDS } from "@/lib/captivate-feeds";
 
 type TestState = {
   status: "idle" | "success" | "error";
@@ -68,18 +67,29 @@ type ConfigurationBlockProps = {
   summary: SummaryItem[];
   testState: TestState;
   children: React.ReactNode;
+  afterSummary?: React.ReactNode;
   onSave: () => void;
   onTest: () => void;
 };
 
-const isValidHttpUrl = (value: string) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-};
+const CaptivateProgrammeList = () => (
+  <div className="mt-3 border-t border-border/20 pt-3">
+    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      Configured programmes (read-only)
+    </p>
+    <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">
+      {CAPTIVATE_PROGRAMME_FEEDS.map((feed) => (
+        <li
+          key={feed.url}
+          className="flex flex-col gap-0.5 rounded-lg border border-slate-300/50 bg-slate-200/40 px-3 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
+        >
+          <span className="font-semibold text-slate-700 shrink-0">{feed.label}</span>
+          <span className="truncate text-slate-500 font-medium">{feed.url.replace("https://", "")}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
 
 const testStateStyles: Record<TestState["status"], string> = {
   idle: "border-orange-600/30 bg-orange-600/10 text-orange-700",
@@ -162,6 +172,7 @@ const ConfigurationBlock = ({
   summary,
   testState,
   children,
+  afterSummary,
   onSave,
   onTest,
 }: ConfigurationBlockProps) => (
@@ -200,6 +211,7 @@ const ConfigurationBlock = ({
           </div>
         ))}
       </div>
+      {afterSummary}
     </div>
 
     {/* Test State + Actions */}
@@ -231,7 +243,6 @@ const ConfigurationBlock = ({
 
 export const SettingsContent = () => {
   const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
-  const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
   const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
     defaultPublishDestinationSettings,
   );
@@ -239,7 +250,7 @@ export const SettingsContent = () => {
     createIdleTestState("Add your drive details, then run a test."),
   );
   const [podcastFeedTestState, setPodcastFeedTestState] = useState<TestState>(
-    createIdleTestState("Add your feed details, then run a test."),
+    createIdleTestState("Add Captivate credentials to .env, then run Test."),
   );
   const [podcastRuntime, setPodcastRuntime] = useState<PodcastRuntimeState>({
     credentialsConfigured: false,
@@ -257,7 +268,6 @@ export const SettingsContent = () => {
 
   useEffect(() => {
     setCloudDriveConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig));
-    setPodcastFeedConfig(readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig));
     setPublishDestinations(readPublishDestinationSettings());
 
     fetch(getApiUrl("/api/publish-runtime"))
@@ -321,15 +331,22 @@ export const SettingsContent = () => {
 
   const podcastFeedSummary = useMemo<SummaryItem[]>(
     () => [
-      { label: "Provider", value: podcastFeedConfig.provider || "Not set" },
-      { label: "Feed URL", value: podcastFeedConfig.feedUrl || "Not set" },
-      { label: "Author", value: podcastFeedConfig.author || "Not set" },
       { label: "Server Credentials", value: podcastRuntime.credentialsConfigured ? "Configured" : "Missing" },
-      { label: "API Access", value: podcastRuntime.credentialsValidated ? "Verified" : "Not verified" },
-      { label: "API Mode", value: podcastRuntime.livePublishReady ? "Live ready" : "Dry-run fallback" },
+      {
+        label: "API Access",
+        value: podcastRuntime.credentialsValidated
+          ? podcastRuntime.showCount
+            ? `Verified (${podcastRuntime.showCount} show${podcastRuntime.showCount === 1 ? "" : "s"})`
+            : "Verified"
+          : "Not verified",
+      },
       { label: "Publishing", value: publishDestinations.podcastEnabled ? "Enabled" : "Disabled" },
+      {
+        label: "Programmes",
+        value: `${CAPTIVATE_PROGRAMME_FEED_COUNT} configured`,
+      },
     ],
-    [podcastFeedConfig, podcastRuntime, publishDestinations.podcastEnabled],
+    [podcastRuntime, publishDestinations.podcastEnabled],
   );
   const podcastRuntimeBadge = useMemo(
     () => getPodcastRuntimeBadge(podcastRuntime),
@@ -349,15 +366,14 @@ export const SettingsContent = () => {
   };
 
   const savePodcastFeedConfig = () => {
-    persistStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, podcastFeedConfig);
     persistPublishDestinationSettings(publishDestinations);
     setPodcastFeedTestState({
       status: "success",
       message: publishDestinations.podcastEnabled
-        ? "Podcast feed settings saved and publishing is enabled."
-        : "Podcast feed settings saved locally. Publishing is disabled.",
+        ? "Captivate publishing is enabled."
+        : "Captivate publishing is disabled.",
     });
-    toast.success("Podcast Feed configuration saved");
+    toast.success("Captivate settings saved");
   };
 
   const testCloudDriveConfig = async () => {
@@ -427,21 +443,6 @@ export const SettingsContent = () => {
   };
 
   const testPodcastFeedConfig = async () => {
-    const hasRequiredValues =
-      podcastFeedConfig.provider.trim().length > 0 &&
-      isValidHttpUrl(podcastFeedConfig.feedUrl) &&
-      isValidHttpUrl(podcastFeedConfig.websiteUrl) &&
-      podcastFeedConfig.author.trim().length > 0;
-
-    if (!hasRequiredValues) {
-      setPodcastFeedTestState({
-        status: "error",
-        message: "Add provider, feed URL, website URL, and author before testing.",
-      });
-      toast.error("Podcast Feed test failed");
-      return;
-    }
-
     if (!podcastRuntime.credentialsConfigured) {
       setPodcastFeedTestState({
         status: "error",
@@ -556,16 +557,17 @@ export const SettingsContent = () => {
         </ConfigurationBlock>
 
         <ConfigurationBlock
-          title="Podcast Feed"
-          subtitle="Store your Captivate publishing details and validate the destination setup."
+          title="Captivate"
+          subtitle="Credentials load from .env. Feed routing is configured server-side per programme."
           icon={Rss}
-          statusLabel={podcastFeedConfig.provider || "Feed"}
+          statusLabel="Captivate"
           enabled={publishDestinations.podcastEnabled}
-          enabledLabel="Podcast On"
+          enabledLabel="Captivate On"
           onEnabledChange={(enabled) =>
             setPublishDestinations((current) => ({ ...current, podcastEnabled: enabled }))
           }
           summary={podcastFeedSummary}
+          afterSummary={<CaptivateProgrammeList />}
           testState={podcastFeedTestState}
           onSave={savePodcastFeedConfig}
           onTest={testPodcastFeedConfig}
@@ -578,32 +580,10 @@ export const SettingsContent = () => {
               {podcastRuntime.validationMessage || "Run Test to verify whether Captivate can publish live."}
             </span>
           </div>
-          <ConfigField
-            label="Provider"
-            value={podcastFeedConfig.provider}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, provider: value }))}
-            placeholder="Captivate"
-          />
-          <ConfigField
-            label="Feed URL"
-            value={podcastFeedConfig.feedUrl}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, feedUrl: value }))}
-            placeholder="https://example.com/feed"
-          />
-          <ConfigField
-            label="Website URL"
-            value={podcastFeedConfig.websiteUrl}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, websiteUrl: value }))}
-            placeholder="https://example.com"
-          />
-          <ConfigField
-            label="Author / Publisher"
-            value={podcastFeedConfig.author}
-            onChange={(value) => setPodcastFeedConfig(current => ({ ...current, author: value }))}
-            placeholder="Masjid Al Hilal"
-          />
           <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
-            Credentials load from server env: <span className="font-bold">{podcastRuntime.credentialEnvKeys.userIdEnv}</span> and <span className="font-bold">{podcastRuntime.credentialEnvKeys.apiKeyEnv}</span>. This keeps secrets out of the browser.
+            Add <span className="font-bold">{podcastRuntime.credentialEnvKeys.userIdEnv}</span> and{" "}
+            <span className="font-bold">{podcastRuntime.credentialEnvKeys.apiKeyEnv}</span> to .env. Programme feeds
+            (Morning Program, Jumuah, Ramadaan, etc.) route automatically from server config — no per-show setup here.
           </div>
         </ConfigurationBlock>
 
