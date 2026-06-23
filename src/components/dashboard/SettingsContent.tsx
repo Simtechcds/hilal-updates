@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle, Eye, EyeOff, HardDrive, Rss, Save, TestTube2 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
@@ -353,6 +354,47 @@ export const SettingsContent = () => {
     [podcastRuntime],
   );
 
+  const captivateCredentialBanner = useMemo(() => {
+    const { userIdEnv, apiKeyEnv } = podcastRuntime.credentialEnvKeys;
+
+    if (!podcastRuntime.credentialsConfigured) {
+      return {
+        className: "border-blue-300/60 bg-blue-100/50 text-blue-700",
+        message: (
+          <>
+            Add <span className="font-bold">{userIdEnv}</span> and <span className="font-bold">{apiKeyEnv}</span> to
+            .env, then run Test.
+          </>
+        ),
+      };
+    }
+
+    if (podcastRuntime.credentialsValidated) {
+      return {
+        className: "border-green-700/30 bg-green-700/10 text-green-800",
+        message: podcastRuntime.validationMessage || (
+          <>
+            ✓ Captivate credentials verified
+            {podcastRuntime.showCount
+              ? ` — ${podcastRuntime.showCount} show${podcastRuntime.showCount === 1 ? "" : "s"} on account`
+              : ""}
+            . Episodes route to the matching programme below.
+          </>
+        ),
+      };
+    }
+
+    return {
+      className: "border-blue-300/60 bg-blue-100/50 text-blue-700",
+      message: (
+        <>
+          ✓ <span className="font-bold">{userIdEnv}</span> and <span className="font-bold">{apiKeyEnv}</span> found in
+          .env — run Test to verify API access.
+        </>
+      ),
+    };
+  }, [podcastRuntime]);
+
   const saveCloudDriveConfig = () => {
     persistStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, cloudDriveConfig);
     persistPublishDestinationSettings(publishDestinations);
@@ -512,7 +554,25 @@ export const SettingsContent = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Tabs defaultValue="cloud-drive" className="space-y-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl border border-border/50 bg-background/85 p-1.5 shadow-sm backdrop-blur-md">
+          <TabsTrigger
+            value="cloud-drive"
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          >
+            <HardDrive className="h-4 w-4" />
+            Cloud Drive
+          </TabsTrigger>
+          <TabsTrigger
+            value="captivate"
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          >
+            <Rss className="h-4 w-4" />
+            Captivate
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="cloud-drive" className="mt-0">
         <ConfigurationBlock
           title="Cloud Drive"
           subtitle="Archive processed files to your cloud storage destination."
@@ -555,10 +615,12 @@ export const SettingsContent = () => {
             fullWidth
           />
         </ConfigurationBlock>
+        </TabsContent>
 
+        <TabsContent value="captivate" className="mt-0">
         <ConfigurationBlock
           title="Captivate"
-          subtitle="Credentials load from .env. Feed routing is configured server-side per programme."
+          subtitle="Add API credentials to .env and run Test. Programme feeds are listed below."
           icon={Rss}
           statusLabel="Captivate"
           enabled={publishDestinations.podcastEnabled}
@@ -572,22 +634,22 @@ export const SettingsContent = () => {
           onSave={savePodcastFeedConfig}
           onTest={testPodcastFeedConfig}
         >
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-full border border-slate-300/60 bg-slate-200/50 px-4 py-2">
+          <div
+            className={cn(
+              "sm:col-span-2 flex flex-wrap items-center gap-2 rounded-full border px-4 py-2 text-[11px] font-medium",
+              captivateCredentialBanner.className,
+            )}
+          >
             <span className={cn("inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold", podcastRuntimeBadge.className)}>
               {podcastRuntimeBadge.label}
             </span>
-            <span className="text-[11px] text-slate-600 font-medium">
-              {podcastRuntime.validationMessage || "Run Test to verify whether Captivate can publish live."}
-            </span>
-          </div>
-          <div className="sm:col-span-2 rounded-full border border-blue-300/60 bg-blue-100/50 px-4 py-2 text-[11px] text-blue-700 font-medium">
-            Add <span className="font-bold">{podcastRuntime.credentialEnvKeys.userIdEnv}</span> and{" "}
-            <span className="font-bold">{podcastRuntime.credentialEnvKeys.apiKeyEnv}</span> to .env. Programme feeds
-            (Morning Program, Jumuah, Ramadaan, etc.) route automatically from server config — no per-show setup here.
+            <span>{captivateCredentialBanner.message}</span>
           </div>
         </ConfigurationBlock>
+        </TabsContent>
+      </Tabs>
 
-        <div className={cn("rounded-3xl border-2 border-red-500/25 bg-red-500/5 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+        <div className={cn("mt-4 rounded-3xl border-2 border-red-500/25 bg-red-500/5 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h3 className="font-semibold text-foreground">Reset workspace</h3>
@@ -620,7 +682,6 @@ export const SettingsContent = () => {
             </Button>
           </div>
         </div>
-      </div>
     </div>
   );
 };
