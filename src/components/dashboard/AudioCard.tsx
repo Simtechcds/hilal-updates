@@ -146,7 +146,7 @@ export const AudioCard = ({
             )}
           >
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
-              Needs metadata
+              Needs Metadata
             </span>
           </div>
 

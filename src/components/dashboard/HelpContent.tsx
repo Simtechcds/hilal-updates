@@ -13,7 +13,7 @@ const helpSections = [
     items: [
       "Dashboard gives a quick overview of queue counts, automation status, and overall health.",
       "Audio Sources is where scans happen for Masjid Site, MEGA, Mixlr, and Live Masjid.",
-      "Needs metadata holds recordings that still need title, speaker, or category before approval.",
+      "Tagging holds recordings that still need title, speaker, or category before approval.",
       "Approve is for final checks and publishing to Dropbox and Captivate.",
     ],
   },
@@ -34,7 +34,7 @@ const helpSections = [
     tone: "text-warning bg-warning/10",
     items: [
       "Select New audio in Audio Sources and click Send to process to queue it immediately when metadata parses cleanly.",
-      "Items with missing title, speaker, or category land in Needs metadata until you fix and send them to Approve.",
+      "Items with missing title, speaker, or category land in Tagging until you fix and send them to Approve.",
       "Approve is where admins confirm final title, speaker, album, bitrate, and release metadata before publishing.",
       "Turn on Auto-approve in Automation to publish complete items without opening Approve.",
     ],
@@ -78,7 +78,7 @@ const quickChecks = [
   "If a source card says Snapshot, the browser is showing safe fallback data and not a live backend scan.",
   "If a source card says No new audio, the latest scan did not produce unseen files for that source.",
   "If a source card says Scan error, check Notifications and then retry the scan.",
-  "If users cannot find an audio file, check Source Monitoring, then Needs metadata, then Approve, then Published.",
+  "If users cannot find an audio file, check Source Monitoring, then Tagging, then Approve, then Published.",
 ];
 
 export const HelpContent = () => {

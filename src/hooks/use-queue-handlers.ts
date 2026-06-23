@@ -170,14 +170,14 @@ export const useQueueHandlers = ({
       }
 
       if (pendingCount > 0) {
-        toast.info("Needs metadata", {
+        toast.info("Tagging", {
           description: `${pendingCount} recording${pendingCount === 1 ? "" : "s"} need title, speaker, or category before processing.`,
         });
         recordActivity({
           category: "queue",
           level: "warning",
           title: "Metadata required",
-          message: `${pendingCount} ${pluralize(pendingCount, "recording")} moved to Needs Metadata.`,
+          message: `${pendingCount} ${pluralize(pendingCount, "recording")} moved to Tagging.`,
           notify: true,
           notificationCategory: "review",
           notificationTitle: "Approve queue needs attention",

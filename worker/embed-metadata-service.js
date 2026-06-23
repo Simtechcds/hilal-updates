@@ -78,14 +78,16 @@ export async function embedMetadataIntoAudio(audioBuffer, metadata, artworkBuffe
       throw new Error("Audio file is empty or too small to tag.");
     }
 
-    const success = NodeID3.write(tags, audioBuffer);
-    
-    if (!success) {
-      throw new Error('Failed to write ID3 tags to audio file');
+    const taggedAudioBuffer = NodeID3.write(tags, audioBuffer);
+
+    if (!Buffer.isBuffer(taggedAudioBuffer)) {
+      throw taggedAudioBuffer instanceof Error
+        ? taggedAudioBuffer
+        : new Error("Failed to write ID3 tags to audio file");
     }
 
     return {
-      audioBuffer,
+      audioBuffer: taggedAudioBuffer,
       bitrate: detectedBitrate,
     };
   } catch (error) {

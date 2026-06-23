@@ -30,7 +30,7 @@ interface DashboardViewProps {
 // ─── Pipeline stage config ────────────────────────────────────────────────────
 
 const PIPELINE_STAGES = [
-  { key: "pending",    label: "Needs metadata", dot: "bg-amber-500",  text: "text-amber-600",  tab: "pending" },
+  { key: "pending",    label: "Tagging", dot: "bg-amber-500",  text: "text-amber-600",  tab: "pending" },
   { key: "review",     label: "Approve",        dot: "bg-pink-500",   text: "text-pink-600",   tab: "review" },
   { key: "published",  label: "Published",      dot: "bg-green-600",  text: "text-green-700",  tab: "published" },
   { key: "dropbox",    label: "Dropbox",        dot: "bg-blue-600",   text: "text-blue-700",   tab: "published" },

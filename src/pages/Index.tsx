@@ -178,7 +178,7 @@ const Index = () => {
       {
         key: "pending",
         visible: showPending && pendingItems.length > 0,
-        title: `Needs Metadata (${pendingItems.length})`,
+        title: `Tagging (${pendingItems.length})`,
         items: pendingItems,
       },
     ],
