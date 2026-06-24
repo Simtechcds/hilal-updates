@@ -1,5 +1,10 @@
 import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from "./http.js";
-import { fetchMegaAudioBuffer, parseMegaFileUrl } from "./mega-shared-utils.js";
+import {
+  fetchMegaAudioBuffer,
+  fetchMegaFromPublicLink,
+  isMegaPublicFileUrl,
+  parseMegaFileUrl,
+} from "./mega-shared-utils.js";
 
 const isLikelyMp3Buffer = (buffer) => {
   if (!buffer || buffer.length < 256) {
@@ -13,6 +18,37 @@ const isLikelyMp3Buffer = (buffer) => {
   return buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0;
 };
 
+const describeUnexpectedDownload = (buffer, contentType) => {
+  const trimmed = buffer.slice(0, 64).toString("utf8").replace(/\s+/g, " ").trim();
+
+  if (trimmed.startsWith("<!") || trimmed.toLowerCase().startsWith("<html")) {
+    return "Server returned an HTML page instead of audio (link may be blocked or expired).";
+  }
+
+  if (contentType && !contentType.includes("audio") && !contentType.includes("octet-stream")) {
+    return `Server returned ${contentType} instead of audio.`;
+  }
+
+  return "Downloaded file does not look like a valid MP3.";
+};
+
+const buildHttpFetchHeaders = (url) => {
+  const headers = {
+    "User-Agent": "hilal-updates-audio-fetch/1.0",
+    Accept: "audio/mpeg,audio/*,*/*",
+  };
+
+  if (/alhilal\.co\.za/i.test(url)) {
+    headers.Referer = "https://alhilal.co.za/";
+  }
+
+  if (/livemasjid\.com|cdn\.livemasjid\.com/i.test(url)) {
+    headers.Referer = "https://www.livemasjid.com/";
+  }
+
+  return headers;
+};
+
 const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
   onProgress?.({
     step: "extract",
@@ -24,10 +60,7 @@ const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
   const response = await fetchWithTimeout(
     url,
     {
-      headers: {
-        "User-Agent": "hilal-updates-audio-fetch/1.0",
-        Accept: "audio/mpeg,audio/*,*/*",
-      },
+      headers: buildHttpFetchHeaders(url),
       redirect: "follow",
     },
     AUDIO_FETCH_TIMEOUT_MS,
@@ -37,10 +70,11 @@ const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
     throw new Error(`Failed to download audio (HTTP ${response.status}).`);
   }
 
+  const contentType = response.headers.get("content-type") ?? "";
   const buffer = Buffer.from(await response.arrayBuffer());
 
   if (!isLikelyMp3Buffer(buffer)) {
-    throw new Error("Downloaded file does not look like a valid MP3.");
+    throw new Error(describeUnexpectedDownload(buffer, contentType));
   }
 
   onProgress?.({
@@ -60,6 +94,10 @@ export const fetchRemoteAudioBuffer = async (url, { onProgress } = {}) => {
 
   if (parseMegaFileUrl(url)) {
     return fetchMegaAudioBuffer(url, { onProgress });
+  }
+
+  if (isMegaPublicFileUrl(url)) {
+    return fetchMegaFromPublicLink(url, { onProgress });
   }
 
   return fetchHttpAudioBuffer(url, { onProgress });

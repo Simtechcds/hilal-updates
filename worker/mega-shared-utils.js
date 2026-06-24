@@ -36,16 +36,29 @@ export const parseMegaFileUrl = (url) => {
     return null;
   }
 
-  const match = url.match(/mega\.nz\/file\/([^,#]+),([^#/?]+)#([^/?#]+)/i);
-  if (!match) {
-    return null;
+  const commaFormat = url.match(/mega\.nz\/file\/([^,#]+),([^#/?]+)#([^/?#]+)/i);
+  if (commaFormat) {
+    return {
+      folderId: commaFormat[1],
+      fileId: commaFormat[2],
+      fileKey: commaFormat[3],
+    };
   }
 
-  return {
-    folderId: match[1],
-    fileId: match[2],
-    fileKey: match[3],
-  };
+  return null;
+};
+
+/** Public MEGA file links from megajs file.link() — /file/ID#KEY or #!ID!KEY */
+export const isMegaPublicFileUrl = (url) => {
+  if (!url || typeof url !== "string") {
+    return false;
+  }
+
+  if (parseMegaFileUrl(url)) {
+    return true;
+  }
+
+  return /mega\.nz\/file\/[^#/?]+#/i.test(url) || /mega\.nz\/#!/i.test(url);
 };
 
 const findFolderShareUrl = (folderId) =>
@@ -169,6 +182,32 @@ export const fetchMegaAudioBuffer = async (url, { onProgress } = {}) => {
   });
 
   const buffer = await fileNode.downloadBuffer();
+
+  if (!buffer || buffer.length < 256) {
+    throw new Error("MEGA download returned an empty audio file.");
+  }
+
+  onProgress?.({
+    step: "extract",
+    status: "done",
+    message: `Extracted ${Math.round(buffer.length / 1024 / 1024)} MB from MEGA.`,
+    percent: 40,
+  });
+
+  return buffer;
+};
+
+export const fetchMegaFromPublicLink = async (url, { onProgress } = {}) => {
+  onProgress?.({
+    step: "extract",
+    status: "active",
+    message: "Downloading audio from MEGA link…",
+    percent: 18,
+  });
+
+  const file = File.fromURL(url);
+  await file.loadAttributes();
+  const buffer = await file.downloadBuffer();
 
   if (!buffer || buffer.length < 256) {
     throw new Error("MEGA download returned an empty audio file.");

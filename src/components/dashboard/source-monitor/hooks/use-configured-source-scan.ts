@@ -3,23 +3,28 @@ import { toast } from "@/components/ui/sonner";
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
+import {
+  persistSourceScanCache,
+  readCachedSourceScanMeta,
+  readCachedSourceScanResults,
+} from "@/lib/source-scan-cache";
 import { runConfiguredSourceScan } from "../scan-actions";
 
 type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };
 
-/** Survives component remounts (e.g. HMR, tab unmount) so we don't auto-scan in a loop. */
+/** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
 let hasPerformedInitialSourceScan = false;
 
 export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}) => {
   const scanInFlightRef = useRef(false);
   const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
-  const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
+  const [scanResults, setScanResults] = useState<SourceScanSummary[]>(() => readCachedSourceScanResults());
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanNotice, setScanNotice] = useState<string | null>(null);
-  const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
+  const [scanNotice, setScanNotice] = useState<string | null>(() => readCachedSourceScanMeta().scanNotice);
+  const [lastScanLabel, setLastScanLabel] = useState<string | null>(() => readCachedSourceScanMeta().lastScanLabel);
   const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
   const [editingMegaLinks, setEditingMegaLinks] = useState(false);
 
@@ -49,9 +54,16 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       const { results, completedAt, loadedItems } = await runConfiguredSourceScan({
         megaFolderLinks: megaFolderLinksRef.current,
       });
+      const completedNotice = `Scan completed at ${completedAt}`;
+
       setScanResults(results);
       setLastScanLabel(completedAt);
-      setScanNotice(`Scan completed at ${completedAt}`);
+      setScanNotice(completedNotice);
+      persistSourceScanCache({
+        results,
+        lastScanLabel: completedAt,
+        scanNotice: completedNotice,
+      });
 
       if (loadedItems === 0) {
         const sourceHints = results
@@ -89,6 +101,11 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
     }
 
     hasPerformedInitialSourceScan = true;
+
+    if (readCachedSourceScanResults().length > 0) {
+      return;
+    }
+
     void runScanRef.current();
   }, []);
 
