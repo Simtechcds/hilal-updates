@@ -224,6 +224,21 @@ const Index = () => {
     getActions: getReviewShortcutActions,
   });
 
+  useEffect(() => {
+    if (!showReview || reviewItems.length === 0) {
+      return;
+    }
+
+    const item = reviewItems[focusedReviewIndex];
+    if (!item) {
+      return;
+    }
+
+    document
+      .getElementById(`review-card-${String(item.id ?? item.title)}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [focusedReviewIndex, reviewItems, showReview]);
+
   return (
     <div className="min-h-screen relative">
       {/* Background Image */}
@@ -450,37 +465,43 @@ const Index = () => {
                     <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
                   </p>
                 </div>
-                {reviewItems.map((item, index) => (
-                  <ReviewCard
-                    key={String(item.id ?? item.title)}
-                    {...item}
-                    focused={index === focusedReviewIndex}
-                    publishDestinations={publishDestinations}
-                    onToggleDestination={handleTogglePublishDestination}
-                    onPrepareAudio={handlePrepareAudio}
-                    onPublishPrepared={handlePublishPrepared}
-                    onBindShortcutActions={(actions) => {
-                      const key = String(item.id ?? item.title);
-                      if (actions) {
-                        reviewShortcutActionsRef.current.set(key, actions);
-                      } else {
-                        reviewShortcutActionsRef.current.delete(key);
-                      }
-                    }}
-                    onMetadataChange={(reviewId, metadata) => {
-                      setReviewItems((prev) =>
-                        prev.map((it) =>
-                          String(it.id ?? it.title) === String(reviewId)
-                            ? reviewQueueItemFromDraft(it, metadata)
-                            : it,
-                        ),
-                      );
-                    }}
-                    onReject={(id) => {
-                      setReviewItems((prev) => prev.filter((it) => String(it.id ?? it.title) !== String(id)));
-                    }}
-                  />
-                ))}
+                {reviewItems.map((item, index) => {
+                  const reviewCardId = String(item.id ?? item.title);
+
+                  return (
+                    <div key={reviewCardId} id={`review-card-${reviewCardId}`}>
+                      <ReviewCard
+                        {...item}
+                        focused={index === focusedReviewIndex}
+                        publishDestinations={publishDestinations}
+                        onToggleDestination={handleTogglePublishDestination}
+                        onPrepareAudio={handlePrepareAudio}
+                        onPublishPrepared={handlePublishPrepared}
+                        onBindShortcutActions={(actions) => {
+                          if (actions) {
+                            reviewShortcutActionsRef.current.set(reviewCardId, actions);
+                          } else {
+                            reviewShortcutActionsRef.current.delete(reviewCardId);
+                          }
+                        }}
+                        onMetadataChange={(reviewId, metadata) => {
+                          setReviewItems((prev) =>
+                            prev.map((it) =>
+                              String(it.id ?? it.title) === String(reviewId)
+                                ? reviewQueueItemFromDraft(it, metadata)
+                                : it,
+                            ),
+                          );
+                        }}
+                        onReject={(id) => {
+                          setReviewItems((prev) =>
+                            prev.filter((it) => String(it.id ?? it.title) !== String(id)),
+                          );
+                        }}
+                      />
+                    </div>
+                  );
+                })}
               </section>
             )}
           </div>

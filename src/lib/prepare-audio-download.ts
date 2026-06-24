@@ -8,6 +8,8 @@ export type PipelineProgressEvent = {
 };
 
 const BINARY_MARKER = new TextEncoder().encode("BINARY:\n");
+const BINARY_MARKER_TEXT = "BINARY:\n";
+const MAX_PENDING_PROGRESS_BYTES = 64 * 1024;
 
 const parseProgressLine = (line: string): PipelineProgressEvent | null => {
   if (!line.startsWith("PROGRESS:")) {
@@ -34,28 +36,14 @@ const concatUint8Arrays = (chunks: Uint8Array[]) => {
   return merged;
 };
 
-const findSubarray = (haystack: Uint8Array, needle: Uint8Array) => {
-  if (needle.length === 0 || haystack.length < needle.length) {
-    return -1;
-  }
-
-  for (let index = 0; index <= haystack.length - needle.length; index += 1) {
-    let matched = true;
-
-    for (let offset = 0; offset < needle.length; offset += 1) {
-      if (haystack[index + offset] !== needle[offset]) {
-        matched = false;
-        break;
-      }
-    }
-
-    if (matched) {
-      return index;
-    }
-  }
-
-  return -1;
+const findBinaryMarkerIndex = (haystack: Uint8Array) => {
+  const text = new TextDecoder().decode(haystack);
+  const index = text.indexOf(BINARY_MARKER_TEXT);
+  return index >= 0 ? index : -1;
 };
+
+const pendingProgressByteLength = (chunks: Uint8Array[]) =>
+  chunks.reduce((sum, chunk) => sum + chunk.length, 0);
 
 const parseProgressText = (
   text: string,
@@ -157,8 +145,13 @@ export const downloadPreparedAudio = async ({
     }
 
     pendingProgressChunks.push(value);
+
+    if (pendingProgressByteLength(pendingProgressChunks) > MAX_PENDING_PROGRESS_BYTES) {
+      throw new Error("Audio preparation stream did not reach download data in time.");
+    }
+
     const combined = concatUint8Arrays(pendingProgressChunks);
-    const markerIndex = findSubarray(combined, BINARY_MARKER);
+    const markerIndex = findBinaryMarkerIndex(combined);
 
     if (markerIndex >= 0) {
       const progressText = progressDecoder.decode(combined.subarray(0, markerIndex));
