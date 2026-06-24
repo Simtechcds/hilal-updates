@@ -1,4 +1,7 @@
-const configuredApiBaseUrl = (import.meta.env.VITE_PUBLISH_API_BASE_URL as string | undefined)?.trim();
+const viteEnv =
+  typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : undefined;
+
+const configuredApiBaseUrl = (viteEnv?.VITE_PUBLISH_API_BASE_URL as string | undefined)?.trim();
 
 export const getApiUrl = (path: string) => {
   if (!path.startsWith("/")) {
@@ -22,7 +25,7 @@ export const getProxiedAudioUrl = (audioUrl?: string) => {
         return audioUrl;
       }
     } catch (error) {
-      if (import.meta.env.DEV) {
+      if (viteEnv?.DEV) {
         console.warn("[getProxiedAudioUrl] Invalid URL, using proxy:", audioUrl, error);
       }
     }

@@ -45,9 +45,21 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       setScanResults(results);
       setLastScanLabel(completedAt);
       setScanNotice(`Scan completed at ${completedAt}`);
-      toast.success("Audio sources scan completed", {
-        description: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${results.length} sources.`,
-      });
+
+      if (loadedItems === 0) {
+        const sourceHints = results
+          .map((result) => `${result.sourceName}: ${result.message}`)
+          .join(" · ");
+        toast.warning("Scan finished with no audio files", {
+          description:
+            sourceHints ||
+            "Run npm run dev and keep the terminal open so /api scan routes are available.",
+        });
+      } else {
+        toast.success("Audio sources scan completed", {
+          description: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${results.length} sources.`,
+        });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to scan audio sources.";
       setScanError(message);

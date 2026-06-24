@@ -100,8 +100,27 @@ export async function scanMasjidSiteSource({
       if (response.ok && payload.ok && payload.summary) {
         return payload.summary;
       }
-    } catch {
-      // Fall through to fallback
+
+      const apiError = payload.error?.trim();
+      if (apiError) {
+        throw new Error(apiError);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Live Masjid Site scan is unavailable because the server scan proxy could not be reached.";
+
+      return createSourceScanSummary({
+        sourceName: MASJID_SITE_SOURCE_CONFIG.name,
+        provider: "masjid-site",
+        scanUrl: MASJID_SITE_SCAN_URL,
+        scannedAt: new Date().toISOString(),
+        transport: "live",
+        status: "error",
+        message,
+        items: [],
+      });
     }
 
     return createSourceScanSummary({
@@ -111,7 +130,7 @@ export async function scanMasjidSiteSource({
       scannedAt: new Date().toISOString(),
       transport: "live",
       status: "error",
-      message: "Live Masjid Site scan is unavailable because the server scan proxy could not be reached.",
+      message: "Masjid Site scan returned no data. Run npm run dev so /api/scan-masjid-site is available.",
       items: [],
     });
   }
