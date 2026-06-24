@@ -1,11 +1,44 @@
-import { Bot, CheckCircle2, Clock3, ScanSearch } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bot, CheckCircle2, Clock, Clock3, ScanSearch } from "lucide-react";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import { GLASS_BORDER } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { getAutomationIndicators, getAutomationModeLabel, isAutomationActive } from "@/lib/automation-ui";
 
-export const AutomationStatusBar = ({ settings }: { settings: AutomationSettings }) => {
+type AutomationStatusBarProps = {
+  settings: AutomationSettings;
+  nextScanAt?: number | null;
+  scanPaused?: boolean;
+};
+
+export const AutomationStatusBar = ({
+  settings,
+  nextScanAt = null,
+  scanPaused = false,
+}: AutomationStatusBarProps) => {
   const automationActive = isAutomationActive(settings);
+  const isScanDisabled = settings.scanInterval === "disabled";
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (isScanDisabled || scanPaused || !nextScanAt) {
+      setCountdown(null);
+      return;
+    }
+
+    const tick = () => setCountdown(Math.max(0, nextScanAt - Date.now()));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [isScanDisabled, nextScanAt, scanPaused]);
+
+  const formatCountdown = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+  };
+
   const indicators = getAutomationIndicators(settings).map((indicator) => ({
     ...indicator,
     icon:
@@ -44,6 +77,17 @@ export const AutomationStatusBar = ({ settings }: { settings: AutomationSettings
           >
             Mode: {getAutomationModeLabel(settings)}
           </span>
+          {!isScanDisabled && !scanPaused && countdown !== null && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary">
+              <Clock className="h-3.5 w-3.5" />
+              Next scan: {formatCountdown(countdown)}
+            </span>
+          )}
+          {scanPaused && !isScanDisabled && (
+            <span className="inline-flex items-center rounded-full border border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
+              Scans paused
+            </span>
+          )}
           {indicators.map(({ icon: Icon, label, value, active }) => (
             <span
               key={label}

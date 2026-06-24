@@ -1,6 +1,6 @@
 import { Cloud, Globe, Radio, Wifi } from "lucide-react";
-import { MASJID_SITE_SOURCE_CONFIG } from "@/lib/audio-sources";
-import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
+import { MASJID_SITE_SOURCE_CONFIG } from "@/lib/audio-sources/index";
+import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import type { ExistingAudioFeed, LikelyLiveMasjidType } from "./types";
 
 export const iconMap = {

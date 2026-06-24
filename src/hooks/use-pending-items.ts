@@ -1,31 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AudioItem } from "@/types/dashboard";
+import { safeStorage } from "@/lib/safe-storage";
 
 export const PENDING_QUEUE_STORAGE_KEY = "hilal-pending-queue";
 
 const readPendingQueue = (): AudioItem[] => {
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  const storedValue = window.localStorage.getItem(PENDING_QUEUE_STORAGE_KEY);
-  if (!storedValue) {
-    return [];
-  }
-
-  try {
-    return JSON.parse(storedValue) as AudioItem[];
-  } catch {
-    return [];
-  }
+  return safeStorage.getJSON(PENDING_QUEUE_STORAGE_KEY, [] as AudioItem[]);
 };
 
 const persistPendingQueue = (items: AudioItem[]) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(PENDING_QUEUE_STORAGE_KEY, JSON.stringify(items));
+  safeStorage.setJSON(PENDING_QUEUE_STORAGE_KEY, items);
 };
 
 export const usePendingItems = () => {

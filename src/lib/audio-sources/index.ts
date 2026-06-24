@@ -1,4 +1,5 @@
 export type {
+  ExistingAudioMatchReason,
   LiveMasjidRecording,
   LiveMasjidScanResult,
   LiveMasjidSourceConfig,

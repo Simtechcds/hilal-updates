@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
-import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources";
+import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import {
   LIVE_MASJID_DAY_OPTIONS,
   MASJID_SITE_DAY_OPTIONS,

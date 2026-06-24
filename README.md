@@ -80,6 +80,18 @@ See `.env.example` for the full variable list.
 | `npm run lint` | ESLint |
 | `npm run publish:captivate` | CLI Captivate worker |
 
+### Dev-only scripts (`scripts/dev/`)
+
+One-off analysis utilities (not used in production):
+
+| Script | Purpose |
+|--------|---------|
+| `analyze-csv.mjs` | Inspect published CSV structure |
+| `probe-mega-dates.mjs` | Probe MEGA folder date patterns |
+| `list-ambiguous-dates.mjs` | List ambiguous date tokens from scans |
+
+`scripts/reset-workspace.mjs` clears local workspace data from the CLI.
+
 ## Stack
 
 Vite, React 18, TypeScript, Tailwind CSS, shadcn/ui (trimmed set), Sonner toasts.

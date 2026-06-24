@@ -1,4 +1,4 @@
-import type { SourceScanSummary } from "@/lib/audio-sources";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
 
 export type SourceScanSnapshot = {
   scanResults: SourceScanSummary[];

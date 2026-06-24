@@ -5,13 +5,11 @@ import { PENDING_QUEUE_STORAGE_KEY } from "@/hooks/use-pending-items";
 import { REVIEW_QUEUE_STORAGE_KEY, persistReviewQueue } from "@/lib/review-queue";
 import { getApiUrl } from "@/lib/api-client";
 
+import { safeStorage } from "@/lib/safe-storage";
+
 /** Clears pipeline queues, publish history, logs, and notifications in localStorage. */
 export const clearWorkspaceStorage = () => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(PENDING_QUEUE_STORAGE_KEY, JSON.stringify([]));
+  safeStorage.setJSON(PENDING_QUEUE_STORAGE_KEY, []);
   persistReviewQueue([]);
   persistPublishHistory([]);
   persistActivityLog([]);
@@ -27,7 +25,10 @@ export const resetWorkspace = async () => {
   }
 
   clearWorkspaceStorage();
-  window.location.reload();
+
+  if (typeof window !== "undefined") {
+    window.location.reload();
+  }
 };
 
 export const WORKSPACE_STORAGE_KEYS = [

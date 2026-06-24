@@ -1,3 +1,5 @@
+import { safeStorage } from "@/lib/safe-storage";
+
 export type CloudDriveConfig = {
   provider: string;
   shareUrl: string;
@@ -36,34 +38,21 @@ export const defaultPodcastFeedConfig: PodcastFeedConfig = {
 };
 
 export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T) => {
-  if (typeof window === "undefined") {
+  const parsed = safeStorage.getJSON(storageKey, null as Record<string, unknown> | null);
+  if (!parsed) {
     return fallbackValue;
   }
 
-  const storedValue = window.localStorage.getItem(storageKey);
-  if (!storedValue) {
-    return fallbackValue;
-  }
+  const fallbackEntries = Object.entries(fallbackValue as Record<string, unknown>);
 
-  try {
-    const parsed = JSON.parse(storedValue) as Record<string, unknown>;
-    const fallbackEntries = Object.entries(fallbackValue as Record<string, unknown>);
-
-    return Object.fromEntries(
-      fallbackEntries.map(([key, fallback]) => {
-        const stored = parsed[key];
-        return [key, stored === undefined || stored === null || stored === "" ? fallback : stored];
-      }),
-    ) as T;
-  } catch {
-    return fallbackValue;
-  }
+  return Object.fromEntries(
+    fallbackEntries.map(([key, fallback]) => {
+      const stored = parsed[key];
+      return [key, stored === undefined || stored === null || stored === "" ? fallback : stored];
+    }),
+  ) as T;
 };
 
 export const persistStoredPublishConfig = <T,>(storageKey: string, value: T) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(storageKey, JSON.stringify(value));
+  safeStorage.setJSON(storageKey, value);
 };

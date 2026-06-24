@@ -18,11 +18,37 @@
 
 import { readPublishHistory } from "@/lib/publish-history";
 import { readReviewQueue } from "@/lib/review-queue";
+import {
+  getSpeakerRegistryCache,
+  invalidateSpeakerRegistry,
+  setSpeakerRegistryCache,
+  SPEAKER_REGISTRY_EVENT,
+} from "@/lib/speaker-registry-cache";
+
+export { invalidateSpeakerRegistry, SPEAKER_REGISTRY_EVENT };
 
 // ─── Honorific prefixes ───────────────────────────────────────────────────────
 
-const HONORIFIC_PATTERN =
-  /\b(ml|moulana|maulana|mufti|molana|shaykh|sheikh|shaikh|hajee|haji|bhai|dr|imam|hafiz|qari)\b/i;
+const HONORIFICS = [
+  "ml",
+  "moulana",
+  "maulana",
+  "mufti",
+  "molana",
+  "shaykh",
+  "sheikh",
+  "shaikh",
+  "hajee",
+  "haji",
+  "bhai",
+  "dr",
+  "imam",
+  "hafiz",
+  "qari",
+] as const;
+
+const HONORIFIC_PATTERN = new RegExp(`\\b(${HONORIFICS.join("|")})\\b`, "i");
+const HONORIFIC_PREFIX_PATTERN = new RegExp(`^(${HONORIFICS.join("|")})\\s+`, "i");
 
 // ─── Bayaan anchor ────────────────────────────────────────────────────────────
 
@@ -80,11 +106,118 @@ export function extractSpeakerXtract(raw?: string): string | undefined {
 
 // ─── Registry ─────────────────────────────────────────────────────────────────
 
-type SpeakerRegistryEntry = {
+export type SpeakerRegistryEntry = {
   display: string;
   normalizedKey: string;
   count: number;
   lastUsedAt?: string;
+};
+
+const buildSpeakerRegistryUncached = (): SpeakerRegistryEntry[] => {
+  const map = new Map<string, SpeakerRegistryEntry>();
+
+  const addEntry = (display: string, publishedAt?: string) => {
+    const cleaned = normalizeSpeakerName(display);
+    if (!cleaned || cleaned.length < 2) return;
+
+    const key = registryKey(cleaned);
+    if (!key) return;
+
+    const existing = map.get(key);
+    if (existing) {
+      existing.count += 1;
+      if (publishedAt && (!existing.lastUsedAt || publishedAt > existing.lastUsedAt)) {
+        existing.lastUsedAt = publishedAt;
+        if (cleaned.length > existing.display.length) {
+          existing.display = cleaned;
+        }
+      }
+    } else {
+      map.set(key, { display: cleaned, normalizedKey: key, count: 1, lastUsedAt: publishedAt });
+    }
+  };
+
+  try {
+    const history = readPublishHistory();
+    for (const record of history) {
+      if (record.speaker) addEntry(record.speaker, record.publishedAt);
+    }
+  } catch {
+    // localStorage may not be available
+  }
+
+  try {
+    const queue = readReviewQueue();
+    for (const item of queue) {
+      if (item.artist) addEntry(item.artist);
+    }
+  } catch {
+    // localStorage may not be available
+  }
+
+  return Array.from(map.values());
+};
+
+/**
+ * Returns a cached speaker registry, rebuilt when publish history or the review queue changes.
+ */
+export const getSpeakerRegistry = (): SpeakerRegistryEntry[] => {
+  const cached = getSpeakerRegistryCache<SpeakerRegistryEntry>();
+  if (cached !== null) {
+    return cached;
+  }
+
+  const registry = buildSpeakerRegistryUncached();
+  setSpeakerRegistryCache(registry);
+  return registry;
+};
+
+/**
+ * Builds a speaker registry from publish history and the review queue
+ * so we can resolve new extractions to the canonical display form.
+ * Safe to call server-side (returns empty registry) or before localStorage exists.
+ */
+export function buildSpeakerRegistry(): SpeakerRegistryEntry[] {
+  return getSpeakerRegistry();
+}
+
+export const filterSpeakerSuggestions = (
+  registry: SpeakerRegistryEntry[],
+  query: string,
+  limit = 8,
+): SpeakerRegistryEntry[] => {
+  const normalized = query.trim().toLowerCase();
+
+  const sortEntries = (entries: SpeakerRegistryEntry[]) =>
+    [...entries].sort((a, b) => {
+      if (normalized) {
+        const aStarts = a.display.toLowerCase().startsWith(normalized) ? 1 : 0;
+        const bStarts = b.display.toLowerCase().startsWith(normalized) ? 1 : 0;
+        if (bStarts !== aStarts) {
+          return bStarts - aStarts;
+        }
+      }
+
+      if (b.count !== a.count) {
+        return b.count - a.count;
+      }
+
+      return a.display.localeCompare(b.display);
+    });
+
+  if (!normalized) {
+    return sortEntries(registry).slice(0, limit);
+  }
+
+  const queryKey = normalized.replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+  return sortEntries(
+    registry.filter(
+      (entry) =>
+        entry.display.toLowerCase().includes(normalized) ||
+        (queryKey.length > 0 && entry.normalizedKey.includes(queryKey)),
+    ),
+  ).slice(0, limit);
 };
 
 /**
@@ -94,7 +227,7 @@ type SpeakerRegistryEntry = {
 function registryKey(value: string): string {
   return value
     .toLowerCase()
-    .replace(/^(ml|moulana|maulana|mufti|molana|shaykh|sheikh|shaikh|hajee|haji|bhai|dr|imam|hafiz|qari)\s+/i, "")
+    .replace(HONORIFIC_PREFIX_PATTERN, "")
     .replace(/[-–—.]/g, " ")
     .replace(/[^a-z0-9 ]/g, "")
     .replace(/\s+/g, " ")
@@ -123,59 +256,6 @@ function keysMatch(a: string, b: string): boolean {
     shared >= 2 ||
     (shared >= 1 && (tokensA.length <= 2 || tokensB.length <= 2))
   );
-}
-
-/**
- * Builds a speaker registry from publish history and the review queue
- * so we can resolve new extractions to the canonical display form.
- * Safe to call server-side (returns empty registry) or before localStorage exists.
- */
-export function buildSpeakerRegistry(): SpeakerRegistryEntry[] {
-  const map = new Map<string, SpeakerRegistryEntry>();
-
-  const addEntry = (display: string, publishedAt?: string) => {
-    const cleaned = normalizeSpeakerName(display);
-    if (!cleaned || cleaned.length < 2) return;
-
-    const key = registryKey(cleaned);
-    if (!key) return;
-
-    const existing = map.get(key);
-    if (existing) {
-      existing.count += 1;
-      if (publishedAt && (!existing.lastUsedAt || publishedAt > existing.lastUsedAt)) {
-        existing.lastUsedAt = publishedAt;
-        // prefer the longer/more complete display form
-        if (cleaned.length > existing.display.length) {
-          existing.display = cleaned;
-        }
-      }
-    } else {
-      map.set(key, { display: cleaned, normalizedKey: key, count: 1, lastUsedAt: publishedAt });
-    }
-  };
-
-  // 1. Publish history — most reliable source (manually confirmed names)
-  try {
-    const history = readPublishHistory();
-    for (const record of history) {
-      if (record.speaker) addEntry(record.speaker, record.publishedAt);
-    }
-  } catch {
-    // localStorage may not be available
-  }
-
-  // 2. Review (Approve) queue — user-edited drafts
-  try {
-    const queue = readReviewQueue();
-    for (const item of queue) {
-      if (item.artist) addEntry(item.artist);
-    }
-  } catch {
-    // localStorage may not be available
-  }
-
-  return Array.from(map.values());
 }
 
 // ─── Canonical resolver ───────────────────────────────────────────────────────

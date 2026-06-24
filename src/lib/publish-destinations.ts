@@ -1,3 +1,5 @@
+import { safeStorage } from "@/lib/safe-storage";
+
 export type PublishDestinationSettings = {
   cloudDriveEnabled: boolean;
   podcastEnabled: boolean;
@@ -12,30 +14,27 @@ export const defaultPublishDestinationSettings: PublishDestinationSettings = {
 };
 
 export const readPublishDestinationSettings = () => {
-  if (typeof window === "undefined") {
+  const parsed = safeStorage.getJSON<Partial<PublishDestinationSettings> | null>(
+    PUBLISH_DESTINATIONS_STORAGE_KEY,
+    null,
+  );
+
+  if (!parsed) {
     return defaultPublishDestinationSettings;
   }
 
-  const storedValue = window.localStorage.getItem(PUBLISH_DESTINATIONS_STORAGE_KEY);
-  if (!storedValue) {
-    return defaultPublishDestinationSettings;
-  }
-
-  try {
-    return {
-      ...defaultPublishDestinationSettings,
-      ...(JSON.parse(storedValue) as Partial<PublishDestinationSettings>),
-    };
-  } catch {
-    return defaultPublishDestinationSettings;
-  }
+  return {
+    ...defaultPublishDestinationSettings,
+    ...parsed,
+  };
 };
 
 export const persistPublishDestinationSettings = (value: PublishDestinationSettings) => {
-  if (typeof window === "undefined") {
+  if (!safeStorage.setJSON(PUBLISH_DESTINATIONS_STORAGE_KEY, value)) {
     return;
   }
 
-  window.localStorage.setItem(PUBLISH_DESTINATIONS_STORAGE_KEY, JSON.stringify(value));
-  window.dispatchEvent(new CustomEvent(PUBLISH_DESTINATIONS_EVENT, { detail: value }));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(PUBLISH_DESTINATIONS_EVENT, { detail: value }));
+  }
 };

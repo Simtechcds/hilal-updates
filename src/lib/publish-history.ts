@@ -1,4 +1,6 @@
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
+import { invalidateSpeakerRegistry } from "@/lib/speaker-registry-cache";
+import { safeStorage } from "@/lib/safe-storage";
 
 export type PublishDestination = "cloudDrive" | "podcast";
 export type PublishStatus = "queued" | "dry-run" | "published" | "failed";
@@ -30,31 +32,18 @@ export type PublishRecord = {
 export const PUBLISH_HISTORY_STORAGE_KEY = "hilal-publish-history";
 
 export const readPublishHistory = () => {
-  if (typeof window === "undefined") {
-    return [] as PublishRecord[];
-  }
-
-  const storedValue = window.localStorage.getItem(PUBLISH_HISTORY_STORAGE_KEY);
-  if (!storedValue) {
-    return [] as PublishRecord[];
-  }
-
-  try {
-    return (JSON.parse(storedValue) as PublishRecord[]).map((record) => ({
-      ...record,
-      status: record.status ?? "published",
-    }));
-  } catch {
-    return [] as PublishRecord[];
-  }
+  return safeStorage.getJSON(PUBLISH_HISTORY_STORAGE_KEY, [] as PublishRecord[]).map((record) => ({
+    ...record,
+    status: record.status ?? "published",
+  }));
 };
 
 export const persistPublishHistory = (records: PublishRecord[]) => {
-  if (typeof window === "undefined") {
+  if (!safeStorage.setJSON(PUBLISH_HISTORY_STORAGE_KEY, records)) {
     return;
   }
 
-  window.localStorage.setItem(PUBLISH_HISTORY_STORAGE_KEY, JSON.stringify(records));
+  invalidateSpeakerRegistry();
 };
 
 export const createPublishRecord = ({

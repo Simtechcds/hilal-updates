@@ -1,4 +1,4 @@
-import { MASJID_SITE_SOURCE_CONFIG } from "@/lib/audio-sources";
+import { MASJID_SITE_SOURCE_CONFIG, type ExistingAudioMatchReason } from "@/lib/audio-sources/index";
 import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import type { Source } from "@/types/dashboard";
 
@@ -33,7 +33,7 @@ export type ExistingAudioScanResult = {
   }>;
 };
 
-export type ExistingAudioMatchReason = "episode-id" | "date-speaker" | "date-category-name" | "name";
+export type { ExistingAudioMatchReason };
 
 export type ExistingMatchRecord = {
   variants: string[];
@@ -93,7 +93,7 @@ export type ExistingSourceCardProps = {
 
 export type SourceCardProps = {
   source: Source;
-  scanResult?: import("@/lib/audio-sources").SourceScanSummary;
+  scanResult?: import("@/lib/audio-sources/index").SourceScanSummary;
   onScrollToSourceResults: (provider?: Source["provider"]) => void;
   onOpenSourceLink: (url?: string) => void;
 };

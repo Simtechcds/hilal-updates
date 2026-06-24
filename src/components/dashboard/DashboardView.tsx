@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationSettings } from "@/lib/automation-settings";
-import type { SourceScanSummary } from "@/lib/audio-sources";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import { getAutomationModeLabel } from "@/lib/automation-ui";
 
 // ─── Types ────────────────────────────────────────────────────────────────────

@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "@/components/ui/sonner";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import type { MegaFolderLink } from "@/lib/mega-folder-links";
+import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
+import { runConfiguredSourceScan } from "../scan-actions";
+
+type UseConfiguredSourceScanOptions = {
+  onRegisterRunScan?: (runScan: () => Promise<void>) => void;
+};
+
+export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}) => {
+  const hasAutoScannedRef = useRef(false);
+  const scanInFlightRef = useRef(false);
+  const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
+  const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
+  const [editingMegaLinks, setEditingMegaLinks] = useState(false);
+
+  useEffect(() => {
+    persistMegaFolderLinks(megaFolderLinks);
+  }, [megaFolderLinks]);
+
+  const updateMegaFolderLink = useCallback((section: string, shareUrl: string) => {
+    setMegaFolderLinks((current) =>
+      current.map((folder) => (folder.section === section ? { ...folder, shareUrl } : folder)),
+    );
+  }, []);
+
+  const runScan = useCallback(async () => {
+    if (scanInFlightRef.current) {
+      return;
+    }
+
+    scanInFlightRef.current = true;
+
+    try {
+      setIsScanning(true);
+      setScanError(null);
+      setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
+      const { results, completedAt, loadedItems } = await runConfiguredSourceScan({ megaFolderLinks });
+      setScanResults(results);
+      setLastScanLabel(completedAt);
+      setScanNotice(`Scan completed at ${completedAt}`);
+      toast.success("Audio sources scan completed", {
+        description: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${results.length} sources.`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to scan audio sources.";
+      setScanError(message);
+      setScanNotice("Scan failed. Please try again.");
+      toast.error("Audio sources scan failed", {
+        description: message,
+      });
+    } finally {
+      scanInFlightRef.current = false;
+      setIsScanning(false);
+    }
+  }, [megaFolderLinks]);
+
+  useEffect(() => {
+    if (hasAutoScannedRef.current) {
+      return;
+    }
+
+    hasAutoScannedRef.current = true;
+    void runScan();
+  }, [runScan]);
+
+  useEffect(() => {
+    onRegisterRunScan?.(runScan);
+  }, [onRegisterRunScan, runScan]);
+
+  return {
+    scanResults,
+    scanError,
+    isScanning,
+    scanNotice,
+    lastScanLabel,
+    megaFolderLinks,
+    editingMegaLinks,
+    setEditingMegaLinks,
+    updateMegaFolderLink,
+    runScan,
+  };
+};

@@ -1,4 +1,4 @@
-import type { SourceScanItem } from "@/lib/audio-sources";
+import type { SourceScanItem } from "@/lib/audio-sources/index";
 import type { Source } from "@/types/dashboard";
 import { extractSpeakerXtract } from "@/lib/speaker-xtract";
 import { DATE_MONTH_INDEX, MASJID_SITE_SECTION_LABELS, type CsvCategoryTabId, type RssFeedTabId } from "./constants";

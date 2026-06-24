@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, CheckCircle2 } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.webp";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -16,8 +16,13 @@ import { usePublishHandlers } from "@/hooks/use-publish-handlers";
 import { useQueueHandlers } from "@/hooks/use-queue-handlers";
 import { useScanActivityLog } from "@/hooks/use-scan-activity-log";
 import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
+import {
+  useReviewKeyboardShortcuts,
+  type ReviewCardShortcutActions,
+} from "@/hooks/use-review-keyboard-shortcuts";
 import { useAppActivity } from "@/hooks/use-app-activity";
 import { emptySourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+import { getPendingEmptyStateDetail, getReviewEmptyStateDetail } from "@/lib/empty-state-messages";
 import { reviewQueueItemFromDraft } from "@/lib/queue-workflow";
 import type { TabId } from "@/types/dashboard";
 
@@ -61,6 +66,8 @@ const TabLoadingFallback = () => (
 const Index = () => {
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);
+  const reviewShortcutActionsRef = useRef<Map<string, ReviewCardShortcutActions>>(new Map());
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
   const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(emptySourceScanSnapshot);
   const {
@@ -191,6 +198,32 @@ const Index = () => {
     [pendingItems, showPending],
   );
 
+  useEffect(() => {
+    if (reviewItems.length === 0) {
+      setFocusedReviewIndex(0);
+      return;
+    }
+
+    setFocusedReviewIndex((current) => Math.min(current, reviewItems.length - 1));
+  }, [reviewItems.length]);
+
+  const getReviewShortcutActions = useCallback(() => {
+    const item = reviewItems[focusedReviewIndex];
+    if (!item) {
+      return undefined;
+    }
+
+    return reviewShortcutActionsRef.current.get(String(item.id ?? item.title));
+  }, [focusedReviewIndex, reviewItems]);
+
+  useReviewKeyboardShortcuts({
+    enabled: showReview && reviewItems.length > 0,
+    itemCount: reviewItems.length,
+    focusedIndex: focusedReviewIndex,
+    onFocusIndexChange: setFocusedReviewIndex,
+    getActions: getReviewShortcutActions,
+  });
+
   return (
     <div className="min-h-screen relative">
       {/* Background Image */}
@@ -259,7 +292,11 @@ const Index = () => {
 
           {showAutomationIndicator && !showDashboard && (
             <div className="mb-5 md:mb-6">
-              <AutomationStatusBar settings={automationSettings} />
+              <AutomationStatusBar
+                settings={automationSettings}
+                nextScanAt={nextScanAt}
+                scanPaused={scanPaused}
+              />
             </div>
           )}
 
@@ -359,7 +396,7 @@ const Index = () => {
                 icon={ClipboardList}
                 title="No audio waiting to be tagged"
                 description="Items sent from sources for tagging appear here."
-                detail="Run a scan and send audio to process, or enable auto-process in Rules & triggers."
+                detail={getPendingEmptyStateDetail(scanSnapshot)}
               />
             )}
 
@@ -368,7 +405,7 @@ const Index = () => {
                 icon={CheckCircle2}
                 title="Nothing awaiting approval"
                 description="Tagged audio ready for review and publishing appears here."
-                detail="Complete metadata on a tagging item and send it to process to populate this queue."
+                detail={getReviewEmptyStateDetail(scanSnapshot)}
               />
             )}
 
@@ -402,17 +439,34 @@ const Index = () => {
             {/* Approve queue */}
             {showReview && reviewItems.length > 0 && (
               <section className="space-y-4">
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Awaiting approval ({reviewItems.length})
-                </h2>
-                {reviewItems.map((item) => (
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                    Awaiting approval ({reviewItems.length})
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Shortcuts: <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+                    <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+                    <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+                    <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+                  </p>
+                </div>
+                {reviewItems.map((item, index) => (
                   <ReviewCard
                     key={String(item.id ?? item.title)}
                     {...item}
+                    focused={index === focusedReviewIndex}
                     publishDestinations={publishDestinations}
                     onToggleDestination={handleTogglePublishDestination}
                     onPrepareAudio={handlePrepareAudio}
                     onPublishPrepared={handlePublishPrepared}
+                    onBindShortcutActions={(actions) => {
+                      const key = String(item.id ?? item.title);
+                      if (actions) {
+                        reviewShortcutActionsRef.current.set(key, actions);
+                      } else {
+                        reviewShortcutActionsRef.current.delete(key);
+                      }
+                    }}
                     onMetadataChange={(reviewId, metadata) => {
                       setReviewItems((prev) =>
                         prev.map((it) =>

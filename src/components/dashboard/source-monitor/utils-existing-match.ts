@@ -1,4 +1,4 @@
-import type { SourceScanItem } from "@/lib/audio-sources";
+import type { SourceScanItem } from "@/lib/audio-sources/index";
 import type {
   ExistingAudioMatchOutcome,
   ExistingAudioScanResult,

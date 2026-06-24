@@ -1,6 +1,8 @@
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SpeakerCombobox } from "@/components/dashboard/SpeakerCombobox";
+import { useSpeakerRegistry } from "@/hooks/use-speaker-registry";
 import { cn } from "@/lib/utils";
 import { getCategoryThumbnail } from "@/lib/constants";
 
@@ -28,8 +30,12 @@ export const updatePendingMetadata = <K extends keyof PendingMetadataDraft>(
   return next;
 };
 
-const REQUIRED_FIELDS: Array<keyof PendingMetadataDraft> = ["title", "speaker", "category"];
-const REQUIRED_LABELS: Partial<Record<keyof PendingMetadataDraft, string>> = {
+const REQUIRED_FIELDS = ["title", "speaker", "category"] as const satisfies ReadonlyArray<
+  keyof PendingMetadataDraft
+>;
+type RequiredMetadataField = (typeof REQUIRED_FIELDS)[number];
+
+const REQUIRED_LABELS: Record<RequiredMetadataField, string> = {
   title: "Title",
   speaker: "Speaker",
   category: "Category",
@@ -38,7 +44,7 @@ const REQUIRED_LABELS: Partial<Record<keyof PendingMetadataDraft, string>> = {
 export const getMissingRequiredMetadataFields = (metadata: PendingMetadataDraft) =>
   REQUIRED_FIELDS.flatMap((field) => {
     const value = metadata[field];
-    return typeof value !== "string" || value.trim() === "" ? [REQUIRED_LABELS[field] ?? field] : [];
+    return typeof value !== "string" || value.trim() === "" ? [REQUIRED_LABELS[field]] : [];
   });
 
 // ─── Artwork + category summary (left column) ───────────────────────────────
@@ -125,57 +131,71 @@ export const MetadataEditForm = ({
   onSave,
   onCancel,
   className,
-}: MetadataEditFormProps) => (
-  <div className={cn("flex-1 min-w-0 p-3 space-y-2.5", className)}>
-    {/* Title — full width */}
-    <div>
-      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-        Title
-      </label>
-      <Input
-        value={draft.title}
-        onChange={(e) => onChange(updatePendingMetadata(draft, "title", e.target.value))}
-        placeholder="Enter title"
-        className="h-8 rounded-lg border-border/50 bg-background text-xs"
-      />
-    </div>
+}: MetadataEditFormProps) => {
+  const speakerRegistry = useSpeakerRegistry();
 
-    {/* Other fields — responsive grid matching the view grid */}
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {(
-        [
-          { key: "speaker", label: "Speaker", placeholder: "Speaker name" },
-          { key: "category", label: "Category", placeholder: "Category" },
-          { key: "album", label: "Album", placeholder: "Album name" },
-          { key: "year", label: "Year", placeholder: "2026" },
-          { key: "genre", label: "Genre", placeholder: "Lecture" },
-          { key: "bitrate", label: "Bitrate", placeholder: "64kbps" },
-        ] as Array<{ key: keyof PendingMetadataDraft; label: string; placeholder: string }>
-      ).map((field) => (
-        <div key={field.key}>
+  const otherFields = [
+    { key: "category", label: "Category", placeholder: "Category" },
+    { key: "album", label: "Album", placeholder: "Album name" },
+    { key: "year", label: "Year", placeholder: "2026" },
+    { key: "genre", label: "Genre", placeholder: "Lecture" },
+    { key: "bitrate", label: "Bitrate", placeholder: "64kbps" },
+  ] as const;
+
+  return (
+    <div className={cn("flex-1 min-w-0 p-3 space-y-2.5", className)}>
+      {/* Title — full width */}
+      <div>
+        <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          Title
+        </label>
+        <Input
+          value={draft.title}
+          onChange={(e) => onChange(updatePendingMetadata(draft, "title", e.target.value))}
+          placeholder="Enter title"
+          className="h-8 rounded-lg border-border/50 bg-background text-xs"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            {field.label}
+            Speaker
           </label>
-          <Input
-            value={draft[field.key] ?? ""}
-            onChange={(e) => onChange(updatePendingMetadata(draft, field.key, e.target.value))}
-            placeholder={field.placeholder}
-            className="h-8 rounded-lg border-border/50 bg-background text-xs"
+          <SpeakerCombobox
+            value={draft.speaker}
+            registry={speakerRegistry}
+            onChange={(speaker) => onChange(updatePendingMetadata(draft, "speaker", speaker))}
+            placeholder="Speaker name"
           />
         </div>
-      ))}
-    </div>
 
-    {/* Save / Cancel */}
-    <div className="flex justify-end gap-2 pt-1">
-      <Button variant="outline" className="h-8 rounded-lg px-4 text-xs" onClick={onCancel}>
-        <X className="mr-1.5 h-3 w-3" />
-        Cancel
-      </Button>
-      <Button className="h-8 rounded-lg px-4 text-xs font-semibold" onClick={onSave}>
-        <Check className="mr-1.5 h-3 w-3" />
-        Save
-      </Button>
+        {otherFields.map((field) => (
+          <div key={field.key}>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              {field.label}
+            </label>
+            <Input
+              value={draft[field.key] ?? ""}
+              onChange={(e) => onChange(updatePendingMetadata(draft, field.key, e.target.value))}
+              placeholder={field.placeholder}
+              className="h-8 rounded-lg border-border/50 bg-background text-xs"
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Save / Cancel */}
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="outline" className="h-8 rounded-lg px-4 text-xs" onClick={onCancel}>
+          <X className="mr-1.5 h-3 w-3" />
+          Cancel
+        </Button>
+        <Button className="h-8 rounded-lg px-4 text-xs font-semibold" onClick={onSave}>
+          <Check className="mr-1.5 h-3 w-3" />
+          Save
+        </Button>
+      </div>
     </div>
-  </div>
-);
+  );
+};

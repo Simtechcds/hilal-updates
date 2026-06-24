@@ -1,4 +1,4 @@
-import { scanConfiguredAudioSources } from "@/lib/audio-sources";
+import { scanConfiguredAudioSources } from "@/lib/audio-sources/index";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import type { ExistingAudioFeed, ExistingAudioScanResult } from "./types";
 import { formatScanTimestamp, isValidHttpUrl } from "./utils";

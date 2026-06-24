@@ -1,3 +1,5 @@
+import { safeStorage } from "@/lib/safe-storage";
+
 export type NotificationCategory = "source" | "review" | "system";
 
 export type NotificationItem = {
@@ -13,31 +15,11 @@ export const NOTIFICATIONS_STORAGE_KEY = "hilal-notifications";
 export const NOTIFICATIONS_MAX_ENTRIES = 50;
 
 export const readNotifications = (): NotificationItem[] => {
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  const storedValue = window.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
-  if (!storedValue) {
-    return [];
-  }
-
-  try {
-    return JSON.parse(storedValue) as NotificationItem[];
-  } catch {
-    return [];
-  }
+  return safeStorage.getJSON(NOTIFICATIONS_STORAGE_KEY, [] as NotificationItem[]);
 };
 
 export const persistNotifications = (items: NotificationItem[]) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(
-    NOTIFICATIONS_STORAGE_KEY,
-    JSON.stringify(items.slice(0, NOTIFICATIONS_MAX_ENTRIES)),
-  );
+  safeStorage.setJSON(NOTIFICATIONS_STORAGE_KEY, items.slice(0, NOTIFICATIONS_MAX_ENTRIES));
 };
 
 export const createNotification = (

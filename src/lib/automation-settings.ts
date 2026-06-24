@@ -1,3 +1,5 @@
+import { safeStorage } from "@/lib/safe-storage";
+
 export type AutomationSettings = {
   autoProcess: boolean;
   autoApprove: boolean;
@@ -27,32 +29,20 @@ const isAutomationSettings = (value: unknown): value is AutomationSettings => {
 };
 
 export const readAutomationSettings = (): AutomationSettings => {
-  if (typeof window === "undefined") {
+  const parsed = safeStorage.getJSON<unknown>(AUTOMATION_SETTINGS_STORAGE_KEY, defaultAutomationSettings);
+  if (!isAutomationSettings(parsed)) {
     return defaultAutomationSettings;
   }
 
-  const rawValue = window.localStorage.getItem(AUTOMATION_SETTINGS_STORAGE_KEY);
-  if (!rawValue) {
-    return defaultAutomationSettings;
-  }
-
-  try {
-    const parsed = JSON.parse(rawValue);
-    if (!isAutomationSettings(parsed)) {
-      return defaultAutomationSettings;
-    }
-
-    return parsed;
-  } catch {
-    return defaultAutomationSettings;
-  }
+  return parsed;
 };
 
 export const persistAutomationSettings = (settings: AutomationSettings) => {
-  if (typeof window === "undefined") {
+  if (!safeStorage.setJSON(AUTOMATION_SETTINGS_STORAGE_KEY, settings)) {
     return;
   }
 
-  window.localStorage.setItem(AUTOMATION_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  window.dispatchEvent(new CustomEvent(AUTOMATION_SETTINGS_EVENT, { detail: settings }));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTOMATION_SETTINGS_EVENT, { detail: settings }));
+  }
 };

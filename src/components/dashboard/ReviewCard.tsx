@@ -27,6 +27,7 @@ import { getCategoryThumbnail } from "@/lib/constants";
 import { DEFAULT_OUTPUT_BITRATE } from "@/lib/queue-workflow";
 import { getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import type { ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
 
 interface ReviewCardProps {
   title: string;
@@ -57,6 +58,8 @@ interface ReviewCardProps {
     podcastEnabled: boolean;
   };
   onToggleDestination?: (destination: "podcastEnabled" | "cloudDriveEnabled") => void;
+  focused?: boolean;
+  onBindShortcutActions?: (actions: ReviewCardShortcutActions | null) => void;
 }
 
 const getReviewRibbonClass = (value: string) => {
@@ -99,6 +102,8 @@ export const ReviewCard = ({
   onPublishPrepared,
   publishDestinations = { cloudDriveEnabled: false, podcastEnabled: false },
   onToggleDestination,
+  focused = false,
+  onBindShortcutActions,
 }: ReviewCardProps) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -245,9 +250,12 @@ export const ReviewCard = ({
     }
   };
 
-  const handleReject = () => {
+  const handleReject = (skipConfirm = false) => {
     if (id !== undefined && onReject) {
-      if (!window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)) {
+      if (
+        !skipConfirm &&
+        !window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)
+      ) {
         return;
       }
       onReject(id);
@@ -258,6 +266,42 @@ export const ReviewCard = ({
     }
   };
 
+  const handleApprove = () => {
+    if (isPrepared) {
+      void handlePublish();
+      return;
+    }
+
+    void handleProcess();
+  };
+
+  useEffect(() => {
+    if (!onBindShortcutActions) {
+      return;
+    }
+
+    onBindShortcutActions({
+      approve: handleApprove,
+      reject: () => handleReject(true),
+      isBlocked: () => isEditingMetadata || isBusy,
+    });
+
+    return () => onBindShortcutActions(null);
+  }, [
+    draft,
+    id,
+    audioUrl,
+    isPrepared,
+    isEditingMetadata,
+    isBusy,
+    missingCount,
+    onBindShortcutActions,
+    onPrepareAudio,
+    onPublishPrepared,
+    onReject,
+    preparedBlob,
+  ]);
+
   const processLabel = isEditingMetadata
     ? "Save Metadata First"
     : missingCount > 0
@@ -267,7 +311,12 @@ export const ReviewCard = ({
         : "Process";
 
   return (
-    <div className="glass-card !p-0 overflow-hidden">
+    <div
+      className={cn(
+        "glass-card !p-0 overflow-hidden transition-shadow",
+        focused && "ring-2 ring-primary/50 shadow-md",
+      )}
+    >
       <div className="flex flex-row !gap-0">
         <div className={cn("flex w-6 min-w-[24px] max-w-[24px] shrink-0 grow-0 items-center justify-center self-stretch !rounded-none !border-0 !p-0 !m-0", artworkRibbonClass)}>
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
@@ -401,7 +450,7 @@ export const ReviewCard = ({
               <Button
                 variant="outline"
                 className="h-9 rounded-xl border-red-600/40 bg-red-600/10 px-4 text-xs font-medium text-red-700 hover:bg-red-600/20"
-                onClick={handleReject}
+                onClick={() => handleReject()}
                 disabled={isBusy}
               >
                 <XCircle className="mr-1.5 h-3.5 w-3.5" />
