@@ -8,15 +8,18 @@ type UseSourceScanSchedulerOptions = {
 
 export const useSourceScanScheduler = ({ scanInterval, isScanning }: UseSourceScanSchedulerOptions) => {
   const runScanRef = useRef<(() => Promise<void>) | null>(null);
+  const isScanningRef = useRef(isScanning);
   const [scanPaused, setScanPaused] = useState(false);
   const [nextScanAt, setNextScanAt] = useState<number | null>(null);
+
+  isScanningRef.current = isScanning;
 
   const registerRunScan = useCallback((runScan: () => Promise<void>) => {
     runScanRef.current = runScan;
   }, []);
 
   const triggerScanNow = useCallback(async () => {
-    if (isScanning) {
+    if (isScanningRef.current) {
       return;
     }
 
@@ -28,7 +31,7 @@ export const useSourceScanScheduler = ({ scanInterval, isScanning }: UseSourceSc
         setNextScanAt(Date.now() + minutes * 60 * 1000);
       }
     }
-  }, [isScanning, scanInterval]);
+  }, [scanInterval]);
 
   const toggleScanPaused = useCallback(() => {
     setScanPaused((current) => !current);
@@ -50,7 +53,7 @@ export const useSourceScanScheduler = ({ scanInterval, isScanning }: UseSourceSc
     setNextScanAt(Date.now() + intervalMs);
 
     const timer = window.setInterval(() => {
-      if (isScanning) {
+      if (isScanningRef.current) {
         return;
       }
 
@@ -59,7 +62,7 @@ export const useSourceScanScheduler = ({ scanInterval, isScanning }: UseSourceSc
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [scanInterval, scanPaused, isScanning]);
+  }, [scanInterval, scanPaused]);
 
   return {
     registerRunScan,

@@ -65,15 +65,27 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
             </div>
           </div>
 
-          {(isScanning || scanNotice) && (
+          {isScanning && (
             <div
               className={cn(
                 "mb-4 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
-                isScanning ? statusBannerStyles.active : statusBannerStyles.complete,
+                statusBannerStyles.active,
               )}
             >
-              {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-              <span>{isScanning ? scanNotice ?? "Scanning audio sources..." : scanNotice}</span>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{scanNotice ?? "Scanning audio sources..."}</span>
+            </div>
+          )}
+
+          {!isScanning && scanNotice && (
+            <div
+              className={cn(
+                "mb-4 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
+                statusBannerStyles.complete,
+              )}
+            >
+              <CheckCircle className="h-4 w-4" />
+              <span>{scanNotice}</span>
             </div>
           )}
 

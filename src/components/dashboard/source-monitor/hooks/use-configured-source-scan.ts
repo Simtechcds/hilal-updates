@@ -9,9 +9,12 @@ type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };
 
+/** Survives component remounts (e.g. HMR, tab unmount) so we don't auto-scan in a loop. */
+let hasPerformedInitialSourceScan = false;
+
 export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}) => {
-  const hasAutoScannedRef = useRef(false);
   const scanInFlightRef = useRef(false);
+  const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -19,6 +22,8 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
   const [lastScanLabel, setLastScanLabel] = useState<string | null>(null);
   const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
   const [editingMegaLinks, setEditingMegaLinks] = useState(false);
+
+  megaFolderLinksRef.current = megaFolderLinks;
 
   useEffect(() => {
     persistMegaFolderLinks(megaFolderLinks);
@@ -41,7 +46,9 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       setIsScanning(true);
       setScanError(null);
       setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
-      const { results, completedAt, loadedItems } = await runConfiguredSourceScan({ megaFolderLinks });
+      const { results, completedAt, loadedItems } = await runConfiguredSourceScan({
+        megaFolderLinks: megaFolderLinksRef.current,
+      });
       setScanResults(results);
       setLastScanLabel(completedAt);
       setScanNotice(`Scan completed at ${completedAt}`);
@@ -71,20 +78,23 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       scanInFlightRef.current = false;
       setIsScanning(false);
     }
-  }, [megaFolderLinks]);
+  }, []);
+
+  const runScanRef = useRef(runScan);
+  runScanRef.current = runScan;
 
   useEffect(() => {
-    if (hasAutoScannedRef.current) {
+    if (hasPerformedInitialSourceScan) {
       return;
     }
 
-    hasAutoScannedRef.current = true;
-    void runScan();
-  }, [runScan]);
+    hasPerformedInitialSourceScan = true;
+    void runScanRef.current();
+  }, []);
 
   useEffect(() => {
-    onRegisterRunScan?.(runScan);
-  }, [onRegisterRunScan, runScan]);
+    onRegisterRunScan?.(() => runScanRef.current());
+  }, [onRegisterRunScan]);
 
   return {
     scanResults,
