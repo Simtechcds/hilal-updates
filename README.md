@@ -54,13 +54,28 @@ Without `.env.local`, scans may still run (with browser/snapshot limits) but **A
 
 ## Hosted / production deployment
 
-Static hosting alone cannot run publish or scan APIs. Deploy a backend that implements the same routes, then set:
+### Split hosting (recommended)
 
-```env
-VITE_PUBLISH_API_BASE_URL=https://your-publish-backend.example.com
-```
+1. **Railway** — deploy this repo as an API service:
+   - Set Railway variables from `.env.example` (Dropbox, Captivate, MEGA, etc.)
+   - `SERVE_STATIC=0` (API only)
+   - `ALLOWED_ORIGINS=https://updates.ihilal.durban,http://localhost:8080`
+   - Start command: `npm start` (runs `worker/server.mjs` on `PORT`)
+   - Health check: `GET /api/health`
 
-See `.env.example` for the full variable list.
+2. **Static frontend** — build and deploy `dist/` to your site host:
+   ```env
+   VITE_PUBLISH_API_BASE_URL=https://your-service.up.railway.app
+   ```
+   ```sh
+   npm run build
+   ```
+
+3. **Local dev** — unchanged: `npm run dev` serves UI + `/api/*` on port 8080 (no `VITE_PUBLISH_API_BASE_URL` needed).
+
+### Single Railway service (UI + API)
+
+Set `SERVE_STATIC=1` (default), run `npm run build` in the Railway build step, then `npm start` serves both `dist/` and `/api/*`.
 
 ## Source vs publish destinations
 
@@ -75,6 +90,7 @@ See `.env.example` for the full variable list.
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Dev server on port 8080 with API middleware |
+| `npm start` | Production API server (Railway) — `worker/server.mjs` |
 | `npm run build` | Production build |
 | `npm run preview` | Preview production build |
 | `npm run lint` | ESLint |
