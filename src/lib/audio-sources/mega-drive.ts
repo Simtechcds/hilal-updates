@@ -7,6 +7,7 @@ import type { SourceScanItem, SourceScanSummary } from "./types";
 // Held in a variable (not an inline string literal) so the bundler treats the
 // Node-only worker import as fully dynamic and never pulls it into the client.
 const MEGA_SCAN_WORKER_MODULE = "../../../worker/mega-scan-service.js";
+const MEGA_ENRICH_WORKER_MODULE = "../../../worker/mega-enrich-service.js";
 
 const dedupeAndSortMegaItems = (items: SourceScanItem[]) => {
   const seen = new Set<string>();
@@ -32,12 +33,14 @@ const buildMegaScanSummary = ({
   activeFolderLinks,
   scanUrl,
   scanMethod,
+  enrichedCount = 0,
 }: {
   items: SourceScanItem[];
   errors: string[];
   activeFolderLinks: MegaFolderLink[];
   scanUrl: string;
   scanMethod: "shared" | "authenticated";
+  enrichedCount?: number;
 }) => {
   const failedFolderMessage =
     errors.length > 0
@@ -53,7 +56,7 @@ const buildMegaScanSummary = ({
       ? "error"
       : "empty";
   const message = items.length > 0
-    ? `${failedFolderMessage}Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} via ${methodLabel}${scanMethod === "shared" ? ` from ${activeFolderLinks.length - errors.length}/${activeFolderLinks.length} MEGA folder${activeFolderLinks.length === 1 ? "" : "s"}` : ""}. Latest files on MEGA are from ${items[0]?.recordedAt ? new Date(items[0].recordedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "unknown date"}.`
+    ? `${failedFolderMessage}Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} via ${methodLabel}${scanMethod === "shared" ? ` from ${activeFolderLinks.length - errors.length}/${activeFolderLinks.length} MEGA folder${activeFolderLinks.length === 1 ? "" : "s"}` : ""}.${enrichedCount > 0 ? ` Resolved ${enrichedCount} undisclosed filename${enrichedCount === 1 ? "" : "s"} from MEGA account.` : ""} Latest files on MEGA are from ${items[0]?.recordedAt ? new Date(items[0].recordedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "unknown date"}.`
     : errors.length > 0
       ? `MEGA scan failed: ${errors.join("; ")}`
       : "No audio files found in MEGA folders.";
@@ -163,6 +166,48 @@ const scanMegaAuthenticated = async ({
   return null;
 };
 
+const enrichUndisclosedMegaItems = async (
+  items: SourceScanItem[],
+): Promise<{ items: SourceScanItem[]; enrichedCount: number }> => {
+  const hasUndisclosed = items.some(
+    (item) =>
+      item.needsRepair || /^undecrypted mega audio/i.test(item.title ?? ""),
+  );
+  if (!hasUndisclosed) {
+    return { items, enrichedCount: 0 };
+  }
+
+  try {
+    if (!isBrowserRuntime) {
+      const { enrichMegaScanItems } = await import(/* @vite-ignore */ MEGA_ENRICH_WORKER_MODULE);
+      return await enrichMegaScanItems(items);
+    }
+
+    const response = await apiFetch("/api/mega-enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    });
+    const payload = await readApiJson<{
+      ok: boolean;
+      items?: SourceScanItem[];
+      enrichedCount?: number;
+      error?: string;
+    }>(response);
+
+    if (!response.ok || !payload.ok || !payload.items) {
+      return { items, enrichedCount: 0 };
+    }
+
+    return {
+      items: payload.items,
+      enrichedCount: payload.enrichedCount ?? 0,
+    };
+  } catch {
+    return { items, enrichedCount: 0 };
+  }
+};
+
 export async function scanMegaDriveSource({
   limit = 100,
   folderLinks = defaultMegaFolderLinks(),
@@ -175,12 +220,14 @@ export async function scanMegaDriveSource({
   // ── Phase 1: shared folder links first (no login — faster and more reliable) ─
   const sharedResult = await scanMegaSharedFolders({ activeFolderLinks, limit });
   if (sharedResult.items.length > 0) {
+    const enriched = await enrichUndisclosedMegaItems(sharedResult.items);
     return buildMegaScanSummary({
-      items: sharedResult.items,
+      items: dedupeAndSortMegaItems(enriched.items),
       errors: sharedResult.errors,
       activeFolderLinks,
       scanUrl: activeFolderLinks[0]?.shareUrl ?? "",
       scanMethod: "shared",
+      enrichedCount: enriched.enrichedCount,
     });
   }
 

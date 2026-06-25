@@ -16,6 +16,7 @@ import {
 import { testDropboxCredentials } from "./dropbox-upload-service.js";
 import { validateDropboxRuntime } from "./dropbox-runtime.js";
 import { scanMegaSharedFolder, scanMegaAccountFolders } from "./mega-scan-service.js";
+import { enrichMegaScanItems } from "./mega-enrich-service.js";
 import { repairMegaFile, verifyMegaSharedFolders } from "./mega-repair-service.js";
 import { resetWorkspaceDataFiles } from "./reset-workspace-data.js";
 import { savePreparedAudio } from "./prepared-audio-store.js";
@@ -172,6 +173,23 @@ export const handleScanMega = async (req, res) => {
 
     const summary = await scanMegaSharedFolder({ shareUrl, limit });
     sendJson(res, 200, { ok: true, summary });
+  } catch (error) {
+    sendError(res, error);
+  }
+
+  return true;
+};
+
+export const handleMegaEnrich = async (req, res) => {
+  if (req.method !== "POST") {
+    return false;
+  }
+
+  try {
+    const body = await readRequestBody(req);
+    const inputItems = Array.isArray(body.items) ? body.items : [];
+    const { items, enrichedCount } = await enrichMegaScanItems(inputItems);
+    sendJson(res, 200, { ok: true, items, enrichedCount });
   } catch (error) {
     sendError(res, error);
   }
@@ -523,6 +541,7 @@ const API_ROUTES = [
   { path: "/api/scan-masjid-site", handler: handleScanMasjidSite },
   { path: "/api/scan-mega-all", handler: handleScanMegaAll },
   { path: "/api/scan-mega", handler: handleScanMega },
+  { path: "/api/mega-enrich", handler: handleMegaEnrich },
   { path: "/api/mega-repair", handler: handleMegaRepair },
   { path: "/api/mega-verify", handler: handleMegaVerify },
   { path: "/api/scan-live-masjid", handler: handleScanLiveMasjid },

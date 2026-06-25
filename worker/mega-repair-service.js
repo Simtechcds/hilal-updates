@@ -172,7 +172,8 @@ const locateRepairTarget = async ({ shareUrl, section, audioUrl, megaFileId, tim
 
       const candidates = collectAudioNodes(programmeFolder);
       const timestampMatch = candidates.find(
-        (entry) => !entry.file.name && Number(entry.file.timestamp) === Number(timestamp),
+        (entry) =>
+          timestamp != null && Number(entry.file.timestamp) === Number(timestamp),
       );
       if (timestampMatch) {
         return {
@@ -194,10 +195,26 @@ const locateRepairTarget = async ({ shareUrl, section, audioUrl, megaFileId, tim
   }
 
   const sharedCandidates = collectAudioNodes(sharedFolder);
+  const timestampMatch =
+    timestamp != null
+      ? sharedCandidates.find(
+          (entry) => Number(entry.file.timestamp) === Number(timestamp),
+        )
+      : null;
+
+  if (timestampMatch) {
+    return {
+      fileNode: timestampMatch.file,
+      parentFolder: timestampMatch.file.parent ?? sharedFolder,
+      storage,
+      folderNames: timestampMatch.folderNames,
+    };
+  }
+
   const undisclosed = sharedCandidates.find(
     (entry) =>
       !entry.file.name &&
-      (timestamp ? Number(entry.file.timestamp) === Number(timestamp) : true),
+      (timestamp == null || Number(entry.file.timestamp) === Number(timestamp)),
   );
 
   if (undisclosed) {
