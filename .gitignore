@@ -15,6 +15,7 @@ dist-ssr
 # Environment secrets (keep .env.example tracked as a template)
 .env
 .env.local
+.env.production
 .env.*.local
 !.env.example
 !.env.production.example
