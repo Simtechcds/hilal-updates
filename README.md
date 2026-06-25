@@ -63,13 +63,15 @@ Without `.env.local`, scans may still run (with browser/snapshot limits) but **A
    - Start command: `npm start` (runs `worker/server.mjs` on `PORT`)
    - Health check: `GET /api/health`
 
-2. **Static frontend** — build and deploy `dist/` to your site host:
-   ```env
-   VITE_PUBLISH_API_BASE_URL=https://your-service.up.railway.app
-   ```
+2. **Static frontend** — build and deploy `dist/` to [updates.ihilal.durban](https://updates.ihilal.durban):
    ```sh
-   npm run build
+   cp .env.production.example .env.production
+   # Edit .env.production — set VITE_PUBLISH_API_BASE_URL to your Railway URL
+   npm run build:site
    ```
+   Deploy the `dist/` folder to your static host.
+
+   If scans fail with `Unexpected token '<', "<!doctype "... is not valid JSON`, the site was built **without** `VITE_PUBLISH_API_BASE_URL` — rebuild with the Railway URL set.
 
 3. **Local dev** — unchanged: `npm run dev` serves UI + `/api/*` on port 8080 (no `VITE_PUBLISH_API_BASE_URL` needed).
 
@@ -92,6 +94,7 @@ Set `SERVE_STATIC=1` (default), run `npm run build` in the Railway build step, t
 | `npm run dev` | Dev server on port 8080 with API middleware |
 | `npm start` | Production API server (Railway) — `worker/server.mjs` |
 | `npm run build` | Production build |
+| `npm run build:site` | Static site build for custom domain (uses `.env.production`) |
 | `npm run preview` | Preview production build |
 | `npm run lint` | ESLint |
 | `npm run publish:captivate` | CLI Captivate worker |

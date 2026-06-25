@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:site": "vite build --mode production",
     "build:dev": "vite build --mode development",
     "start": "tsx worker/server.mjs",
     "lint": "eslint .",
