@@ -1,16 +1,59 @@
 const viteEnv =
   typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : undefined;
 
+/** Public Railway API — not a secret; used when the static host has no /api routes. */
+export const DEFAULT_PRODUCTION_API_BASE_URL =
+  "https://hilal-updates-production.up.railway.app";
+
 const configuredApiBaseUrl = (viteEnv?.VITE_PUBLISH_API_BASE_URL as string | undefined)?.trim();
 const configuredApiSecret = (viteEnv?.VITE_API_SECRET as string | undefined)?.trim();
+
+const resolveApiBaseUrl = () => {
+  const explicit = configuredApiBaseUrl?.replace(/\/+$/, "") ?? "";
+  if (explicit) {
+    return explicit;
+  }
+
+  // Lovable / static hosts serve only index.html — production builds must call Railway.
+  if (viteEnv?.PROD) {
+    return DEFAULT_PRODUCTION_API_BASE_URL;
+  }
+
+  return "";
+};
 
 export const getApiUrl = (path: string) => {
   if (!path.startsWith("/")) {
     return path;
   }
 
-  const apiBaseUrl = configuredApiBaseUrl?.replace(/\/+$/, "") ?? "";
+  const apiBaseUrl = resolveApiBaseUrl();
   return apiBaseUrl ? `${apiBaseUrl}${path}` : path;
+};
+
+export const readApiJson = async <T>(response: Response): Promise<T> => {
+  const text = await response.text();
+  const trimmed = text.trimStart();
+
+  if (
+    trimmed.startsWith("<!") ||
+    trimmed.toLowerCase().startsWith("<html") ||
+    trimmed.toLowerCase().startsWith("<!doctype")
+  ) {
+    throw new Error(
+      "API returned HTML instead of JSON. The static site host has no /api routes — rebuild with the latest frontend or set VITE_PUBLISH_API_BASE_URL to your Railway API URL.",
+    );
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(`Invalid JSON from API (HTTP ${response.status}).`);
+    }
+
+    throw error;
+  }
 };
 
 export const getApiAuthHeaders = (): Record<string, string> => {
