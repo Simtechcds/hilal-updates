@@ -1,6 +1,7 @@
 import { MASJID_SITE_SOURCE_CONFIG, type ExistingAudioMatchReason } from "@/lib/audio-sources/index";
 import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import type { Source } from "@/types/dashboard";
+import type { ConfiguredSourceScanApi } from "./hooks/use-configured-source-scan";
 
 export type FilterTab = {
   id: string;
@@ -71,8 +72,8 @@ export type SourceMonitorProps = {
   onSendToReview?: (items: import("@/types/dashboard").AudioItem[]) => void | Promise<void>;
   queuedItemIds?: string[];
   sourceView?: "review" | "new" | "existing";
+  configuredScan: ConfiguredSourceScanApi;
   onScanSnapshotChange?: (snapshot: SourceScanSnapshot) => void;
-  onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };
 
 export type ExistingSourceCardIcon = "globe" | "radio";

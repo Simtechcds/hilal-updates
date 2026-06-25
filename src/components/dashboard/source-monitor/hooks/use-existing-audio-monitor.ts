@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import {
+  persistExistingAudioScanCache,
+  readCachedExistingAudioFeeds,
+  readCachedExistingAudioResults,
+} from "@/lib/source-scan-cache";
+import {
   CSV_CATEGORY_TABS,
-  DEFAULT_RSS_FEEDS,
   EXISTING_AUDIO_CSV_DEFAULT_URL,
   RSS_FEED_TABS,
   type CsvCategoryTabId,
@@ -34,13 +38,15 @@ export const useExistingAudioMonitor = ({
   const existingScanInFlightRef = useRef(false);
   const [editingExistingSources, setEditingExistingSources] = useState(false);
   const [isExistingAudioScanning, setIsExistingAudioScanning] = useState(false);
-  const [existingAudioResults, setExistingAudioResults] = useState<ExistingAudioScanResult[]>([]);
+  const [existingAudioResults, setExistingAudioResults] = useState<ExistingAudioScanResult[]>(
+    () => readCachedExistingAudioResults(),
+  );
   const [existingAudioScanNotice, setExistingAudioScanNotice] = useState<string | null>(null);
   const [existingAudioLastScanLabel, setExistingAudioLastScanLabel] = useState<string | null>(null);
   const [existingAudioCsvEnabled, setExistingAudioCsvEnabled] = useState(true);
   const [existingAudioCsvUrl, setExistingAudioCsvUrl] = useState(EXISTING_AUDIO_CSV_DEFAULT_URL);
   const [existingAudioLookback, setExistingAudioLookback] = useState("15");
-  const [existingAudioFeeds, setExistingAudioFeeds] = useState(DEFAULT_RSS_FEEDS);
+  const [existingAudioFeeds, setExistingAudioFeeds] = useState(() => readCachedExistingAudioFeeds());
 
   const scanExistingAudios = useCallback(async ({ showToast = true }: { showToast?: boolean } = {}) => {
     if (existingScanInFlightRef.current) {
@@ -52,7 +58,7 @@ export const useExistingAudioMonitor = ({
 
     try {
       setIsExistingAudioScanning(true);
-      setExistingAudioScanNotice("Scanning configured CSV and RSS sources...");
+      setExistingAudioScanNotice("Refreshing CSV and RSS — previous results stay visible until complete...");
       const results = await scanExistingAudioSources({
         existingAudioCsvEnabled,
         existingAudioCsvUrl,
@@ -64,6 +70,7 @@ export const useExistingAudioMonitor = ({
       const formattedCompletedAt = formatScanTimestamp(new Date().toISOString());
       setExistingAudioLastScanLabel(formattedCompletedAt);
       setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
+      persistExistingAudioScanCache({ results, feeds: existingAudioFeeds });
 
       if (showToast) {
         toast.success("Existing audio sources checked", {
@@ -86,13 +93,25 @@ export const useExistingAudioMonitor = ({
   }, [existingAudioCsvEnabled, existingAudioCsvUrl, existingAudioFeeds, existingAudioLookback]);
 
   useEffect(() => {
+    persistExistingAudioScanCache({
+      results: existingAudioResults,
+      feeds: existingAudioFeeds,
+    });
+  }, [existingAudioFeeds, existingAudioResults]);
+
+  useEffect(() => {
     if (hasAutoScannedExistingRef.current) {
       return;
     }
 
     hasAutoScannedExistingRef.current = true;
+
+    if (existingAudioResults.length > 0) {
+      return;
+    }
+
     void scanExistingAudios({ showToast: false });
-  }, [scanExistingAudios]);
+  }, [existingAudioResults.length, scanExistingAudios]);
 
   const toggleExistingAudioFeed = (id: string, enabled: boolean) => {
     setExistingAudioFeeds((current) =>

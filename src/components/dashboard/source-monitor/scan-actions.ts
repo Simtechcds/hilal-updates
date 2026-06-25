@@ -1,14 +1,22 @@
 import { scanConfiguredAudioSources } from "@/lib/audio-sources/index";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import type { ExistingAudioFeed, ExistingAudioScanResult } from "./types";
 import { formatScanTimestamp, isValidHttpUrl } from "./utils";
 import { getCsvPreviewItems, getRssPreviewItems } from "./utils-feed-preview";
 
-export const runConfiguredSourceScan = async ({ megaFolderLinks }: { megaFolderLinks: MegaFolderLink[] }) => {
+export const runConfiguredSourceScan = async ({
+  megaFolderLinks,
+  onSourceResult,
+}: {
+  megaFolderLinks: MegaFolderLink[];
+  onSourceResult?: (result: SourceScanSummary) => void;
+}) => {
   const results = await scanConfiguredAudioSources({
     limit: 30,
     liveMasjidLimit: 80,
     megaFolderLinks,
+    onSourceResult,
   });
   const completedAt = formatScanTimestamp(new Date().toISOString());
   const loadedItems = results.reduce((total, result) => total + result.items.length, 0);
@@ -72,57 +80,59 @@ export const scanExistingAudioSources = async ({
   }
 
   const enabledFeeds = existingAudioFeeds.filter((feed) => feed.enabled);
-  for (const feed of enabledFeeds) {
-    if (!isValidHttpUrl(feed.url)) {
-      results.push({
-        id: feed.id,
-        label: feed.category,
-        type: "rss",
-        url: feed.url,
-        status: "error",
-        message: "Enter a valid RSS URL before scanning.",
-        items: [],
-      });
-      continue;
-    }
-
-    try {
-      const response = await fetch(feed.url);
-      if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}`);
+  const rssResults = await Promise.all(
+    enabledFeeds.map(async (feed) => {
+      if (!isValidHttpUrl(feed.url)) {
+        return {
+          id: feed.id,
+          label: feed.category,
+          type: "rss" as const,
+          url: feed.url,
+          status: "error" as const,
+          message: "Enter a valid RSS URL before scanning.",
+          items: [],
+        };
       }
 
-      const rssContent = await response.text();
-      const items = getRssPreviewItems(rssContent, lookbackCount).map((item) => ({
-        ...item,
-        category: feed.category,
-      }));
+      try {
+        const response = await fetch(feed.url);
+        if (!response.ok) {
+          throw new Error(`Request failed with status ${response.status}`);
+        }
 
-      results.push({
-        id: feed.id,
-        label: feed.category,
-        type: "rss",
-        url: feed.url,
-        status: items.length > 0 ? "success" : "configured",
-        message:
-          items.length > 0
-            ? `Loaded ${items.length} feed item${items.length === 1 ? "" : "s"} from the latest ${lookbackCount} entries.`
-            : `Feed is configured, but no RSS items were parsed from the latest ${lookbackCount} entries.`,
-        items,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "RSS scan failed";
-      results.push({
-        id: feed.id,
-        label: feed.category,
-        type: "rss",
-        url: feed.url,
-        status: "configured",
-        message: `Feed is configured for the last ${lookbackCount} entries, but the browser could not fetch it directly (${message}).`,
-        items: [],
-      });
-    }
-  }
+        const rssContent = await response.text();
+        const items = getRssPreviewItems(rssContent, lookbackCount).map((item) => ({
+          ...item,
+          category: feed.category,
+        }));
+
+        return {
+          id: feed.id,
+          label: feed.category,
+          type: "rss" as const,
+          url: feed.url,
+          status: items.length > 0 ? ("success" as const) : ("configured" as const),
+          message:
+            items.length > 0
+              ? `Loaded ${items.length} feed item${items.length === 1 ? "" : "s"} from the latest ${lookbackCount} entries.`
+              : `Feed is configured, but no RSS items were parsed from the latest ${lookbackCount} entries.`,
+          items,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "RSS scan failed";
+        return {
+          id: feed.id,
+          label: feed.category,
+          type: "rss" as const,
+          url: feed.url,
+          status: "configured" as const,
+          message: `Feed is configured for the last ${lookbackCount} entries, but the browser could not fetch it directly (${message}).`,
+          items: [],
+        };
+      }
+    }),
+  );
+  results.push(...rssResults);
 
   return results;
 };

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "@/components/ui/sonner";
+import { mergeScanResult } from "@/lib/audio-sources/merge-scan-results";
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
@@ -14,12 +15,26 @@ type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
 };
 
+export type ConfiguredSourceScanApi = {
+  scanResults: SourceScanSummary[];
+  scanError: string | null;
+  isScanning: boolean;
+  scanNotice: string | null;
+  lastScanLabel: string | null;
+  megaFolderLinks: MegaFolderLink[];
+  editingMegaLinks: boolean;
+  setEditingMegaLinks: Dispatch<SetStateAction<boolean>>;
+  updateMegaFolderLink: (section: string, shareUrl: string) => void;
+  runScan: () => Promise<void>;
+};
+
 /** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
 let hasPerformedInitialSourceScan = false;
 
-export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}) => {
+export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}): ConfiguredSourceScanApi => {
   const scanInFlightRef = useRef(false);
   const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
+  const lastScanLabelRef = useRef<string | null>(readCachedSourceScanMeta().lastScanLabel);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>(() => readCachedSourceScanResults());
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -28,6 +43,7 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
   const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
   const [editingMegaLinks, setEditingMegaLinks] = useState(false);
 
+  lastScanLabelRef.current = lastScanLabel;
   megaFolderLinksRef.current = megaFolderLinks;
 
   useEffect(() => {
@@ -50,9 +66,26 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
     try {
       setIsScanning(true);
       setScanError(null);
-      setScanNotice("Scanning Masjid Site, Mega Drive, Mixlr, and Live Masjid...");
+      setScanNotice("Refreshing sources — previous results stay visible until each source updates...");
+
+      const handleSourceResult = (result: SourceScanSummary) => {
+        setScanResults((current) => {
+          const merged = mergeScanResult(current, result);
+          persistSourceScanCache({
+            results: merged,
+            lastScanLabel: lastScanLabelRef.current,
+            scanNotice: `Updated ${result.sourceName} (${result.items.length} item${result.items.length === 1 ? "" : "s"})`,
+          });
+          return merged;
+        });
+        setScanNotice(
+          `Updated ${result.sourceName} (${result.items.length} item${result.items.length === 1 ? "" : "s"})...`,
+        );
+      };
+
       const { results, completedAt, loadedItems } = await runConfiguredSourceScan({
         megaFolderLinks: megaFolderLinksRef.current,
+        onSourceResult: handleSourceResult,
       });
       const completedNotice = `Scan completed at ${completedAt}`;
 

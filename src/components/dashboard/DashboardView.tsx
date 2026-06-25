@@ -24,6 +24,7 @@ interface DashboardViewProps {
   csvItemCount?: number;
   rssItemCount?: number;
   enabledRssFeedCount?: number;
+  isScanning?: boolean;
   onTabChange: (tab: string) => void;
   showSources?: boolean;
 }
@@ -487,6 +488,7 @@ export const DashboardView = ({
   csvItemCount = 0,
   rssItemCount = 0,
   enabledRssFeedCount = 0,
+  isScanning = false,
   onTabChange,
   showSources = true,
 }: DashboardViewProps) => {
@@ -507,9 +509,16 @@ export const DashboardView = ({
       {/* Sources section — only on Dashboard, not All Stages */}
       {showSources && (
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3 px-1">
-          Sources
-        </p>
+        <div className="flex items-center justify-between gap-2 mb-3 px-1">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Sources
+          </p>
+          {isScanning && (
+            <p className="text-[10px] text-muted-foreground">
+              Refreshing — counts update as each source finishes
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SOURCE_CONFIGS.map((config) => (
             <SourceCard

@@ -1,4 +1,19 @@
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import { REVIEW_READY_PROVIDERS } from "@/components/dashboard/source-monitor/queue-helpers";
+import type {
+  ExistingAudioFeed,
+  ExistingAudioScanResult,
+} from "@/components/dashboard/source-monitor/types";
+import {
+  buildExistingAudioReference,
+  getExistingAudioMatch,
+} from "@/components/dashboard/source-monitor/utils-existing-match";
+import {
+  readCachedExistingAudioFeeds,
+  readCachedExistingAudioResults,
+  readCachedSourceScanMeta,
+  readCachedSourceScanResults,
+} from "@/lib/source-scan-cache";
 
 export type SourceScanSnapshot = {
   scanResults: SourceScanSummary[];
@@ -25,3 +40,121 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
   isScanning: false,
   lastScanError: null,
 });
+
+const buildMatchedScanResults = (
+  scanResults: SourceScanSummary[],
+  existingAudioResults: ExistingAudioScanResult[],
+): SourceScanSummary[] => {
+  const { matchRecords } = buildExistingAudioReference(existingAudioResults);
+
+  return scanResults.map((result) => ({
+    ...result,
+    items: result.items.map((item) => {
+      const matchOutcome = getExistingAudioMatch(item, matchRecords);
+
+      return {
+        ...item,
+        state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
+        matchReason: matchOutcome.reason,
+      };
+    }),
+  }));
+};
+
+const computeExistingAudioCounts = (
+  existingAudioResults: ExistingAudioScanResult[],
+  existingAudioFeeds: ExistingAudioFeed[],
+) => {
+  const resultsById = new Map(existingAudioResults.map((result) => [result.id, result]));
+  const csvExistingAudioResult = resultsById.get("csv-source");
+  const enabledFeeds = existingAudioFeeds.filter((feed) => feed.enabled);
+  const existingRssPreviewCount = enabledFeeds.reduce(
+    (total, feed) => total + (resultsById.get(feed.id)?.items.length ?? 0),
+    0,
+  );
+
+  return {
+    csvItemCount: csvExistingAudioResult?.items.length ?? 0,
+    rssItemCount: existingRssPreviewCount,
+    enabledRssFeedCount: enabledFeeds.length,
+  };
+};
+
+const computeReviewSourceCount = (
+  matchedScanResults: SourceScanSummary[],
+  queuedItemIds: Set<string>,
+) =>
+  matchedScanResults
+    .filter((result) => REVIEW_READY_PROVIDERS.has(result.provider))
+    .reduce((total, result) => {
+      const newItems = result.items.filter(
+        (item) => item.state === "new" && !queuedItemIds.has(`${result.provider}:${item.id}`),
+      );
+      return total + newItems.length;
+    }, 0);
+
+export const buildSourceScanSnapshot = ({
+  scanResults,
+  existingAudioResults,
+  existingAudioFeeds,
+  lastScanLabel,
+  isScanning = false,
+  lastScanError = null,
+  queuedItemIds = [],
+}: {
+  scanResults: SourceScanSummary[];
+  existingAudioResults: ExistingAudioScanResult[];
+  existingAudioFeeds: ExistingAudioFeed[];
+  lastScanLabel: string | null;
+  isScanning?: boolean;
+  lastScanError?: string | null;
+  queuedItemIds?: string[];
+}): SourceScanSnapshot => {
+  const matchedScanResults = buildMatchedScanResults(scanResults, existingAudioResults);
+  const existingMatchCounts: Record<string, number> = {};
+  let newSourceCount = 0;
+
+  matchedScanResults.forEach((result) => {
+    const duplicateCount = result.items.filter((item) => item.state === "duplicate").length;
+    const newCount = result.items.filter((item) => item.state === "new").length;
+    existingMatchCounts[result.provider] = duplicateCount;
+    newSourceCount += newCount;
+  });
+
+  const queuedSet = new Set(queuedItemIds.map(String));
+  const { csvItemCount, rssItemCount, enabledRssFeedCount } = computeExistingAudioCounts(
+    existingAudioResults,
+    existingAudioFeeds,
+  );
+
+  return {
+    scanResults: matchedScanResults,
+    lastScanLabel,
+    existingMatchCounts,
+    newSourceCount,
+    reviewSourceCount: computeReviewSourceCount(matchedScanResults, queuedSet),
+    csvItemCount,
+    rssItemCount,
+    enabledRssFeedCount,
+    isScanning,
+    lastScanError,
+  };
+};
+
+export const readCachedSourceScanSnapshot = (): SourceScanSnapshot => {
+  const scanResults = readCachedSourceScanResults();
+  const { lastScanLabel } = readCachedSourceScanMeta();
+  const existingAudioResults = readCachedExistingAudioResults();
+  const existingAudioFeeds = readCachedExistingAudioFeeds();
+
+  if (scanResults.length === 0 && existingAudioResults.length === 0) {
+    return emptySourceScanSnapshot();
+  }
+
+  return buildSourceScanSnapshot({
+    scanResults,
+    existingAudioResults,
+    existingAudioFeeds,
+    lastScanLabel,
+  });
+};

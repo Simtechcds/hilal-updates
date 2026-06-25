@@ -20,8 +20,17 @@ import {
   useReviewKeyboardShortcuts,
   type ReviewCardShortcutActions,
 } from "@/hooks/use-review-keyboard-shortcuts";
+import { useConfiguredSourceScan } from "@/components/dashboard/source-monitor/hooks/use-configured-source-scan";
 import { useAppActivity } from "@/hooks/use-app-activity";
-import { emptySourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+import {
+  readCachedExistingAudioFeeds,
+  readCachedExistingAudioResults,
+} from "@/lib/source-scan-cache";
+import {
+  buildSourceScanSnapshot,
+  readCachedSourceScanSnapshot,
+  type SourceScanSnapshot,
+} from "@/lib/source-scan-snapshot";
 import { getPendingEmptyStateDetail, getReviewEmptyStateDetail } from "@/lib/empty-state-messages";
 import { reviewQueueItemFromDraft } from "@/lib/queue-workflow";
 import type { TabId } from "@/types/dashboard";
@@ -69,7 +78,7 @@ const Index = () => {
   const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);
   const reviewShortcutActionsRef = useRef<Map<string, ReviewCardShortcutActions>>(new Map());
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
-  const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(emptySourceScanSnapshot);
+  const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(readCachedSourceScanSnapshot);
   const {
     activityLogs,
     notifications,
@@ -104,6 +113,8 @@ const Index = () => {
     scanInterval: automationSettings.scanInterval,
     isScanning: scanSnapshot.isScanning,
   });
+
+  const configuredScan = useConfiguredSourceScan({ onRegisterRunScan: registerRunScan });
 
   const handleScanSnapshotChange = useCallback((snapshot: SourceScanSnapshot) => {
     setScanSnapshot(snapshot);
@@ -186,6 +197,32 @@ const Index = () => {
   const showAutomationIndicator =
     !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "review" || activeTab === "published");
   const pageTitle = activeTab === "all" ? "All Stages" : PAGE_TITLES[activeTab];
+
+  useEffect(() => {
+    if (showSources) {
+      return;
+    }
+
+    setScanSnapshot(
+      buildSourceScanSnapshot({
+        scanResults: configuredScan.scanResults,
+        existingAudioResults: readCachedExistingAudioResults(),
+        existingAudioFeeds: readCachedExistingAudioFeeds(),
+        lastScanLabel: configuredScan.lastScanLabel,
+        isScanning: configuredScan.isScanning,
+        lastScanError: configuredScan.scanError,
+        queuedItemIds: queuedSourceItemIds,
+      }),
+    );
+  }, [
+    showSources,
+    configuredScan.scanResults,
+    configuredScan.lastScanLabel,
+    configuredScan.isScanning,
+    configuredScan.scanError,
+    queuedSourceItemIds,
+  ]);
+
   const queueSections = useMemo(
     () => [
       {
@@ -299,6 +336,7 @@ const Index = () => {
                 csvItemCount={scanSnapshot.csvItemCount}
                 rssItemCount={scanSnapshot.rssItemCount}
                 enabledRssFeedCount={scanSnapshot.enabledRssFeedCount}
+                isScanning={configuredScan.isScanning}
                 showSources={activeTab === "dashboard"}
                 onTabChange={(tab) => setActiveTab(tab as TabId)}
               />
@@ -319,6 +357,7 @@ const Index = () => {
             <div className="mb-6 md:mb-7">
               <Suspense fallback={<TabLoadingFallback />}>
                 <SourceMonitor
+                  configuredScan={configuredScan}
                   onSendToReview={handleSendToReviewFromSources}
                   queuedItemIds={queuedSourceItemIds}
                   sourceView={
@@ -329,7 +368,6 @@ const Index = () => {
                         : "review"
                   }
                   onScanSnapshotChange={handleScanSnapshotChange}
-                  onRegisterRunScan={registerRunScan}
                 />
               </Suspense>
             </div>
@@ -343,7 +381,7 @@ const Index = () => {
                 onScanNow={() => void triggerScanNow()}
                 onTogglePause={toggleScanPaused}
                 onOpenLogs={() => setActiveTab("logs")}
-                isScanning={scanSnapshot.isScanning}
+                isScanning={configuredScan.isScanning}
                 scanPaused={scanPaused}
                 nextScanAt={nextScanAt}
               />

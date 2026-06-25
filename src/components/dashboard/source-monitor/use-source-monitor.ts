@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
+import { buildSourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import { resolveSourceTab } from "./queue-helpers";
 import type { SourceMonitorProps } from "./types";
-import { useConfiguredSourceScan } from "./hooks/use-configured-source-scan";
 import { useExistingAudioMonitor } from "./hooks/use-existing-audio-monitor";
 import { useScanDerivedData } from "./hooks/use-scan-derived-data";
 import { useSourceFilterState } from "./hooks/use-source-filter-state";
@@ -12,8 +11,8 @@ export function useSourceMonitor({
   onSendToReview,
   queuedItemIds = [],
   sourceView = "review",
+  configuredScan,
   onScanSnapshotChange,
-  onRegisterRunScan,
 }: SourceMonitorProps) {
   const [activeSourceTab, setActiveSourceTab] = useState(resolveSourceTab(sourceView));
 
@@ -22,7 +21,6 @@ export function useSourceMonitor({
   }, [sourceView]);
 
   const filters = useSourceFilterState();
-  const configuredScan = useConfiguredSourceScan({ onRegisterRunScan });
   const existingAudio = useExistingAudioMonitor({
     existingSourceFilter: filters.existingSourceFilter,
     selectedRssFeedTab: filters.selectedRssFeedTab,
@@ -51,40 +49,26 @@ export function useSourceMonitor({
       return;
     }
 
-    const existingMatchCounts: Record<string, number> = {};
-    let newSourceCount = 0;
-
-    derivedData.matchedScanResults.forEach((result) => {
-      const duplicateCount = result.items.filter((item) => item.state === "duplicate").length;
-      const newCount = result.items.filter((item) => item.state === "new").length;
-      existingMatchCounts[result.provider] = duplicateCount;
-      newSourceCount += newCount;
-    });
-
-    const snapshot: SourceScanSnapshot = {
-      scanResults: derivedData.matchedScanResults,
+    const snapshot = buildSourceScanSnapshot({
+      scanResults: configuredScan.scanResults,
+      existingAudioResults: existingAudio.existingAudioResults,
+      existingAudioFeeds: existingAudio.existingAudioFeeds,
       lastScanLabel: configuredScan.lastScanLabel,
-      existingMatchCounts,
-      newSourceCount,
-      reviewSourceCount: derivedData.reviewTotalItems,
-      csvItemCount: existingAudio.csvExistingAudioResult?.items.length ?? 0,
-      rssItemCount: existingAudio.existingRssPreviewCount,
-      enabledRssFeedCount: existingAudio.enabledExistingFeeds.length,
       isScanning: configuredScan.isScanning,
       lastScanError: configuredScan.scanError,
-    };
+      queuedItemIds,
+    });
 
     onScanSnapshotChange(snapshot);
   }, [
     configuredScan.isScanning,
     configuredScan.lastScanLabel,
     configuredScan.scanError,
-    derivedData.matchedScanResults,
-    derivedData.reviewTotalItems,
-    existingAudio.csvExistingAudioResult?.items.length,
-    existingAudio.enabledExistingFeeds.length,
-    existingAudio.existingRssPreviewCount,
+    configuredScan.scanResults,
+    existingAudio.existingAudioResults,
+    existingAudio.existingAudioFeeds,
     onScanSnapshotChange,
+    queuedItemIds,
   ]);
 
   return {
