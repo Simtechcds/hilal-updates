@@ -7,9 +7,24 @@ import { DEFAULT_PRODUCTION_API_BASE_URL } from "./src/lib/api-client";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+
+  // Lovable secrets often use API_BASE_URL / API_SECRET (no VITE_ prefix allowed).
+  // Bridge them into the client bundle at build time via `define`.
   const publishApiBaseUrl =
     env.VITE_PUBLISH_API_BASE_URL?.trim() ||
+    process.env.API_BASE_URL?.trim() ||
     (mode === "production" ? DEFAULT_PRODUCTION_API_BASE_URL : "");
+
+  const apiSecret =
+    env.VITE_API_SECRET?.trim() || process.env.API_SECRET?.trim() || "";
+
+  const envDefines: Record<string, string> = {};
+  if (publishApiBaseUrl) {
+    envDefines["import.meta.env.VITE_PUBLISH_API_BASE_URL"] = JSON.stringify(publishApiBaseUrl);
+  }
+  if (apiSecret) {
+    envDefines["import.meta.env.VITE_API_SECRET"] = JSON.stringify(apiSecret);
+  }
 
   return {
     server: {
@@ -26,10 +41,6 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(__dirname, "./src"),
       },
     },
-    define: publishApiBaseUrl
-      ? {
-          "import.meta.env.VITE_PUBLISH_API_BASE_URL": JSON.stringify(publishApiBaseUrl),
-        }
-      : undefined,
+    define: Object.keys(envDefines).length > 0 ? envDefines : undefined,
   };
 });
