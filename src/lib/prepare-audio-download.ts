@@ -190,7 +190,7 @@ export const downloadPreparedAudio = async ({
     return fallbackBlob;
   }
 
-  const blob = new Blob(binaryChunks, { type: "audio/mpeg" });
+  const blob = new Blob(binaryChunks as BlobPart[], { type: "audio/mpeg" });
   if (blob.size < 1024) {
     throw new Error("Tagged audio file is empty. Check that the source URL is still valid.");
   }
