@@ -5,6 +5,7 @@ import {
   isMegaPublicFileUrl,
   parseMegaFileUrl,
 } from "./mega-shared-utils.js";
+import { tryRepairMegaFromUrl } from "./mega-repair-service.js";
 
 const isLikelyMp3Buffer = (buffer) => {
   if (!buffer || buffer.length < 256) {
@@ -87,17 +88,61 @@ const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
   return buffer;
 };
 
-export const fetchRemoteAudioBuffer = async (url, { onProgress } = {}) => {
+export const fetchRemoteAudioBuffer = async (url, { onProgress, allowMegaRepair = true } = {}) => {
   if (!url || !/^https?:\/\//i.test(url)) {
     throw new Error("A valid http(s) audio URL is required.");
   }
 
+  const fetchMegaWithRepair = async (targetUrl) => {
+    try {
+      return await fetchMegaAudioBuffer(targetUrl, { onProgress });
+    } catch (error) {
+      if (!allowMegaRepair || !parseMegaFileUrl(targetUrl)) {
+        throw error;
+      }
+
+      onProgress?.({
+        step: "extract",
+        status: "active",
+        message: "MEGA download failed — attempting login repair…",
+        percent: 20,
+      });
+
+      const repaired = await tryRepairMegaFromUrl(targetUrl, { onProgress });
+      if (!repaired?.audioUrl) {
+        throw error;
+      }
+
+      onProgress?.({
+        step: "extract",
+        status: "active",
+        message: "Retrying download after MEGA repair…",
+        percent: 28,
+      });
+
+      return fetchMegaAudioBuffer(repaired.audioUrl, { onProgress });
+    }
+  };
+
   if (parseMegaFileUrl(url)) {
-    return fetchMegaAudioBuffer(url, { onProgress });
+    return fetchMegaWithRepair(url);
   }
 
   if (isMegaPublicFileUrl(url)) {
-    return fetchMegaFromPublicLink(url, { onProgress });
+    try {
+      return await fetchMegaFromPublicLink(url, { onProgress });
+    } catch (error) {
+      if (!allowMegaRepair) {
+        throw error;
+      }
+
+      const repaired = await tryRepairMegaFromUrl(url, { onProgress });
+      if (repaired?.audioUrl) {
+        return fetchMegaFromPublicLink(repaired.audioUrl, { onProgress });
+      }
+
+      throw error;
+    }
   }
 
   return fetchHttpAudioBuffer(url, { onProgress });

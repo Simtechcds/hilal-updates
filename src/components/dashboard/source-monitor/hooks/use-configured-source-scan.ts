@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "@/components/ui/sonner";
 import { mergeScanResult } from "@/lib/audio-sources/merge-scan-results";
-import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
+import {
+  repairMegaItem,
+  resolveMegaShareUrlForItem,
+  verifyMegaShares,
+  type MegaVerifyReport,
+} from "@/lib/mega-health";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
 import {
@@ -26,6 +32,11 @@ export type ConfiguredSourceScanApi = {
   setEditingMegaLinks: Dispatch<SetStateAction<boolean>>;
   updateMegaFolderLink: (section: string, shareUrl: string) => void;
   runScan: () => Promise<void>;
+  megaVerifyReport: MegaVerifyReport | null;
+  isMegaVerifying: boolean;
+  repairingMegaItemIds: Set<string>;
+  repairMegaScanItem: (item: SourceScanItem) => Promise<void>;
+  verifyMegaSharedLinks: () => Promise<void>;
 };
 
 /** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
@@ -42,6 +53,9 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
   const [lastScanLabel, setLastScanLabel] = useState<string | null>(() => readCachedSourceScanMeta().lastScanLabel);
   const [megaFolderLinks, setMegaFolderLinks] = useState<MegaFolderLink[]>(() => readMegaFolderLinks());
   const [editingMegaLinks, setEditingMegaLinks] = useState(false);
+  const [megaVerifyReport, setMegaVerifyReport] = useState<MegaVerifyReport | null>(null);
+  const [isMegaVerifying, setIsMegaVerifying] = useState(false);
+  const [repairingMegaItemIds, setRepairingMegaItemIds] = useState<Set<string>>(() => new Set());
 
   lastScanLabelRef.current = lastScanLabel;
   megaFolderLinksRef.current = megaFolderLinks;
@@ -54,6 +68,92 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
     setMegaFolderLinks((current) =>
       current.map((folder) => (folder.section === section ? { ...folder, shareUrl } : folder)),
     );
+  }, []);
+
+  const applyRepairedMegaItem = useCallback((itemId: string, repaired: Awaited<ReturnType<typeof repairMegaItem>>) => {
+    setScanResults((current) => {
+      const updated = current.map((result) => {
+        if (result.provider !== "mega-drive") {
+          return result;
+        }
+
+        return {
+          ...result,
+          items: result.items.map((item) =>
+            item.id === itemId
+              ? {
+                  ...item,
+                  id: repaired.audioUrl ?? item.id,
+                  title: repaired.title,
+                  audioUrl: repaired.audioUrl,
+                  needsRepair: false,
+                }
+              : item,
+          ),
+        };
+      });
+
+      persistSourceScanCache({
+        results: updated,
+        lastScanLabel: lastScanLabelRef.current,
+        scanNotice: repaired.message,
+      });
+      return updated;
+    });
+  }, []);
+
+  const repairMegaScanItem = useCallback(async (item: SourceScanItem) => {
+    const shareUrl = resolveMegaShareUrlForItem(item, megaFolderLinksRef.current);
+    if (!shareUrl) {
+      toast.error("MEGA repair failed", { description: "No share URL found for this item." });
+      return;
+    }
+
+    setRepairingMegaItemIds((current) => new Set(current).add(item.id));
+
+    try {
+      const repaired = await repairMegaItem({
+        shareUrl,
+        section: item.section,
+        audioUrl: item.audioUrl,
+        megaFileId: item.megaFileId,
+        megaTimestamp: item.megaTimestamp,
+      });
+
+      applyRepairedMegaItem(item.id, repaired);
+      toast.success("MEGA file repaired", { description: repaired.message });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "MEGA repair failed.";
+      toast.error("MEGA repair failed", { description: message });
+    } finally {
+      setRepairingMegaItemIds((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
+    }
+  }, [applyRepairedMegaItem]);
+
+  const verifyMegaSharedLinks = useCallback(async () => {
+    setIsMegaVerifying(true);
+
+    try {
+      const report = await verifyMegaShares({ folderLinks: megaFolderLinksRef.current });
+      setMegaVerifyReport(report);
+
+      if (report.needsRepairCount > 0) {
+        toast.warning("MEGA verify: repair needed", { description: report.message });
+      } else if (report.mismatchCount > 0) {
+        toast.warning("MEGA verify: count mismatch", { description: report.message });
+      } else {
+        toast.success("MEGA shares verified", { description: report.message });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "MEGA verify failed.";
+      toast.error("MEGA verify failed", { description: message });
+    } finally {
+      setIsMegaVerifying(false);
+    }
   }, []);
 
   const runScan = useCallback(async () => {
@@ -157,5 +257,10 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
     setEditingMegaLinks,
     updateMegaFolderLink,
     runScan,
+    megaVerifyReport,
+    isMegaVerifying,
+    repairingMegaItemIds,
+    repairMegaScanItem,
+    verifyMegaSharedLinks,
   };
 };

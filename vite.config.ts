@@ -18,6 +18,7 @@ import {
 import { testDropboxCredentials } from "./worker/dropbox-upload-service.js";
 import { validateDropboxRuntime } from "./worker/dropbox-runtime.js";
 import { scanMegaSharedFolder, scanMegaAccountFolders } from "./worker/mega-scan-service.js";
+import { repairMegaFile, verifyMegaSharedFolders } from "./worker/mega-repair-service.js";
 import { resetWorkspaceDataFiles } from "./worker/reset-workspace-data.js";
 import { savePreparedAudio } from "./worker/prepared-audio-store.js";
 import multiparty from "multiparty";
@@ -242,6 +243,69 @@ const megaScanBridge = () => ({
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ ok: true, summary }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+
+    server.middlewares.use("/api/mega-repair", async (req, res, next) => {
+      if (req.method !== "POST") {
+        next();
+        return;
+      }
+
+      try {
+        const body = await readRequestBody(req);
+        const result = await repairMegaFile({
+          shareUrl: typeof body.shareUrl === "string" ? body.shareUrl : "",
+          section: typeof body.section === "string" ? body.section : undefined,
+          audioUrl: typeof body.audioUrl === "string" ? body.audioUrl : undefined,
+          megaFileId: typeof body.megaFileId === "string" ? body.megaFileId : undefined,
+          timestamp:
+            typeof body.megaTimestamp === "number"
+              ? body.megaTimestamp
+              : Number(body.megaTimestamp) || undefined,
+          dryRun: body.dryRun === true,
+        });
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, result }));
+      } catch (error) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    });
+
+    server.middlewares.use("/api/mega-verify", async (req, res, next) => {
+      if (req.method !== "GET") {
+        next();
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(req.url ?? "/api/mega-verify", "http://127.0.0.1");
+        const limit = Number(requestUrl.searchParams.get("limit") ?? "100");
+        const folderLinksParam = requestUrl.searchParams.get("folderLinks");
+        const folderLinks = folderLinksParam ? JSON.parse(folderLinksParam) : undefined;
+        const report = await verifyMegaSharedFolders({ folderLinks, limit });
+
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, report }));
       } catch (error) {
         res.statusCode = 500;
         res.setHeader("Content-Type", "application/json");

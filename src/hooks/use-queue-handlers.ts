@@ -36,6 +36,7 @@ type UseQueueHandlersParams = {
     audioUrl?: string,
   ) => Promise<{ prepared: boolean; published: boolean }>;
   recordActivity: RecordActivityFn;
+  onAfterQueueFromSources?: () => void;
 };
 
 export const useQueueHandlers = ({
@@ -47,6 +48,7 @@ export const useQueueHandlers = ({
   autoProcess,
   handleProcess,
   recordActivity,
+  onAfterQueueFromSources,
 }: UseQueueHandlersParams) => {
   const processedPendingIdsRef = useRef(new Set<string>());
 
@@ -211,9 +213,12 @@ export const useQueueHandlers = ({
         toast.info("Nothing new to queue", {
           description: "Selected items are already in the pipeline.",
         });
+        return;
       }
+
+      onAfterQueueFromSources?.();
     },
-    [addPendingItems, enqueueReviewItem, autoApprove, handleProcess, recordActivity],
+    [addPendingItems, enqueueReviewItem, autoApprove, handleProcess, onAfterQueueFromSources, recordActivity],
   );
 
   useEffect(() => {

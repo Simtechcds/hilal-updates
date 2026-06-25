@@ -142,6 +142,10 @@ const Index = () => {
     recordActivity,
   });
 
+  const handleNavigateToAllStages = useCallback(() => {
+    setActiveTab("all");
+  }, []);
+
   const { handleSendToReviewFromPending, handleSendToReviewFromSources } = useQueueHandlers({
     pendingItems,
     removePendingItem,
@@ -151,6 +155,7 @@ const Index = () => {
     autoProcess: automationSettings.autoProcess,
     handleProcess,
     recordActivity,
+    onAfterQueueFromSources: handleNavigateToAllStages,
   });
 
   const queuedSourceItemIds = useMemo(
@@ -331,7 +336,6 @@ const Index = () => {
                 automationSettings={automationSettings}
                 onAutomationChange={handleAutomationSettingsChange}
                 scanResults={scanSnapshot.scanResults}
-                existingMatchCounts={scanSnapshot.existingMatchCounts}
                 lastScanLabel={scanSnapshot.lastScanLabel}
                 csvItemCount={scanSnapshot.csvItemCount}
                 rssItemCount={scanSnapshot.rssItemCount}

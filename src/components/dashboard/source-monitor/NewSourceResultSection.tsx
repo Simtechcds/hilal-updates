@@ -1,4 +1,4 @@
-import { Cloud, ExternalLink, Eye, Globe, Pencil, Radio, RefreshCw, Wifi } from "lucide-react";
+import { Cloud, ExternalLink, Eye, Globe, Loader2, Pencil, Radio, RefreshCw, ShieldCheck, Wifi, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import {
 import { LookbackControl } from "./LookbackControl";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
 import { formatDateBadge, formatScanTimestamp, getLikelyLiveMasjidType } from "./utils";
+import { isMegaItemNeedsRepair } from "@/lib/mega-health";
 
 type NewSourceResultSectionProps = {
   result: SourceScanSummary;
@@ -55,6 +56,11 @@ export const NewSourceResultSection = ({
     editingMegaLinks,
     setEditingMegaLinks,
     updateMegaFolderLink,
+    megaVerifyReport,
+    isMegaVerifying,
+    repairingMegaItemIds,
+    repairMegaScanItem,
+    verifyMegaSharedLinks,
     mixlrLookback,
     setMixlrLookback,
     liveMasjidAvailableDates,
@@ -222,19 +228,60 @@ export const NewSourceResultSection = ({
 
       {result.provider === "mega-drive" && megaFolderLinks.length > 0 && (
         <div className="mt-3 space-y-2 border-t border-border/30 pt-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-muted-foreground">MEGA folder links</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={cn("h-7 rounded-lg gap-1.5 text-xs", neutralSlateButtonClass)}
-              onClick={() => setEditingMegaLinks((current) => !current)}
-            >
-              <Pencil className="h-3 w-3" />
-              {editingMegaLinks ? "Done" : "Edit links"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn("h-7 rounded-lg gap-1.5 text-xs", neutralSlateButtonClass)}
+                disabled={isMegaVerifying}
+                onClick={() => void verifyMegaSharedLinks()}
+              >
+                {isMegaVerifying ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <ShieldCheck className="h-3 w-3" />
+                )}
+                {isMegaVerifying ? "Verifying…" : "Verify shares"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn("h-7 rounded-lg gap-1.5 text-xs", neutralSlateButtonClass)}
+                onClick={() => setEditingMegaLinks((current) => !current)}
+              >
+                <Pencil className="h-3 w-3" />
+                {editingMegaLinks ? "Done" : "Edit links"}
+              </Button>
+            </div>
           </div>
+
+          {megaVerifyReport && (
+            <div className="rounded-xl border border-border/50 bg-background/70 px-3 py-2 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">{megaVerifyReport.message}</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {megaVerifyReport.sections.map((section) => (
+                  <span
+                    key={section.section}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5",
+                      section.status === "ok"
+                        ? "border-green-700/30 bg-green-700/10 text-green-800"
+                        : section.status === "needs_repair"
+                          ? "border-amber-600/30 bg-amber-600/10 text-amber-800"
+                          : "border-orange-600/30 bg-orange-600/10 text-orange-800",
+                    )}
+                  >
+                    {section.section}: {section.sharedCount}
+                    {section.sharedNeedsRepair > 0 ? ` (${section.sharedNeedsRepair} repair)` : ""}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {editingMegaLinks ? (
             <div className="space-y-2">
@@ -330,6 +377,8 @@ export const NewSourceResultSection = ({
             const isQueueSelectable = isQueueSelectableItem(result.provider, item);
             const isSelected = selectedQueueIdSet.has(queueId);
             const isRerun = item.state === "duplicate" && isQueueSelectable;
+            const needsMegaRepair = result.provider === "mega-drive" && isMegaItemNeedsRepair(item);
+            const isRepairingMega = repairingMegaItemIds.has(item.id);
 
             return (
               <div
@@ -372,6 +421,11 @@ export const NewSourceResultSection = ({
                           In pipeline
                         </span>
                       )}
+                      {needsMegaRepair && (
+                        <span className="rounded-full border border-amber-600/30 bg-amber-600/10 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                          Undisclosed — repair available
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {item.recordedAt && (
@@ -395,45 +449,64 @@ export const NewSourceResultSection = ({
                       </div>
                     )}
                   </div>
-                  {item.audioUrl && (
-                    <div className="flex flex-wrap items-center gap-2 lg:self-center">
-                      {isQueueSelectable && (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
-                            onClick={() => openSourcePreview(result, item)}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            Preview
-                          </Button>
-                          {isRerun && (
+                  <div className="flex flex-wrap items-center gap-2 lg:self-center">
+                    {needsMegaRepair && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg gap-1.5 border-amber-600/30 bg-amber-600/10 text-amber-800 hover:bg-amber-600/15"
+                        disabled={isRepairingMega}
+                        onClick={() => void repairMegaScanItem(item)}
+                      >
+                        {isRepairingMega ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Wrench className="h-3.5 w-3.5" />
+                        )}
+                        {isRepairingMega ? "Repairing…" : "Repair"}
+                      </Button>
+                    )}
+                    {item.audioUrl && (
+                      <>
+                        {isQueueSelectable && (
+                          <>
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="rounded-lg gap-1.5 border-amber-600/30 bg-amber-600/10 text-amber-800 hover:bg-amber-600/15"
-                              onClick={() => sendSingleToReview(queueId)}
+                              className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
+                              onClick={() => openSourcePreview(result, item)}
                             >
-                              <RefreshCw className="h-3.5 w-3.5" />
-                              Rerun
+                              <Eye className="h-3.5 w-3.5" />
+                              Preview
                             </Button>
-                          )}
-                        </>
-                      )}
-                      <a
-                        href={item.audioUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
-                      >
-                        Open audio
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  )}
+                            {isRerun && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="rounded-lg gap-1.5 border-amber-600/30 bg-amber-600/10 text-amber-800 hover:bg-amber-600/15"
+                                onClick={() => sendSingleToReview(queueId)}
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                                Rerun
+                              </Button>
+                            )}
+                          </>
+                        )}
+                        <a
+                          href={item.audioUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
+                        >
+                          Open audio
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             );

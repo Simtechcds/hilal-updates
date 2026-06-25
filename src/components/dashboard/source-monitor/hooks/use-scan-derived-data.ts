@@ -6,14 +6,14 @@ import {
   MASJID_SITE_SECTION_LABELS,
   MEGA_SECTION_PRIORITY,
 } from "../constants";
+import { getMasjidSiteSection, getMegaSection } from "../utils";
 import {
-  formatDateBadge,
-  getMasjidSiteRecordedDate,
-  getMasjidSiteSection,
-  getMegaSection,
-  normalizeDateForMatch,
-  sortItemsByRecordedDateDesc,
-} from "../utils";
+  applySourceDisplayFilters,
+  getLiveMasjidAvailableDates,
+  getMasjidSiteAvailableDates,
+  getScopedLiveMasjidDates,
+  getScopedMasjidSiteDates,
+} from "@/lib/source-display-filters";
 import {
   buildExistingAudioReference,
   getExistingAudioMatch,
@@ -78,39 +78,26 @@ export const useScanDerivedData = ({
 
   const liveMasjidAvailableDates = useMemo(() => {
     const liveMasjidResult = matchedScanResults.find((result) => result.provider === "livemasjid");
-    if (!liveMasjidResult) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        liveMasjidResult.items
-          .map((item) => normalizeDateForMatch(item.recordedAt))
-          .filter((value): value is string => Boolean(value)),
-      ),
-    ).sort((left, right) => right.localeCompare(left));
+    return liveMasjidResult ? getLiveMasjidAvailableDates(liveMasjidResult.items) : [];
   }, [matchedScanResults]);
 
   const masjidSiteAvailableDates = useMemo(() => {
     const masjidSiteResult = matchedScanResults.find((result) => result.provider === "masjid-site");
-    if (!masjidSiteResult) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        masjidSiteResult.items
-          .filter((item) => getMasjidSiteSection(item) === selectedMasjidSiteSection)
-          .map((item) => getMasjidSiteRecordedDate(item))
-          .filter((value): value is string => Boolean(value)),
-      ),
-    ).sort((left, right) => right.localeCompare(left));
+    return masjidSiteResult
+      ? getMasjidSiteAvailableDates(masjidSiteResult.items, selectedMasjidSiteSection)
+      : [];
   }, [matchedScanResults, selectedMasjidSiteSection]);
 
-  const scopedMasjidSiteDates = useMemo(
-    () => masjidSiteAvailableDates.slice(0, Number(masjidSiteLookbackDays)),
-    [masjidSiteAvailableDates, masjidSiteLookbackDays],
-  );
+  const scopedMasjidSiteDates = useMemo(() => {
+    const masjidSiteResult = matchedScanResults.find((result) => result.provider === "masjid-site");
+    return masjidSiteResult
+      ? getScopedMasjidSiteDates(
+          masjidSiteResult.items,
+          selectedMasjidSiteSection,
+          masjidSiteLookbackDays,
+        )
+      : [];
+  }, [masjidSiteLookbackDays, matchedScanResults, selectedMasjidSiteSection]);
 
   const masjidSiteSectionCounts = useMemo(() => {
     const masjidSiteResult = matchedScanResults.find((result) => result.provider === "masjid-site");
@@ -123,10 +110,12 @@ export const useScanDerivedData = ({
     );
   }, [matchedScanResults]);
 
-  const scopedLiveMasjidDates = useMemo(
-    () => liveMasjidAvailableDates.slice(0, Number(liveMasjidLookbackDays)),
-    [liveMasjidAvailableDates, liveMasjidLookbackDays],
-  );
+  const scopedLiveMasjidDates = useMemo(() => {
+    const liveMasjidResult = matchedScanResults.find((result) => result.provider === "livemasjid");
+    return liveMasjidResult
+      ? getScopedLiveMasjidDates(liveMasjidResult.items, liveMasjidLookbackDays)
+      : [];
+  }, [liveMasjidLookbackDays, matchedScanResults]);
 
   const megaSectionCounts = useMemo(() => {
     const megaResult = matchedScanResults.find((result) => result.provider === "mega-drive");
@@ -152,102 +141,22 @@ export const useScanDerivedData = ({
 
   const displayScanResults = useMemo(
     () =>
-      matchedScanResults.map((result) => {
-        if (result.provider === "masjid-site") {
-          const itemsWithinSection = result.items.filter(
-            (item) => getMasjidSiteSection(item) === selectedMasjidSiteSection,
-          );
-          const itemsWithinLookback = sortItemsByRecordedDateDesc(
-            itemsWithinSection.filter((item) => {
-              const recordedDate = getMasjidSiteRecordedDate(item);
-              return recordedDate ? scopedMasjidSiteDates.includes(recordedDate) : true;
-            }),
-            getMasjidSiteRecordedDate,
-          );
-          const items =
-            selectedMasjidSiteDate === "all"
-              ? itemsWithinLookback
-              : sortItemsByRecordedDateDesc(
-                  itemsWithinLookback.filter(
-                    (item) => getMasjidSiteRecordedDate(item) === selectedMasjidSiteDate,
-                  ),
-                  getMasjidSiteRecordedDate,
-                );
-
-          return {
-            ...result,
-            items,
-            message:
-              items.length > 0
-                ? `Showing ${items.length} ${selectedMasjidSiteSection} item${items.length === 1 ? "" : "s"} from the selected lookback${selectedMasjidSiteDate !== "all" ? ` for Last ${scopedMasjidSiteDates.indexOf(selectedMasjidSiteDate) + 1}` : ""}.`
-                : `No ${selectedMasjidSiteSection} items were found for the selected lookback window.`,
-          };
-        }
-
-        if (result.provider === "mega-drive") {
-          const sectionFiltered =
-            selectedMegaSection === "all"
-              ? result.items
-              : result.items.filter((item) => getMegaSection(item) === selectedMegaSection);
-          const sortedItems = sortItemsByRecordedDateDesc(sectionFiltered, getSourceScanItemDateToken);
-          const items = sortedItems.slice(0, Number(megaLookback));
-          const sectionLabel = selectedMegaSection === "all" ? "All sections" : selectedMegaSection;
-
-          return {
-            ...result,
-            items,
-            message:
-              items.length > 0
-                ? `${sectionLabel} — ${items.length} item${items.length === 1 ? "" : "s"} (last ${megaLookback})`
-                : `No items found for ${sectionLabel} in the last ${megaLookback} entries.`,
-          };
-        }
-
-        if (result.provider === "mixlr") {
-          const sortedItems = sortItemsByRecordedDateDesc(result.items, getSourceScanItemDateToken);
-          const items = sortedItems.slice(0, Number(mixlrLookback));
-
-          return {
-            ...result,
-            items,
-            message:
-              items.length > 0
-                ? `Showing ${items.length} Mixlr item${items.length === 1 ? "" : "s"} from the last ${mixlrLookback}.`
-                : `No Mixlr items were found for the last ${mixlrLookback} entries.`,
-          };
-        }
-
-        if (result.provider !== "livemasjid") {
-          return result;
-        }
-
-        const itemsWithinLookback = result.items.filter((item) => {
-          const recordedDate = normalizeDateForMatch(item.recordedAt);
-          return recordedDate ? scopedLiveMasjidDates.includes(recordedDate) : false;
-        });
-        const items =
-          selectedLiveMasjidDate === "all"
-            ? itemsWithinLookback
-            : itemsWithinLookback.filter(
-                (item) => normalizeDateForMatch(item.recordedAt) === selectedLiveMasjidDate,
-              );
-
-        return {
-          ...result,
-          items,
-          message:
-            items.length > 0
-              ? `Showing ${items.length} Live Masjid item${items.length === 1 ? "" : "s"} from the latest ${liveMasjidLookbackDays} day${liveMasjidLookbackDays === "1" ? "" : "s"}${selectedLiveMasjidDate !== "all" ? ` for ${formatDateBadge(selectedLiveMasjidDate)}` : ""}.`
-              : `No Live Masjid items were found for the selected ${selectedLiveMasjidDate === "all" ? "day range" : "date filter"}.`,
-        };
+      applySourceDisplayFilters(matchedScanResults, {
+        selectedMasjidSiteSection,
+        masjidSiteLookbackDays,
+        selectedMasjidSiteDate,
+        liveMasjidLookbackDays,
+        selectedLiveMasjidDate,
+        selectedMegaSection,
+        megaLookback,
+        mixlrLookback,
       }),
     [
       liveMasjidLookbackDays,
       matchedScanResults,
+      masjidSiteLookbackDays,
       megaLookback,
       mixlrLookback,
-      scopedLiveMasjidDates,
-      scopedMasjidSiteDates,
       selectedLiveMasjidDate,
       selectedMasjidSiteDate,
       selectedMasjidSiteSection,

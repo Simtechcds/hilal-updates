@@ -46,6 +46,11 @@ export interface SourceScanItem {
   section?: string;
   state?: "new" | "duplicate";
   matchReason?: ExistingAudioMatchReason;
+  /** MEGA share scan: file name missing on shared link (undisclosed). */
+  needsRepair?: boolean;
+  megaShareUrl?: string;
+  megaFileId?: string;
+  megaTimestamp?: number;
 }
 
 export interface SourceScanSummary {

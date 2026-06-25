@@ -1,21 +1,51 @@
-import { useState } from "react";
-import type { CsvCategoryTabId, RssFeedTabId } from "./constants";
-import type { MasjidSiteSectionLabel } from "./types";
+import { useEffect, useState } from "react";
+import type { CsvCategoryTabId, RssFeedTabId } from "../constants";
+import type { MasjidSiteSectionLabel } from "../types";
+import {
+  readSourceFilterPrefs,
+  writeSourceFilterPrefs,
+} from "@/lib/source-filter-prefs";
 
 export const useSourceFilterState = () => {
+  const initialPrefs = readSourceFilterPrefs();
+
   const [newSourceFilter, setNewSourceFilter] = useState<string>("all");
   const [existingSourceFilter, setExistingSourceFilter] = useState<string>("all");
   const [selectedRssFeedTab, setSelectedRssFeedTab] = useState<RssFeedTabId>("morning");
   const [selectedCsvCategoryTab, setSelectedCsvCategoryTab] = useState<CsvCategoryTabId>("morning");
-  const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>("Fajr");
-  const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState("5");
-  const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState<string>("all");
-  const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState("7");
-  const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState<string>("all");
-  const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
-  const [megaLookback, setMegaLookback] = useState("5");
-  const [mixlrLookback, setMixlrLookback] = useState("5");
+  const [selectedMasjidSiteSection, setSelectedMasjidSiteSection] = useState<MasjidSiteSectionLabel>(
+    initialPrefs.selectedMasjidSiteSection,
+  );
+  const [masjidSiteLookbackDays, setMasjidSiteLookbackDays] = useState(initialPrefs.masjidSiteLookbackDays);
+  const [selectedMasjidSiteDate, setSelectedMasjidSiteDate] = useState(initialPrefs.selectedMasjidSiteDate);
+  const [liveMasjidLookbackDays, setLiveMasjidLookbackDays] = useState(initialPrefs.liveMasjidLookbackDays);
+  const [selectedLiveMasjidDate, setSelectedLiveMasjidDate] = useState(initialPrefs.selectedLiveMasjidDate);
+  const [selectedMegaSection, setSelectedMegaSection] = useState(initialPrefs.selectedMegaSection);
+  const [megaLookback, setMegaLookback] = useState(initialPrefs.megaLookback);
+  const [mixlrLookback, setMixlrLookback] = useState(initialPrefs.mixlrLookback);
   const [existingCsvLookback, setExistingCsvLookback] = useState("5");
+
+  useEffect(() => {
+    writeSourceFilterPrefs({
+      selectedMasjidSiteSection,
+      masjidSiteLookbackDays,
+      selectedMasjidSiteDate,
+      liveMasjidLookbackDays,
+      selectedLiveMasjidDate,
+      selectedMegaSection,
+      megaLookback,
+      mixlrLookback,
+    });
+  }, [
+    liveMasjidLookbackDays,
+    masjidSiteLookbackDays,
+    megaLookback,
+    mixlrLookback,
+    selectedLiveMasjidDate,
+    selectedMasjidSiteDate,
+    selectedMasjidSiteSection,
+    selectedMegaSection,
+  ]);
 
   return {
     newSourceFilter,

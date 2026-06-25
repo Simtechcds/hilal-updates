@@ -148,7 +148,7 @@ const findYearFolder = async (storage, year) => {
 
 // ─── Item builder ─────────────────────────────────────────────────────────────
 
-const buildItems = async (files, limit) => {
+const buildItems = async (files, limit, { shareUrl } = {}) => {
   const sorted = files.sort(
     (l, r) =>
       getRecordedSortTimestamp({ title: r.file.name, folderNames: r.folderNames, fileTimestamp: r.file.timestamp }) -
@@ -181,6 +181,9 @@ const buildItems = async (files, limit) => {
       fileTimestamp: file.timestamp,
     });
 
+    const needsRepair = !file.name;
+    const megaFileId = Array.isArray(file.downloadId) ? file.downloadId[0] : undefined;
+
     items.push({
       id: audioUrl ?? `${file.downloadId ?? "unknown"}-${dedupeKey}`,
       title,
@@ -188,6 +191,10 @@ const buildItems = async (files, limit) => {
       size: formatBytes(file.size),
       audioUrl,
       section,
+      needsRepair,
+      megaShareUrl: shareUrl,
+      megaFileId,
+      megaTimestamp: file.timestamp ?? undefined,
     });
   }
 
@@ -272,7 +279,7 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
   }
 
   const files = collectAudioFiles(folder);
-  const items = await buildItems(files, limit);
+  const items = await buildItems(files, limit, { shareUrl });
 
   return {
     sourceName: "Mega Drive",

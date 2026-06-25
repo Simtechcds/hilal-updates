@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Globe, Cloud, Radio, Wifi, ArrowRight, AlertCircle, Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
@@ -5,6 +6,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { AutomationSettings } from "@/lib/automation-settings";
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import { getAutomationModeLabel } from "@/lib/automation-ui";
+import {
+  applySourceDisplayFilter,
+  countFilteredItemStates,
+  getSourceDisplayContext,
+} from "@/lib/source-display-filters";
+import {
+  readSourceFilterPrefs,
+  SOURCE_FILTER_PREFS_CHANGED_EVENT,
+} from "@/lib/source-filter-prefs";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -19,7 +29,6 @@ interface DashboardViewProps {
   automationSettings: AutomationSettings;
   onAutomationChange?: (settings: AutomationSettings) => void;
   scanResults?: SourceScanSummary[];
-  existingMatchCounts?: Record<string, number>;
   lastScanLabel?: string | null;
   csvItemCount?: number;
   rssItemCount?: number;
@@ -50,7 +59,6 @@ const SOURCE_CONFIGS = [
     iconColor: "text-green-800",
     tab: "sources-new",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
-    getContext: (r: SourceScanSummary) => r.message.split("·")[1]?.trim() ?? r.message,
   },
   {
     provider: "mega-drive",
@@ -60,7 +68,6 @@ const SOURCE_CONFIGS = [
     iconColor: "text-blue-800",
     tab: "sources-new",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, "").slice(0, 22) + "...",
-    getContext: () => "All sections",
   },
   {
     provider: "mixlr",
@@ -70,8 +77,6 @@ const SOURCE_CONFIGS = [
     iconColor: "text-orange-700",
     tab: "sources-new",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
-    getContext: (r: SourceScanSummary) =>
-      r.transport === "snapshot" ? "Browser snapshot" : r.message,
   },
   {
     provider: "livemasjid",
@@ -81,7 +86,6 @@ const SOURCE_CONFIGS = [
     iconColor: "text-violet-700",
     tab: "sources-new",
     getUrl: () => "Timestamp → CDN mp3",
-    getContext: () => "Latest 1 day",
   },
 ] as const;
 
@@ -277,19 +281,18 @@ function PipelineProgress({
 function SourceCard({
   config,
   result,
-  existingCount,
+  context,
   lastScanLabel,
   onTabChange,
 }: {
   config: (typeof SOURCE_CONFIGS)[number];
   result?: SourceScanSummary;
-  existingCount: number;
+  context: string;
   lastScanLabel?: string | null;
   onTabChange: (tab: string) => void;
 }) {
   const Icon = config.icon;
-  const total = result?.items.length ?? 0;
-  const newCount = Math.max(0, total - existingCount);
+  const { total, existingCount, newCount } = countFilteredItemStates(result);
   const isLive = result?.transport === "live";
   const isReady = result?.status === "success";
   const isError = result?.status === "error";
@@ -378,7 +381,7 @@ function SourceCard({
 
       {/* Footer */}
       <p className="text-[10px] text-muted-foreground truncate">
-        {lastScanLabel ? `${lastScanLabel} · ` : ""}{result ? config.getContext(result) : "Run a scan to load data"}
+        {lastScanLabel ? `${lastScanLabel} · ` : ""}{context}
       </p>
           </button>
         </TooltipTrigger>
@@ -483,7 +486,6 @@ export const DashboardView = ({
   automationSettings,
   onAutomationChange,
   scanResults = [],
-  existingMatchCounts = {},
   lastScanLabel,
   csvItemCount = 0,
   rssItemCount = 0,
@@ -492,11 +494,21 @@ export const DashboardView = ({
   onTabChange,
   showSources = true,
 }: DashboardViewProps) => {
+  const [filterPrefs, setFilterPrefs] = useState(readSourceFilterPrefs);
+
+  useEffect(() => {
+    const syncFilterPrefs = () => setFilterPrefs(readSourceFilterPrefs());
+    window.addEventListener(SOURCE_FILTER_PREFS_CHANGED_EVENT, syncFilterPrefs);
+    return () => window.removeEventListener(SOURCE_FILTER_PREFS_CHANGED_EVENT, syncFilterPrefs);
+  }, []);
+
   const getResult = (provider: string) =>
     scanResults.find((r) => r.provider === provider);
 
-  const getExistingCount = (provider: string) =>
-    existingMatchCounts[provider] ?? 0;
+  const getDisplayResult = (provider: string) => {
+    const result = getResult(provider);
+    return result ? applySourceDisplayFilter(result, filterPrefs) : undefined;
+  };
 
   return (
     <div className="space-y-4">
@@ -520,16 +532,23 @@ export const DashboardView = ({
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {SOURCE_CONFIGS.map((config) => (
+          {SOURCE_CONFIGS.map((config) => {
+            const displayResult = getDisplayResult(config.provider);
+            const context = displayResult
+              ? getSourceDisplayContext(config.provider, filterPrefs, displayResult)
+              : "Run a scan to load data";
+
+            return (
             <SourceCard
               key={config.provider}
               config={config}
-              result={getResult(config.provider)}
-              existingCount={getExistingCount(config.provider)}
+              result={displayResult}
+              context={context}
               lastScanLabel={lastScanLabel}
               onTabChange={onTabChange}
             />
-          ))}
+            );
+          })}
 
           {/* Sheets (CSV) */}
           <ExistingSourceCard
