@@ -1,4 +1,4 @@
-import { getApiUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 
 export type PipelineProgressEvent = {
   step: string;
@@ -107,7 +107,7 @@ export const downloadPreparedAudio = async ({
   if (artworkBlob) formData.append("artwork", artworkBlob, "artwork.webp");
   if (savePreparedKey) formData.append("savePreparedKey", savePreparedKey);
 
-  const response = await fetch(getApiUrl("/api/embed-metadata"), {
+  const response = await apiFetch("/api/embed-metadata", {
     method: "POST",
     body: formData,
   });
@@ -190,7 +190,7 @@ export const downloadPreparedAudio = async ({
     return fallbackBlob;
   }
 
-  const blob = new Blob(binaryChunks, { type: "audio/mpeg" });
+  const blob = new Blob(binaryChunks as BlobPart[], { type: "audio/mpeg" });
   if (blob.size < 1024) {
     throw new Error("Tagged audio file is empty. Check that the source URL is still valid.");
   }

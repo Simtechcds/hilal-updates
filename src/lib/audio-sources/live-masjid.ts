@@ -3,7 +3,7 @@ import {
   LIVE_MASJID_RSS_URL,
   LIVE_MASJID_SOURCE_CONFIG,
 } from "./config";
-import { getApiUrl } from "../api-client";
+import { apiFetch, readApiJson } from "../api-client";
 import { defaultSourceFetcher, isBrowserRuntime } from "./shared";
 import type {
   LiveMasjidRecording,
@@ -270,12 +270,12 @@ export async function scanLiveMasjidSource({
 
   if (isBrowserRuntime) {
     try {
-      const response = await fetch(getApiUrl(`/api/scan-live-masjid?limit=${resolvedLimit}`));
-      const payload = (await response.json()) as {
+      const response = await apiFetch(`/api/scan-live-masjid?limit=${resolvedLimit}`);
+      const payload = await readApiJson<{
         ok: boolean;
         error?: string;
         result?: Awaited<ReturnType<typeof fetchLiveMasjidFromRss>>;
-      };
+      }>(response);
 
       if (!response.ok || !payload.ok || !payload.result) {
         throw new Error(payload.error || "Unable to scan Live Masjid. Run npm run dev so /api/scan-live-masjid is available.");

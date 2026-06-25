@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
-import { getApiUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
 import type { PublishDestinationSettings } from "@/lib/publish-destinations";
 import type { PublishRecord } from "@/lib/publish-history";
@@ -154,7 +154,7 @@ export const usePublishHandlers = ({
       });
 
       try {
-        const response = await fetch(getApiUrl("/api/local-publish"), {
+        const response = await apiFetch("/api/local-publish", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -272,7 +272,7 @@ export const usePublishHandlers = ({
       });
 
       try {
-        const response = await fetch(getApiUrl("/api/delete-published-record"), {
+        const response = await apiFetch("/api/delete-published-record", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -340,7 +340,7 @@ export const usePublishHandlers = ({
       });
 
       try {
-        const response = await fetch(getApiUrl("/api/local-publish"), {
+        const response = await apiFetch("/api/local-publish", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

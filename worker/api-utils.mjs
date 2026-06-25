@@ -1,3 +1,5 @@
+let errorSequence = 0;
+
 export const readRequestBody = async (request) => {
   const chunks = [];
 
@@ -15,9 +17,21 @@ export const sendJson = (res, statusCode, payload) => {
   res.end(JSON.stringify(payload));
 };
 
-export const sendError = (res, error, statusCode = 500) => {
+export const logApiError = (context, error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`[hilal-api] ${context}:`, message);
+  if (error instanceof Error && error.stack) {
+    console.error(error.stack);
+  }
+};
+
+export const sendError = (res, error, statusCode = 500, context = "request failed") => {
+  logApiError(context, error);
+
+  const errorId = `err_${Date.now()}_${++errorSequence}`;
   sendJson(res, statusCode, {
     ok: false,
-    error: error instanceof Error ? error.message : String(error),
+    error: "Request failed.",
+    errorId,
   });
 };

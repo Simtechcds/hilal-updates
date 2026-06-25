@@ -3,7 +3,7 @@ import { NOTIFICATIONS_STORAGE_KEY, persistNotifications } from "@/lib/notificat
 import { PUBLISH_HISTORY_STORAGE_KEY, persistPublishHistory } from "@/lib/publish-history";
 import { PENDING_QUEUE_STORAGE_KEY } from "@/hooks/use-pending-items";
 import { REVIEW_QUEUE_STORAGE_KEY, persistReviewQueue } from "@/lib/review-queue";
-import { getApiUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 
 import { safeStorage } from "@/lib/safe-storage";
 
@@ -19,7 +19,7 @@ export const clearWorkspaceStorage = () => {
 /** Clears browser workspace data and server publish job files, then reloads the app. */
 export const resetWorkspace = async () => {
   try {
-    await fetch(getApiUrl("/api/reset-workspace"), { method: "POST" });
+    await apiFetch("/api/reset-workspace", { method: "POST" });
   } catch {
     // Dev server may be offline; still clear browser state.
   }
