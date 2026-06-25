@@ -4,9 +4,6 @@ export type CloudDriveConfig = {
   provider: string;
   shareUrl: string;
   archiveFolder: string;
-  accessToken: string;
-  email: string;
-  password: string;
 };
 
 export type PodcastFeedConfig = {
@@ -25,9 +22,6 @@ export const defaultCloudDriveConfig: CloudDriveConfig = {
   provider: "Dropbox",
   shareUrl: "",
   archiveFolder: "/iHilal",
-  accessToken: "",
-  email: "",
-  password: "",
 };
 
 export const defaultPodcastFeedConfig: PodcastFeedConfig = {
@@ -37,10 +31,26 @@ export const defaultPodcastFeedConfig: PodcastFeedConfig = {
   author: "Musjid Al Hilal",
 };
 
+const sanitizeCloudDriveConfig = (value: Record<string, unknown>): CloudDriveConfig => ({
+  provider:
+    typeof value.provider === "string" && value.provider.trim().length > 0
+      ? value.provider
+      : defaultCloudDriveConfig.provider,
+  shareUrl: typeof value.shareUrl === "string" ? value.shareUrl : defaultCloudDriveConfig.shareUrl,
+  archiveFolder:
+    typeof value.archiveFolder === "string" && value.archiveFolder.trim().length > 0
+      ? value.archiveFolder
+      : defaultCloudDriveConfig.archiveFolder,
+});
+
 export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T) => {
   const parsed = safeStorage.getJSON(storageKey, null as Record<string, unknown> | null);
   if (!parsed) {
     return fallbackValue;
+  }
+
+  if (storageKey === PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive) {
+    return sanitizeCloudDriveConfig(parsed) as T;
   }
 
   const fallbackEntries = Object.entries(fallbackValue as Record<string, unknown>);
@@ -54,5 +64,10 @@ export const readStoredPublishConfig = <T,>(storageKey: string, fallbackValue: T
 };
 
 export const persistStoredPublishConfig = <T,>(storageKey: string, value: T) => {
+  if (storageKey === PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive) {
+    safeStorage.setJSON(storageKey, sanitizeCloudDriveConfig(value as Record<string, unknown>));
+    return;
+  }
+
   safeStorage.setJSON(storageKey, value);
 };

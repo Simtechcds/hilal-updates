@@ -75,6 +75,23 @@ Without `.env.local`, scans may still run (with browser/snapshot limits) but **A
 
 3. **Local dev** — unchanged: `npm run dev` serves UI + `/api/*` on port 8080 (no `VITE_PUBLISH_API_BASE_URL` needed).
 
+### API security (Railway / public deploy)
+
+Set a shared secret on Railway and in the frontend build:
+
+```env
+API_SECRET=<long-random-string>
+VITE_API_SECRET=<same-value>
+```
+
+- Railway enforces `Authorization: Bearer` on all `/api/*` routes except `/api/health`.
+- Audio proxy URLs also accept `?access_token=` for `<audio src>` playback.
+- `/api/proxy-audio` only fetches allowlisted audio hosts (blocks SSRF to internal networks).
+- API errors return generic messages; details are logged server-side only.
+- Dropbox/Captivate/MEGA credentials stay in Railway env — not in browser `localStorage`.
+
+When `API_SECRET` is unset, local development works without auth headers (not for production).
+
 ### Single Railway service (UI + API)
 
 Set `SERVE_STATIC=1` (default), run `npm run build` in the Railway build step, then `npm start` serves both `dist/` and `/api/*`.

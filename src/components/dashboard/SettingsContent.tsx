@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
-import { getApiUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 import { getPublishWorkerErrorMessage, LOCAL_PUBLISH_WORKER_MESSAGE, readJsonSafely } from "@/lib/publish-worker";
 import {
   defaultCloudDriveConfig,
@@ -74,7 +74,7 @@ export const SettingsContent = ({
   }, [initialPublishDestinations]);
 
   useEffect(() => {
-    fetch(getApiUrl("/api/publish-runtime"))
+    apiFetch("/api/publish-runtime")
       .then(async (response) => {
         const { payload, text } = await readJsonSafely(response);
 
@@ -247,7 +247,7 @@ export const SettingsContent = ({
     }
 
     try {
-      const response = await fetch(getApiUrl("/api/test-dropbox-credentials"), {
+      const response = await apiFetch("/api/test-dropbox-credentials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ useEnv: true }),
@@ -298,7 +298,7 @@ export const SettingsContent = ({
     }
 
     try {
-      const response = await fetch(getApiUrl("/api/publish-runtime?validate=1"));
+      const response = await apiFetch("/api/publish-runtime?validate=1");
       const { payload, text } = await readJsonSafely(response);
 
       if (!response.ok || !payload?.ok || !payload.captivate) {

@@ -1,6 +1,6 @@
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { defaultMegaFolderLinks } from "@/lib/mega-folder-links";
-import { getApiUrl } from "../api-client";
+import { apiFetch } from "../api-client";
 import { createSourceScanSummary, isBrowserRuntime } from "./shared";
 import type { SourceScanItem, SourceScanSummary } from "./types";
 
@@ -94,8 +94,8 @@ const scanMegaSharedFolders = async ({
         }));
       }
 
-      const response = await fetch(
-        getApiUrl(`/api/scan-mega?shareUrl=${encodeURIComponent(folderConfig.shareUrl)}&limit=${limit}`),
+      const response = await apiFetch(
+        `/api/scan-mega?shareUrl=${encodeURIComponent(folderConfig.shareUrl)}&limit=${limit}`,
       );
       const payload = (await response.json()) as {
         ok: boolean;
@@ -145,8 +145,8 @@ const scanMegaAuthenticated = async ({
       return null;
     }
 
-    const response = await fetch(
-      getApiUrl(`/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`),
+    const response = await apiFetch(
+      `/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`,
     );
     if (!response.ok) {
       return null;

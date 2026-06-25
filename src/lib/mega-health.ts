@@ -1,4 +1,4 @@
-import { getApiUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 import type { SourceScanItem } from "@/lib/audio-sources/index";
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 
@@ -54,7 +54,7 @@ export const repairMegaItem = async ({
   megaTimestamp?: number;
   dryRun?: boolean;
 }): Promise<MegaRepairResult> => {
-  const response = await fetch(getApiUrl("/api/mega-repair"), {
+  const response = await apiFetch("/api/mega-repair", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -91,7 +91,7 @@ export const verifyMegaShares = async ({
     limit: String(limit),
     folderLinks: JSON.stringify(folderLinks),
   });
-  const response = await fetch(getApiUrl(`/api/mega-verify?${params.toString()}`));
+  const response = await apiFetch(`/api/mega-verify?${params.toString()}`);
   const payload = (await response.json()) as {
     ok: boolean;
     error?: string;

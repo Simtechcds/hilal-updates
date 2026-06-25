@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { registerExpressApiRoutes } from "./api-routes.mjs";
+import { isApiAuthRequired } from "./api-auth.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
@@ -57,6 +58,7 @@ if (serveStatic) {
 app.listen(port, () => {
   console.log(`[hilal-api] listening on port ${port}`);
   console.log(`[hilal-api] static UI: ${serveStatic ? "enabled" : "disabled"}`);
+  console.log(`[hilal-api] API auth: ${isApiAuthRequired() ? "enabled" : "disabled"}`);
   if (parseAllowedOrigins().length > 0) {
     console.log(`[hilal-api] CORS origins: ${parseAllowedOrigins().join(", ")}`);
   }
