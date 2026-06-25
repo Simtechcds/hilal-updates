@@ -96,13 +96,18 @@ export const SettingsContent = ({
             setPodcastRuntime(payload.captivate as PodcastRuntimeState);
           }
           if (payload.dropbox) {
-            setDropboxRuntime(payload.dropbox as DropboxRuntimeState);
+            const dropbox = payload.dropbox as DropboxRuntimeState & {
+              configured?: boolean;
+              uploadFolder?: string;
+              shareUrl?: string;
+            };
+            setDropboxRuntime(dropbox);
             // Pre-fill form with .env values if available
-            if (payload.dropbox.configured) {
+            if (dropbox.configured) {
               setCloudDriveConfig(current => ({
                 ...current,
-                archiveFolder: payload.dropbox.uploadFolder || current.archiveFolder,
-                shareUrl: payload.dropbox.shareUrl || current.shareUrl,
+                archiveFolder: dropbox.uploadFolder || current.archiveFolder,
+                shareUrl: dropbox.shareUrl || current.shareUrl,
               }));
             }
           }
