@@ -20,7 +20,9 @@ import { repairMegaFile, verifyMegaSharedFolders } from "./mega-repair-service.j
 import { resetWorkspaceDataFiles } from "./reset-workspace-data.js";
 import { savePreparedAudio } from "./prepared-audio-store.js";
 import { projectRoot } from "./load-env.js";
-import { readRequestBody, sendError, sendJson } from "./api-utils.mjs";
+import { verifyApiAuth } from "./api-auth.mjs";
+import { assertProxyAudioUrlAllowed } from "./proxy-audio-policy.mjs";
+import { logApiError, readRequestBody, sendError, sendJson } from "./api-utils.mjs";
 
 const getRequestUrl = (req) => new URL(req.url ?? "/", "http://127.0.0.1");
 
@@ -395,13 +397,10 @@ export const handleProxyAudio = async (req, res) => {
   try {
     const requestUrl = getRequestUrl(req);
     const targetUrl = requestUrl.searchParams.get("url");
+    const validatedUrl = assertProxyAudioUrlAllowed(targetUrl);
 
-    if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
-      throw new Error("url query parameter must be a valid http(s) address.");
-    }
-
-    if (parseMegaFileUrl(targetUrl)) {
-      const buffer = await fetchRemoteAudioBuffer(targetUrl);
+    if (parseMegaFileUrl(validatedUrl)) {
+      const buffer = await fetchRemoteAudioBuffer(validatedUrl);
 
       if (req.method === "HEAD") {
         res.statusCode = 200;
@@ -444,7 +443,7 @@ export const handleProxyAudio = async (req, res) => {
       upstreamHeaders.Range = String(req.headers.range);
     }
 
-    const upstream = await fetch(targetUrl, {
+    const upstream = await fetch(validatedUrl, {
       method: req.method,
       headers: upstreamHeaders,
       redirect: "follow",
@@ -491,14 +490,11 @@ export const handleTestDropboxCredentials = async (req, res) => {
     const result = await testDropboxCredentials(accessToken);
     sendJson(res, 200, result);
   } catch (error) {
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json");
-    res.end(
-      JSON.stringify({
-        success: false,
-        message: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    logApiError("test-dropbox-credentials", error);
+    sendJson(res, 500, {
+      success: false,
+      message: "Dropbox credential test failed.",
+    });
   }
 
   return true;
@@ -537,6 +533,10 @@ const API_ROUTES = [
 ];
 
 export const handleApiRequest = async (req, res) => {
+  if (!verifyApiAuth(req, res)) {
+    return true;
+  }
+
   const pathname = getRequestUrl(req).pathname;
   const route = API_ROUTES.find((entry) => entry.path === pathname);
 

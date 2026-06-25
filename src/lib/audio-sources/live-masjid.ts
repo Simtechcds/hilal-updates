@@ -3,7 +3,7 @@ import {
   LIVE_MASJID_RSS_URL,
   LIVE_MASJID_SOURCE_CONFIG,
 } from "./config";
-import { getApiUrl } from "../api-client";
+import { apiFetch } from "../api-client";
 import { defaultSourceFetcher, isBrowserRuntime } from "./shared";
 import type {
   LiveMasjidRecording,
@@ -270,7 +270,7 @@ export async function scanLiveMasjidSource({
 
   if (isBrowserRuntime) {
     try {
-      const response = await fetch(getApiUrl(`/api/scan-live-masjid?limit=${resolvedLimit}`));
+      const response = await apiFetch(`/api/scan-live-masjid?limit=${resolvedLimit}`);
       const payload = (await response.json()) as {
         ok: boolean;
         error?: string;

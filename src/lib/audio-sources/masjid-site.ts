@@ -1,4 +1,4 @@
-import { getApiUrl } from "../api-client";
+import { apiFetch } from "../api-client";
 import { DEFAULT_SCAN_LIMIT, MASJID_SITE_SCAN_URL, MASJID_SITE_SOURCE_CONFIG } from "./config";
 import { createSourceScanSummary, defaultSourceFetcher, getUniqueMatches, isBrowserRuntime } from "./shared";
 import type {
@@ -90,7 +90,7 @@ export async function scanMasjidSiteSource({
 }: ScanSourceOptions & { limit?: number } = {}): Promise<SourceScanSummary> {
   if (isBrowserRuntime) {
     try {
-      const response = await fetch(getApiUrl(`/api/scan-masjid-site?limit=${limit}`));
+      const response = await apiFetch(`/api/scan-masjid-site?limit=${limit}`);
       const payload = (await response.json()) as {
         ok: boolean;
         error?: string;
