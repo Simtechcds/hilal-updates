@@ -1,6 +1,6 @@
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { defaultMegaFolderLinks } from "@/lib/mega-folder-links";
-import { apiFetch } from "../api-client";
+import { apiFetch, readApiJson } from "../api-client";
 import { createSourceScanSummary, isBrowserRuntime } from "./shared";
 import type { SourceScanItem, SourceScanSummary } from "./types";
 
@@ -97,11 +97,11 @@ const scanMegaSharedFolders = async ({
       const response = await apiFetch(
         `/api/scan-mega?shareUrl=${encodeURIComponent(folderConfig.shareUrl)}&limit=${limit}`,
       );
-      const payload = (await response.json()) as {
+      const payload = await readApiJson<{
         ok: boolean;
         error?: string;
         summary?: SourceScanSummary;
-      };
+      }>(response);
 
       if (!response.ok || !payload.ok || !payload.summary) {
         throw new Error(payload.error || `Unable to scan MEGA folder: ${folderConfig.section}`);
@@ -152,7 +152,7 @@ const scanMegaAuthenticated = async ({
       return null;
     }
 
-    const payload = (await response.json()) as { ok: boolean; summary?: SourceScanSummary };
+    const payload = await readApiJson<{ ok: boolean; summary?: SourceScanSummary }>(response);
     if (payload.ok && payload.summary && payload.summary.items.length > 0) {
       return createSourceScanSummary(payload.summary);
     }
