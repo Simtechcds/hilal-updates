@@ -35,3 +35,10 @@ await timed("authenticated-all", () =>
 );
 
 console.log("\nPhase 1 behaviour: use shared when sharedTotalItems > 0 (skip auth login).");
+console.log(
+  `Speedup: shared ~${sharedTotalMs}ms vs auth (see authenticated-all above) — Phase 1 skips auth when shares return items.`,
+);
+
+// megajs keeps an authenticated session open; without an explicit exit the process can
+// hang on background API calls until a connect timeout (~2h+ observed on Windows).
+process.exit(0);
