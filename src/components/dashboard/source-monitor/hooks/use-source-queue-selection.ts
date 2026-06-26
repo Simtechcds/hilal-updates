@@ -72,7 +72,12 @@ export const useSourceQueueSelection = ({
       return;
     }
 
-    const selectedEntries = selectableQueueItems.filter(
+    const allAvailableEntries = [
+      ...selectableQueueItems,
+      ...reviewQueueableItems.filter((r) => !selectableQueueItems.some((s) => s.queueId === r.queueId)),
+    ];
+
+    const selectedEntries = allAvailableEntries.filter(
       (entry) => queueIds.includes(entry.queueId) && !queuedPipelineItemIds.has(entry.queueId),
     );
     const itemsToQueue = selectedEntries.map((entry) => createPendingAudioItem(entry.result, entry.item));
