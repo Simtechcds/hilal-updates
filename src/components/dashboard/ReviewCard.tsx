@@ -145,11 +145,17 @@ export const ReviewCard = ({
       .then((data) => {
         const metaCat = String(draft.category || "").trim().toLowerCase();
         const metaAlb = String(draft.album || "").trim().toLowerCase();
-        const match = data.find((k: any) => {
+        let match = data.find((k: any) => {
           const c = String(k.Category || "").trim().toLowerCase();
           const a = String(k.Albums || "").trim().toLowerCase();
           return (c && c === metaCat) || (a && a === metaAlb);
         });
+        
+        // Fallback so the dual card UI remains visible even if category is "Miscellaneous"
+        if (!match && data.length > 0) {
+          match = data[0];
+        }
+
         if (match) {
           setKhataniDraft({
             ...draft,
