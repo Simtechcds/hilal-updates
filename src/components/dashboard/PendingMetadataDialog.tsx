@@ -101,55 +101,79 @@ type MetadataGridProps = {
 
 export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridProps) => {
   if (khataniDraft) {
-    const differences = {
-      speaker: draft.speaker !== khataniDraft.speaker,
-      category: draft.category !== khataniDraft.category,
-      album: draft.album !== khataniDraft.album,
-      year: draft.year !== khataniDraft.year,
-      genre: draft.genre !== khataniDraft.genre,
-      bitrate: draft.bitrate !== khataniDraft.bitrate,
-    };
+    const hilalMissing = getMissingRequiredMetadataFields(draft);
+    const khataniMissing = getMissingRequiredMetadataFields(khataniDraft);
+    const hilalThumb = draft.thumbnail || getCategoryThumbnail(draft.category || "miscellaneous");
+    const khataniThumb = khataniDraft.thumbnail || getCategoryThumbnail(khataniDraft.category || "miscellaneous");
 
-    const Row = ({ label, v1, v2, diff }: { label: string; v1: string; v2: string; diff: boolean }) => (
-      <div className="flex border-b border-white/10 last:border-b-0 hover:brightness-105 transition-all">
-        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-foreground/40 flex items-center bg-black/10">
-          {label}
-        </div>
-        <div className="flex-1 border-r border-white/10 px-3 py-2.5 text-sm font-medium text-foreground/80">
-          {v1}
-        </div>
-        <div className={cn(
-          "flex-1 px-3 py-2.5 text-sm font-semibold transition-all",
-          diff
-            ? "bg-amber-600/20 text-amber-500 dark:text-amber-300 border-l-2 border-amber-500/60"
-            : "bg-black/15 text-foreground/75"
+    const FieldRow = ({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) => (
+      <div className="flex flex-col">
+        <span className="text-[9px] font-bold uppercase tracking-wider text-foreground/35 mb-0.5">{label}</span>
+        <span className={cn(
+          "text-[13px] font-semibold leading-tight",
+          !value || value.trim() === "" ? "italic text-red-400" :
+          highlight ? "text-amber-400" : "text-foreground/85"
         )}>
-          {v2}
-        </div>
+          {(!value || value.trim() === "") ? "Missing" : value}
+        </span>
       </div>
     );
 
     return (
-      <div className={cn("flex-1 min-w-0 flex flex-col text-sm", className)}>
-        {/* Header row */}
-        <div className="flex border-b border-white/15 bg-white/5 backdrop-blur-sm">
-          <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-foreground/30">
-            Field
+      <div className={cn("flex-1 min-w-0 flex flex-col", className)}>
+        {/* Dual thumbnail + feed header row */}
+        <div className="flex items-stretch border-b border-white/10">
+          {/* Hilal side */}
+          <div className="flex flex-1 items-center gap-2.5 px-3 py-2 border-r border-white/10">
+            <div className="relative shrink-0">
+              <img src={hilalThumb} alt="Hilal artwork" className="w-10 h-10 rounded-lg object-cover shadow-md ring-1 ring-blue-400/30" />
+              <span className="absolute -bottom-1 -right-1 text-[8px] font-bold bg-blue-500 text-white rounded px-1 leading-4 shadow">HILAL</span>
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-foreground/70">Hilal feed</span>
+              {hilalMissing.length === 0
+                ? <span className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold text-emerald-400">Ready</span>
+                : <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[9px] font-bold text-amber-400">{hilalMissing.length} missing</span>
+              }
+            </div>
           </div>
-          <div className="flex-1 border-r border-white/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.8)]" />
-            HILAL
-          </div>
-          <div className="flex-1 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.8)]" />
-            KHATANI
+          {/* Khatani side */}
+          <div className="flex flex-1 items-center gap-2.5 px-3 py-2">
+            <div className="relative shrink-0">
+              <img src={khataniThumb} alt="Khatani artwork" className="w-10 h-10 rounded-lg object-cover shadow-md ring-1 ring-purple-400/30" />
+              <span className="absolute -bottom-1 -right-1 text-[8px] font-bold bg-purple-500 text-white rounded px-1 leading-4 shadow">KAT</span>
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-foreground/70">Khatani feed</span>
+              {khataniMissing.length === 0
+                ? <span className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold text-emerald-400">Ready</span>
+                : <span className="inline-flex items-center rounded-full bg-red-500/15 border border-red-500/30 px-2 py-0.5 text-[9px] font-bold text-red-400">{khataniMissing.length} missing</span>
+              }
+            </div>
           </div>
         </div>
-        <Row label="Speaker"  v1={draft.speaker}  v2={khataniDraft.speaker}  diff={differences.speaker} />
-        <Row label="Category" v1={draft.category} v2={khataniDraft.category} diff={differences.category} />
-        <Row label="Album"    v1={draft.album}    v2={khataniDraft.album}    diff={differences.album} />
-        <Row label="Genre"    v1={draft.genre}    v2={khataniDraft.genre}    diff={differences.genre} />
-        <Row label="Year"     v1={draft.year}     v2={khataniDraft.year}     diff={differences.year} />
+
+        {/* Split metadata panels */}
+        <div className="flex flex-1">
+          {/* Hilal metadata */}
+          <div className="flex-1 border-r border-white/10 px-3 py-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5 content-start">
+            <FieldRow label="Speaker"  value={draft.speaker} />
+            <FieldRow label="Category" value={draft.category} />
+            <FieldRow label="Album"    value={draft.album} />
+            <FieldRow label="Genre"    value={draft.genre} />
+            <FieldRow label="Year"     value={draft.year} />
+            <FieldRow label="Bitrate"  value={draft.bitrate} />
+          </div>
+          {/* Khatani metadata */}
+          <div className="flex-1 bg-black/10 px-3 py-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5 content-start">
+            <FieldRow label="Speaker"  value={khataniDraft.speaker} />
+            <FieldRow label="Category" value={khataniDraft.category} highlight={khataniDraft.category !== draft.category} />
+            <FieldRow label="Album"    value={khataniDraft.album}    highlight={khataniDraft.album !== draft.album} />
+            <FieldRow label="Genre"    value={khataniDraft.genre} />
+            <FieldRow label="Year"     value={khataniDraft.year} />
+            <FieldRow label="Bitrate"  value={khataniDraft.bitrate} />
+          </div>
+        </div>
       </div>
     );
   }

@@ -391,21 +391,29 @@ export const ReviewCard = ({
                 {draft.speaker && `${draft.speaker} · `}{duration}
               </p>
             </div>
+            {isKhatani && (
+              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-purple-500/15 border border-purple-500/30 px-2 py-0.5 text-[9px] font-bold text-purple-400">
+                <span className="w-1 h-1 rounded-full bg-purple-400" />
+                Dual tag active
+              </span>
+            )}
           </div>
 
           <div className="flex border-b border-border/30">
-            <div className="w-28 shrink-0 overflow-hidden border-r border-border/30 lg:w-32">
-              <img src={artworkUrl} alt="Artwork" className="aspect-square w-full object-cover" />
-              <Button
-                variant="ghost"
-                className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-blue-700 hover:bg-blue-600/10 hover:text-blue-800 gap-1"
-                onClick={() => setIsEditingMetadata(true)}
-                disabled={isEditingMetadata || isBusy}
-              >
-                <Edit3 className="h-3 w-3" />
-                Edit Metadata
-              </Button>
-            </div>
+            {!khataniDraft && (
+              <div className="w-28 shrink-0 overflow-hidden border-r border-border/30 lg:w-32">
+                <img src={artworkUrl} alt="Artwork" className="aspect-square w-full object-cover" />
+                <Button
+                  variant="ghost"
+                  className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-blue-700 hover:bg-blue-600/10 hover:text-blue-800 gap-1"
+                  onClick={() => setIsEditingMetadata(true)}
+                  disabled={isEditingMetadata || isBusy}
+                >
+                  <Edit3 className="h-3 w-3" />
+                  Edit Metadata
+                </Button>
+              </div>
+            )}
 
             {isEditingMetadata ? (
               <MetadataEditForm
@@ -511,16 +519,31 @@ export const ReviewCard = ({
                 Reject
               </Button>
 
+              {khataniDraft && !isEditingMetadata && (
+                <Button
+                  variant="outline"
+                  className="h-9 rounded-xl border-blue-600/40 bg-blue-600/10 px-4 text-xs font-medium text-blue-700 hover:bg-blue-600/20"
+                  onClick={() => setIsEditingMetadata(true)}
+                  disabled={isBusy}
+                >
+                  <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                  Edit Hilal
+                </Button>
+              )}
+
               {!isPrepared ? (
                 <Button
-                  className="h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-md hover:bg-primary/90"
+                  className={cn(
+                    "h-9 rounded-xl px-4 text-xs font-semibold text-primary-foreground shadow-md",
+                    khataniDraft ? "bg-purple-600 hover:bg-purple-700" : "bg-primary hover:bg-primary/90"
+                  )}
                   disabled={missingCount > 0 || isEditingMetadata || isProcessing || !audioUrl}
                   onClick={() => void handleProcess()}
                 >
                   {isProcessing
                     ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                     : <Cog className="mr-1.5 h-3.5 w-3.5" />}
-                  {processLabel}
+                  {khataniDraft ? "Process both" : processLabel}
                 </Button>
               ) : (
                 <>
@@ -541,7 +564,7 @@ export const ReviewCard = ({
                     {isPublishing
                       ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                       : <CheckCircle className="mr-1.5 h-3.5 w-3.5" />}
-                    {isPublishing ? "Publishing…" : canPublish ? "Publish" : "Publish (off)"}
+                    {isPublishing ? "Publishing…" : canPublish ? (khataniDraft ? "Publish both" : "Publish") : "Publish (off)"}
                   </Button>
                 </>
               )}
