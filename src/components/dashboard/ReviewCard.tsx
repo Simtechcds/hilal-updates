@@ -436,8 +436,8 @@ export const ReviewCard = ({
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
                   activeKhataniTab === "khatani"
-                    ? "border-b-[3px] border-[#1e3a5f] text-blue-500 bg-blue-900/20"
-                    : "border-b-[3px] border-transparent text-slate-600 hover:text-blue-500 hover:bg-blue-900/10"
+                    ? "border-b-[3px] border-[#1e3a5f] text-sky-300 bg-blue-900/20"
+                    : "border-b-[3px] border-transparent text-slate-600 hover:text-sky-400 hover:bg-blue-900/10"
                 )}
               >
                 <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "khatani" ? "bg-[#1e3a5f]" : "bg-slate-400")} />
