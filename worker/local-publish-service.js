@@ -218,7 +218,7 @@ const executeSinglePublish = async ({
         const accessToken = dropboxEnvConfig.configured
           ? await resolveDropboxAccessToken()
           : await resolveDropboxAccessToken(cloudDriveConfig.accessToken);
-        const targetFolder = dropboxEnvConfig.configured ? dropboxEnvConfig.uploadFolder : cloudDriveConfig.archiveFolder;
+        const targetFolder = cloudDriveConfig?.archiveFolder || dropboxEnvConfig.uploadFolder;
         
         console.log(`[Cloud Drive] Using credentials from: ${dropboxEnvConfig.configured ? '.env file' : 'browser config'}`);
         if (dropboxEnvConfig.usesRefreshToken) {
