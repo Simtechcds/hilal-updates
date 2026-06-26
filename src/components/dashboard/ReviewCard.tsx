@@ -132,6 +132,7 @@ export const ReviewCard = ({
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
   const [savedKhataniDraft, setSavedKhataniDraft] = useState<PendingMetadataDraft | null>(null);
+  const [isComplete, setIsComplete] = useState(false);
 
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
   const isKhatani = speakerLower.includes("khatani");
@@ -309,7 +310,10 @@ export const ReviewCard = ({
 
     setIsPublishing(true);
     try {
-      await onPublishPrepared(id, draft, audioUrl);
+      const success = await onPublishPrepared(id, draft, audioUrl);
+      if (success !== false) {
+        setIsComplete(true);
+      }
     } finally {
       setIsPublishing(false);
     }
@@ -605,8 +609,18 @@ export const ReviewCard = ({
             </div>
 
             <div className="flex flex-wrap justify-center gap-2 md:ml-auto md:justify-end">
-              <Button
-                variant="outline"
+              {isComplete ? (
+                <Button
+                  className="h-9 rounded-xl px-6 text-xs font-semibold text-white shadow-md bg-green-600 hover:bg-green-700 w-full md:w-auto transition-colors"
+                  onClick={() => onReject?.(id as string)}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  DISMISS
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
                 className="h-9 rounded-xl border-red-600/40 bg-red-600/10 px-4 text-xs font-medium text-red-700 hover:bg-red-600/20"
                 onClick={() => handleReject()}
                 disabled={isBusy}
@@ -667,6 +681,8 @@ export const ReviewCard = ({
                       : <CheckCircle className="mr-1.5 h-3.5 w-3.5" />}
                     {isPublishing ? "Publishing…" : canPublish ? (khataniDraft ? "Publish both" : "Publish") : "Publish (off)"}
                   </Button>
+                </>
+              )}
                 </>
               )}
             </div>
