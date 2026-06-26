@@ -422,11 +422,11 @@ export const ReviewCard = ({
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
                   activeKhataniTab === "hilal"
-                    ? "border-b-[3px] border-blue-500 text-blue-700 bg-blue-500/20"
-                    : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-800 hover:bg-white/10"
+                    ? "border-b-[3px] border-green-800 text-green-900 bg-green-700/20"
+                    : "border-b-[3px] border-transparent text-slate-600 hover:text-green-800 hover:bg-green-600/10"
                 )}
               >
-                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "hilal" ? "bg-blue-500" : "bg-slate-400")} />
+                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "hilal" ? "bg-green-700" : "bg-slate-400")} />
                 Hilal Feed
               </button>
               <div className="w-px bg-white/20 self-stretch" />
@@ -436,11 +436,11 @@ export const ReviewCard = ({
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
                   activeKhataniTab === "khatani"
-                    ? "border-b-[3px] border-purple-500 text-purple-700 bg-purple-500/20"
-                    : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-800 hover:bg-white/10"
+                    ? "border-b-[3px] border-navy-900 border-[#1e3a5f] text-[#1e3a5f] bg-blue-900/20"
+                    : "border-b-[3px] border-transparent text-slate-600 hover:text-[#1e3a5f] hover:bg-blue-900/10"
                 )}
               >
-                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "khatani" ? "bg-purple-500" : "bg-slate-400")} />
+                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "khatani" ? "bg-[#1e3a5f]" : "bg-slate-400")} />
                 Khatani Feed
               </button>
             </div>
@@ -454,8 +454,24 @@ export const ReviewCard = ({
                 alt="Artwork"
                 className="aspect-square w-full object-cover"
               />
-              {/* Edit button only on Hilal tab (or non-khatani cards) */}
-              {(!khataniDraft || activeKhataniTab === "hilal") && (
+              {/* Edit button changes with active tab */}
+              {khataniDraft ? (
+                activeKhataniTab === "hilal" ? (
+                  <Button
+                    variant="ghost"
+                    className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-green-800 hover:bg-green-700/10 hover:text-green-900 gap-1"
+                    onClick={() => setIsEditingMetadata(true)}
+                    disabled={isEditingMetadata || isBusy}
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    Edit Hilal
+                  </Button>
+                ) : (
+                  <div className="flex items-center justify-center h-8 border-t border-border/30 bg-[#1e3a5f]/10">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#1e3a5f]">Auto-filled</span>
+                  </div>
+                )
+              ) : (
                 <Button
                   variant="ghost"
                   className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-blue-700 hover:bg-blue-600/10 hover:text-blue-800 gap-1"
@@ -465,12 +481,6 @@ export const ReviewCard = ({
                   <Edit3 className="h-3 w-3" />
                   Edit Metadata
                 </Button>
-              )}
-              {/* Khatani tab label under thumbnail */}
-              {khataniDraft && activeKhataniTab === "khatani" && (
-                <div className="flex items-center justify-center h-8 border-t border-border/30 bg-purple-500/10">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-purple-400">Khatani</span>
-                </div>
               )}
             </div>
 
@@ -585,12 +595,18 @@ export const ReviewCard = ({
               {khataniDraft && !isEditingMetadata && (
                 <Button
                   variant="outline"
-                  className="h-9 rounded-xl border-blue-600/40 bg-blue-600/10 px-4 text-xs font-medium text-blue-700 hover:bg-blue-600/20"
+                  className={cn(
+                    "h-9 rounded-xl px-4 text-xs font-medium",
+                    activeKhataniTab === "hilal"
+                      ? "border-green-800/40 bg-green-700/10 text-green-900 hover:bg-green-700/20"
+                      : "border-[#1e3a5f]/40 bg-[#1e3a5f]/10 text-[#1e3a5f] hover:bg-[#1e3a5f]/20"
+                  )}
                   onClick={() => setIsEditingMetadata(true)}
-                  disabled={isBusy}
+                  disabled={activeKhataniTab === "khatani" || isBusy}
+                  title={activeKhataniTab === "khatani" ? "Khatani metadata is auto-filled" : "Edit Hilal feed metadata"}
                 >
                   <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                  Edit Hilal
+                  {activeKhataniTab === "hilal" ? "Edit Hilal" : "Edit Khatani"}
                 </Button>
               )}
 
