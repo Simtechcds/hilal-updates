@@ -402,31 +402,32 @@ export const ReviewCard = ({
 
           {/* Tab switcher for Khatani dual cards */}
           {khataniDraft && (
-            <div className="flex border-b border-border/30 bg-black/10">
+            <div className="flex border-b-2 border-border/40" style={{ background: "rgba(0,0,0,0.18)" }}>
               <button
                 type="button"
                 onClick={() => { setActiveKhataniTab("hilal"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wider transition-all",
+                  "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-widest transition-all",
                   activeKhataniTab === "hilal"
-                    ? "border-b-2 border-blue-400 text-blue-400 bg-blue-500/10"
-                    : "text-foreground/40 hover:text-foreground/70 hover:bg-white/5"
+                    ? "border-b-2 border-blue-500 text-blue-600 bg-blue-500/15 shadow-inner"
+                    : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/10"
                 )}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "hilal" ? "bg-blue-500" : "bg-slate-400")} />
                 Hilal Feed
               </button>
+              <div className="w-px bg-border/40 self-stretch" />
               <button
                 type="button"
                 onClick={() => { setActiveKhataniTab("khatani"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wider transition-all",
+                  "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-widest transition-all",
                   activeKhataniTab === "khatani"
-                    ? "border-b-2 border-purple-400 text-purple-400 bg-purple-500/10"
-                    : "text-foreground/40 hover:text-foreground/70 hover:bg-white/5"
+                    ? "border-b-2 border-purple-500 text-purple-600 bg-purple-500/15 shadow-inner"
+                    : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/10"
                 )}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+                <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "khatani" ? "bg-purple-500" : "bg-slate-400")} />
                 Khatani Feed
               </button>
             </div>
