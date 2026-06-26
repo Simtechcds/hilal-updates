@@ -131,6 +131,7 @@ export const ReviewCard = ({
   const [draft, setDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
+  const [savedKhataniDraft, setSavedKhataniDraft] = useState<PendingMetadataDraft | null>(null);
 
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
   const isKhatani = speakerLower.includes("khatani");
@@ -171,14 +172,17 @@ export const ReviewCard = ({
         }
 
         if (match) {
-          setKhataniDraft({
+          const kd: PendingMetadataDraft = {
             ...draft,
             category: match.Category,
             album: match.Albums,
             thumbnail: getKhataniThumb(match.Category),
-          });
+          };
+          setKhataniDraft(kd);
+          setSavedKhataniDraft(kd);
         } else {
           setKhataniDraft(null);
+          setSavedKhataniDraft(null);
         }
       })
       .catch((err) => {
@@ -484,27 +488,46 @@ export const ReviewCard = ({
               )}
             </div>
 
-            {isEditingMetadata && (!khataniDraft || activeKhataniTab === "hilal") ? (
-              <MetadataEditForm
-                draft={draft}
-                onChange={setDraft}
-                onSave={() => {
-                  const nextDraft = { ...draft, bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE };
-                  setDraft(nextDraft);
-                  setSavedDraft(nextDraft);
-                  setIsEditingMetadata(false);
-                  if (id !== undefined) {
-                    onMetadataChange?.(id, nextDraft);
-                  }
-                  toast.success("Metadata updated");
-                }}
-                onCancel={() => {
-                  setDraft(savedDraft);
-                  setIsEditingMetadata(false);
-                }}
-              />
+            {/* Edit form — switches based on active tab */}
+            {isEditingMetadata ? (
+              activeKhataniTab === "khatani" && khataniDraft ? (
+                <MetadataEditForm
+                  draft={khataniDraft}
+                  onChange={setKhataniDraft}
+                  onSave={() => {
+                    const next = { ...khataniDraft, bitrate: khataniDraft.bitrate || DEFAULT_OUTPUT_BITRATE };
+                    setKhataniDraft(next);
+                    setSavedKhataniDraft(next);
+                    setIsEditingMetadata(false);
+                    toast.success("Khatani metadata updated");
+                  }}
+                  onCancel={() => {
+                    setKhataniDraft(savedKhataniDraft);
+                    setIsEditingMetadata(false);
+                  }}
+                />
+              ) : (
+                <MetadataEditForm
+                  draft={draft}
+                  onChange={setDraft}
+                  onSave={() => {
+                    const nextDraft = { ...draft, bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE };
+                    setDraft(nextDraft);
+                    setSavedDraft(nextDraft);
+                    setIsEditingMetadata(false);
+                    if (id !== undefined) {
+                      onMetadataChange?.(id, nextDraft);
+                    }
+                    toast.success("Metadata updated");
+                  }}
+                  onCancel={() => {
+                    setDraft(savedDraft);
+                    setIsEditingMetadata(false);
+                  }}
+                />
+              )
             ) : (
-              /* Show the active tab's metadata — no khataniDraft prop so it renders single-feed style */
+              /* Show the active tab's metadata */
               <MetadataGrid
                 draft={khataniDraft && activeKhataniTab === "khatani" ? khataniDraft : draft}
                 className="min-w-0 flex-1"
@@ -599,11 +622,10 @@ export const ReviewCard = ({
                     "h-9 rounded-xl px-4 text-xs font-medium",
                     activeKhataniTab === "hilal"
                       ? "border-green-800/40 bg-green-700/10 text-green-900 hover:bg-green-700/20"
-                      : "border-[#1e3a5f]/40 bg-[#1e3a5f]/10 text-[#1e3a5f] hover:bg-[#1e3a5f]/20"
+                      : "border-[#1e3a5f]/40 bg-[#1e3a5f]/10 text-sky-200 hover:bg-[#1e3a5f]/20"
                   )}
                   onClick={() => setIsEditingMetadata(true)}
-                  disabled={activeKhataniTab === "khatani" || isBusy}
-                  title={activeKhataniTab === "khatani" ? "Khatani metadata is auto-filled" : "Edit Hilal feed metadata"}
+                  disabled={isBusy}
                 >
                   <Edit3 className="mr-1.5 h-3.5 w-3.5" />
                   {activeKhataniTab === "hilal" ? "Edit Hilal" : "Edit Khatani"}
