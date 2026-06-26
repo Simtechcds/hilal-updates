@@ -135,6 +135,19 @@ export const ReviewCard = ({
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
   const isKhatani = speakerLower.includes("khatani");
 
+  // Map Khatani categories to local webp thumbnails in /public/audio/khatani_webp/
+  const KHATANI_THUMB_MAP: Record<string, string> = {
+    "jumuah":       "/audio/khatani_webp/01katJumuah.webp",
+    "fajr advices": "/audio/khatani_webp/02katFajr Advices.webp",
+    "ramadaan":     "/audio/khatani_webp/03katRamadaan.webp",
+    "special":      "/audio/khatani_webp/04katSpecial.webp",
+    "ijtima":       "/audio/khatani_webp/05katIjtima.webp",
+    "exclusive":    "/audio/khatani_webp/06katExclusive.webp",
+  };
+  const getKhataniThumb = (category: string) =>
+    KHATANI_THUMB_MAP[String(category).trim().toLowerCase()] ??
+    "/audio/khatani_webp/01katJumuah.webp";
+
   useEffect(() => {
     if (!isKhatani) {
       setKhataniDraft(null);
@@ -162,7 +175,7 @@ export const ReviewCard = ({
             ...draft,
             category: match.Category,
             album: match.Albums,
-            thumbnail: match["Thumbnail Url"] || "/audio/khatani_webp/01katJumuah.webp",
+            thumbnail: getKhataniThumb(match.Category),
           });
         } else {
           setKhataniDraft(null);
@@ -402,29 +415,29 @@ export const ReviewCard = ({
 
           {/* Tab switcher for Khatani dual cards */}
           {khataniDraft && (
-            <div className="flex border-b-2 border-border/40" style={{ background: "rgba(0,0,0,0.18)" }}>
+            <div className="flex" style={{ background: "rgba(0,0,0,0.22)", borderBottom: "2px solid rgba(255,255,255,0.12)" }}>
               <button
                 type="button"
                 onClick={() => { setActiveKhataniTab("hilal"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-widest transition-all",
+                  "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
                   activeKhataniTab === "hilal"
-                    ? "border-b-2 border-blue-500 text-blue-600 bg-blue-500/15 shadow-inner"
-                    : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/10"
+                    ? "border-b-[3px] border-blue-500 text-blue-700 bg-blue-500/20"
+                    : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-800 hover:bg-white/10"
                 )}
               >
                 <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "hilal" ? "bg-blue-500" : "bg-slate-400")} />
                 Hilal Feed
               </button>
-              <div className="w-px bg-border/40 self-stretch" />
+              <div className="w-px bg-white/20 self-stretch" />
               <button
                 type="button"
                 onClick={() => { setActiveKhataniTab("khatani"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-widest transition-all",
+                  "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
                   activeKhataniTab === "khatani"
-                    ? "border-b-2 border-purple-500 text-purple-600 bg-purple-500/15 shadow-inner"
-                    : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-white/10"
+                    ? "border-b-[3px] border-purple-500 text-purple-700 bg-purple-500/20"
+                    : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-800 hover:bg-white/10"
                 )}
               >
                 <span className={cn("w-2 h-2 rounded-full shrink-0", activeKhataniTab === "khatani" ? "bg-purple-500" : "bg-slate-400")} />
