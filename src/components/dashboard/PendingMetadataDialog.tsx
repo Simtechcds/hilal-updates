@@ -111,18 +111,18 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
     };
 
     const Row = ({ label, v1, v2, diff }: { label: string; v1: string; v2: string; diff: boolean }) => (
-      <div className="flex border-b border-white/10 last:border-b-0 hover:bg-white/5 transition-colors">
-        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-foreground/40 flex items-center">
+      <div className="flex border-b border-white/10 last:border-b-0 hover:brightness-105 transition-all">
+        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-foreground/40 flex items-center bg-black/10">
           {label}
         </div>
         <div className="flex-1 border-r border-white/10 px-3 py-2.5 text-sm font-medium text-foreground/80">
           {v1}
         </div>
         <div className={cn(
-          "flex-1 px-3 py-2.5 text-sm font-medium transition-all",
+          "flex-1 px-3 py-2.5 text-sm font-semibold transition-all",
           diff
-            ? "bg-amber-500/10 text-amber-400 dark:text-amber-300 border-l-2 border-amber-400/40"
-            : "text-foreground/80"
+            ? "bg-amber-600/20 text-amber-500 dark:text-amber-300 border-l-2 border-amber-500/60"
+            : "bg-black/15 text-foreground/75"
         )}>
           {v2}
         </div>
