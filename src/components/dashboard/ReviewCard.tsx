@@ -132,7 +132,7 @@ export const ReviewCard = ({
   const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
 
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
-  const isKhatani = ["as khatani", "ml a.s khatani", "ml as khatani", "a.s khatani"].includes(speakerLower);
+  const isKhatani = speakerLower.includes("khatani");
 
   useEffect(() => {
     if (!isKhatani) {

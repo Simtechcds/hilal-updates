@@ -331,7 +331,7 @@ const executeSinglePublish = async ({
 export const executeLocalPublish = async (params) => {
   const { metadata } = params;
   const speakerLower = String(metadata.speaker || "").trim().toLowerCase();
-  const isKhatani = ["as khatani", "ml a.s khatani", "ml as khatani", "a.s khatani"].includes(speakerLower);
+  const isKhatani = speakerLower.includes("khatani");
   
   const records = await executeSinglePublish(params);
   
