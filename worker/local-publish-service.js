@@ -330,7 +330,8 @@ const executeSinglePublish = async ({
 
 export const executeLocalPublish = async (params) => {
   const { metadata } = params;
-  const isKhatani = metadata.speaker === "AS Khatani" || metadata.speaker === "ML A.S Khatani";
+  const speakerLower = String(metadata.speaker || "").trim().toLowerCase();
+  const isKhatani = ["as khatani", "ml a.s khatani", "ml as khatani", "a.s khatani"].includes(speakerLower);
   
   const records = await executeSinglePublish(params);
   
@@ -338,7 +339,13 @@ export const executeLocalPublish = async (params) => {
     try {
       const khataniJsonPath = resolveFromRoot("public", "audio", "khatani_json.json");
       const khataniJson = await readJson(khataniJsonPath);
-      const khataniMatch = khataniJson.find(k => k.Category === metadata.category || k.Albums === metadata.album);
+      const metaCat = String(metadata.category || "").trim().toLowerCase();
+      const metaAlb = String(metadata.album || "").trim().toLowerCase();
+      const khataniMatch = khataniJson.find(k => {
+        const c = String(k.Category || "").trim().toLowerCase();
+        const a = String(k.Albums || "").trim().toLowerCase();
+        return (c && c === metaCat) || (a && a === metaAlb);
+      });
       
       if (khataniMatch) {
         console.log(`[Dual Publish] Khatani speaker detected. Executing secondary publish for category: ${khataniMatch.Category}`);

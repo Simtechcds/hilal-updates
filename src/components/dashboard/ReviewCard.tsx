@@ -131,7 +131,8 @@ export const ReviewCard = ({
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
 
-  const isKhatani = draft.speaker === "AS Khatani" || draft.speaker === "ML A.S Khatani";
+  const speakerLower = String(draft.speaker || "").trim().toLowerCase();
+  const isKhatani = ["as khatani", "ml a.s khatani", "ml as khatani", "a.s khatani"].includes(speakerLower);
 
   useEffect(() => {
     if (!isKhatani) {
@@ -142,7 +143,13 @@ export const ReviewCard = ({
     fetch("/audio/khatani_json.json")
       .then((res) => res.json())
       .then((data) => {
-        const match = data.find((k: any) => k.Category === draft.category || k.Albums === draft.album);
+        const metaCat = String(draft.category || "").trim().toLowerCase();
+        const metaAlb = String(draft.album || "").trim().toLowerCase();
+        const match = data.find((k: any) => {
+          const c = String(k.Category || "").trim().toLowerCase();
+          const a = String(k.Albums || "").trim().toLowerCase();
+          return (c && c === metaCat) || (a && a === metaAlb);
+        });
         if (match) {
           setKhataniDraft({
             ...draft,
