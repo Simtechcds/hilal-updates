@@ -407,6 +407,8 @@ export const handleEmbedMetadata = async (req, res) => {
   return true;
 };
 
+const megaAudioCache = new Map();
+
 export const handleProxyAudio = async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     return false;
@@ -418,7 +420,12 @@ export const handleProxyAudio = async (req, res) => {
     const validatedUrl = assertProxyAudioUrlAllowed(targetUrl);
 
     if (parseMegaFileUrl(validatedUrl)) {
-      const buffer = await fetchRemoteAudioBuffer(validatedUrl);
+      let buffer = megaAudioCache.get(validatedUrl);
+      if (!buffer) {
+        buffer = await fetchRemoteAudioBuffer(validatedUrl);
+        megaAudioCache.set(validatedUrl, buffer);
+        setTimeout(() => megaAudioCache.delete(validatedUrl), 5 * 60 * 1000); // 5 min TTL
+      }
 
       if (req.method === "HEAD") {
         res.statusCode = 200;

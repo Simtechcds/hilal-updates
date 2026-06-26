@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Cog,
   XCircle,
@@ -225,7 +225,11 @@ export const ReviewCard = ({
     setVolume(val[0]);
   };
 
-  const playableAudioUrl = getProxiedAudioUrl(audioUrl);
+  const preparedObjectURL = useMemo(() => {
+    return preparedBlob ? URL.createObjectURL(preparedBlob) : null;
+  }, [preparedBlob]);
+
+  const playableAudioUrl = preparedObjectURL || getProxiedAudioUrl(audioUrl);
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
   const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
