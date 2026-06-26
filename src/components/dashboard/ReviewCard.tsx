@@ -115,6 +115,7 @@ export const ReviewCard = ({
   const [isPublishing, setIsPublishing] = useState(false);
   const [preparedBlob, setPreparedBlob] = useState<Blob | null>(null);
   const [preparedForDraft, setPreparedForDraft] = useState<PendingMetadataDraft | null>(null);
+  const [activeKhataniTab, setActiveKhataniTab] = useState<"hilal" | "khatani">("hilal");
 
   const makeDraft = (): PendingMetadataDraft => ({
     title,
@@ -399,10 +400,48 @@ export const ReviewCard = ({
             )}
           </div>
 
+          {/* Tab switcher for Khatani dual cards */}
+          {khataniDraft && (
+            <div className="flex border-b border-border/30 bg-black/10">
+              <button
+                type="button"
+                onClick={() => { setActiveKhataniTab("hilal"); setIsEditingMetadata(false); }}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wider transition-all",
+                  activeKhataniTab === "hilal"
+                    ? "border-b-2 border-blue-400 text-blue-400 bg-blue-500/10"
+                    : "text-foreground/40 hover:text-foreground/70 hover:bg-white/5"
+                )}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                Hilal Feed
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveKhataniTab("khatani"); setIsEditingMetadata(false); }}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wider transition-all",
+                  activeKhataniTab === "khatani"
+                    ? "border-b-2 border-purple-400 text-purple-400 bg-purple-500/10"
+                    : "text-foreground/40 hover:text-foreground/70 hover:bg-white/5"
+                )}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+                Khatani Feed
+              </button>
+            </div>
+          )}
+
           <div className="flex border-b border-border/30">
-            {!khataniDraft && (
-              <div className="w-28 shrink-0 overflow-hidden border-r border-border/30 lg:w-32">
-                <img src={artworkUrl} alt="Artwork" className="aspect-square w-full object-cover" />
+            {/* Artwork column — shows tab-appropriate thumbnail */}
+            <div className="w-28 shrink-0 overflow-hidden border-r border-border/30 lg:w-32">
+              <img
+                src={khataniDraft && activeKhataniTab === "khatani" ? (khataniDraft.thumbnail || artworkUrl) : artworkUrl}
+                alt="Artwork"
+                className="aspect-square w-full object-cover"
+              />
+              {/* Edit button only on Hilal tab (or non-khatani cards) */}
+              {(!khataniDraft || activeKhataniTab === "hilal") && (
                 <Button
                   variant="ghost"
                   className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-blue-700 hover:bg-blue-600/10 hover:text-blue-800 gap-1"
@@ -412,10 +451,16 @@ export const ReviewCard = ({
                   <Edit3 className="h-3 w-3" />
                   Edit Metadata
                 </Button>
-              </div>
-            )}
+              )}
+              {/* Khatani tab label under thumbnail */}
+              {khataniDraft && activeKhataniTab === "khatani" && (
+                <div className="flex items-center justify-center h-8 border-t border-border/30 bg-purple-500/10">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-purple-400">Khatani</span>
+                </div>
+              )}
+            </div>
 
-            {isEditingMetadata ? (
+            {isEditingMetadata && (!khataniDraft || activeKhataniTab === "hilal") ? (
               <MetadataEditForm
                 draft={draft}
                 onChange={setDraft}
@@ -435,7 +480,11 @@ export const ReviewCard = ({
                 }}
               />
             ) : (
-              <MetadataGrid draft={draft} khataniDraft={khataniDraft} className="min-w-0 flex-1" />
+              /* Show the active tab's metadata — no khataniDraft prop so it renders single-feed style */
+              <MetadataGrid
+                draft={khataniDraft && activeKhataniTab === "khatani" ? khataniDraft : draft}
+                className="min-w-0 flex-1"
+              />
             )}
           </div>
 
