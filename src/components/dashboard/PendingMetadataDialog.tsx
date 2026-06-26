@@ -111,39 +111,45 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
     };
 
     const Row = ({ label, v1, v2, diff }: { label: string; v1: string; v2: string; diff: boolean }) => (
-      <div className="flex border-b border-border/30 last:border-b-0">
-        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-border/30 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center bg-muted/10">
+      <div className="flex border-b border-white/10 last:border-b-0 hover:bg-white/5 transition-colors">
+        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-foreground/40 flex items-center">
           {label}
         </div>
-        <div className="flex-1 border-r border-border/30 px-3 py-2 text-sm font-medium">
+        <div className="flex-1 border-r border-white/10 px-3 py-2.5 text-sm font-medium text-foreground/80">
           {v1}
         </div>
-        <div className={cn("flex-1 px-3 py-2 text-sm font-medium transition-colors", diff && "bg-amber-500/15 text-amber-900 dark:text-amber-200")}>
+        <div className={cn(
+          "flex-1 px-3 py-2.5 text-sm font-medium transition-all",
+          diff
+            ? "bg-amber-500/10 text-amber-400 dark:text-amber-300 border-l-2 border-amber-400/40"
+            : "text-foreground/80"
+        )}>
           {v2}
         </div>
       </div>
     );
 
     return (
-      <div className={cn("flex-1 min-w-0 flex flex-col text-sm bg-card", className)}>
-        <div className="flex border-b border-border/30 bg-muted/30">
-          <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-border/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <div className={cn("flex-1 min-w-0 flex flex-col text-sm", className)}>
+        {/* Header row */}
+        <div className="flex border-b border-white/15 bg-white/5 backdrop-blur-sm">
+          <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-white/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-foreground/30">
             Field
           </div>
-          <div className="flex-1 border-r border-border/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+          <div className="flex-1 border-r border-white/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.8)]" />
             HILAL
           </div>
-          <div className="flex-1 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-600 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+          <div className="flex-1 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.8)]" />
             KHATANI
           </div>
         </div>
-        <Row label="Speaker" v1={draft.speaker} v2={khataniDraft.speaker} diff={differences.speaker} />
+        <Row label="Speaker"  v1={draft.speaker}  v2={khataniDraft.speaker}  diff={differences.speaker} />
         <Row label="Category" v1={draft.category} v2={khataniDraft.category} diff={differences.category} />
-        <Row label="Album" v1={draft.album} v2={khataniDraft.album} diff={differences.album} />
-        <Row label="Genre" v1={draft.genre} v2={khataniDraft.genre} diff={differences.genre} />
-        <Row label="Year" v1={draft.year} v2={khataniDraft.year} diff={differences.year} />
+        <Row label="Album"    v1={draft.album}    v2={khataniDraft.album}    diff={differences.album} />
+        <Row label="Genre"    v1={draft.genre}    v2={khataniDraft.genre}    diff={differences.genre} />
+        <Row label="Year"     v1={draft.year}     v2={khataniDraft.year}     diff={differences.year} />
       </div>
     );
   }
