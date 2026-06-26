@@ -514,6 +514,7 @@ const Index = () => {
                     <div key={reviewCardId} id={`review-card-${reviewCardId}`}>
                       <ReviewCard
                         {...item}
+                        id={reviewCardId}
                         focused={index === focusedReviewIndex}
                         publishDestinations={publishDestinations}
                         onToggleDestination={handleTogglePublishDestination}
