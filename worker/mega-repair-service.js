@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { getAuthenticatedStorage } from "./mega-auth.js";
+import { megaQueue } from "./mega-queue.js";
 import {
   MEGA_FOLDER_SHARE_URLS,
   parseMegaFileUrl,
@@ -240,7 +241,8 @@ export const repairMegaFile = async ({
   timestamp,
   dryRun = false,
 }) => {
-  if (!shareUrl) {
+  return megaQueue.add(async () => {
+    if (!shareUrl) {
     throw new Error("shareUrl is required to repair a MEGA file.");
   }
 
@@ -302,8 +304,9 @@ export const repairMegaFile = async ({
       message: `Repaired and re-uploaded "${uploadedFile.name ?? fileName}" to MEGA.`,
     };
   } finally {
-    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
-  }
+      await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
 };
 
 export const tryRepairMegaFromUrl = async (audioUrl, options = {}) => {

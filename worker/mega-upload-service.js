@@ -6,29 +6,32 @@
 import { Storage } from 'megajs';
 import fs from 'fs/promises';
 import path from 'path';
+import { getAuthenticatedStorage } from './mega-auth.js';
+import { megaQueue } from './mega-queue.js';
 
 /**
  * Upload a file to MEGA Drive
  * @param {Object} options - Upload options
  * @param {string} options.audioFilePath - Local path to the audio file
- * @param {string} options.email - MEGA account email
- * @param {string} options.password - MEGA account password
+ * @param {string} options.email - MEGA account email (ignored, using cached auth)
+ * @param {string} options.password - MEGA account password (ignored, using cached auth)
  * @param {string} options.targetFolder - Target folder path in MEGA (e.g., "/Masjid Audio Archive")
  * @param {string} options.fileName - Name for the uploaded file
  * @param {string} options.expectedShareUrl - Expected share URL to verify upload location (optional)
  * @returns {Promise<Object>} Upload result with file URL and details
  */
 export async function uploadToMega({ audioFilePath, email, password, targetFolder, fileName, expectedShareUrl }) {
-  try {
-    console.log(`[MEGA Upload] Starting upload: ${fileName}`);
-    
-    // Initialize MEGA storage with credentials
-    const storage = await new Storage({
-      email,
-      password,
-    }).ready;
+  return megaQueue.add(async () => {
+    try {
+      console.log(`[MEGA Upload] Starting upload: ${fileName}`);
+      
+      // Use cached authenticated session instead of re-logging in
+      const storage = await getAuthenticatedStorage();
+      if (!storage) {
+        throw new Error('MEGA credentials are not configured or login failed');
+      }
 
-    console.log('[MEGA Upload] Logged in successfully');
+      console.log('[MEGA Upload] Using cached MEGA session');
 
     // Find or create the target folder
     let targetFolderNode = storage.root;
@@ -106,9 +109,10 @@ export async function uploadToMega({ audioFilePath, email, password, targetFolde
     };
 
   } catch (error) {
-    console.error('[MEGA Upload] Error:', error);
-    throw new Error(`MEGA upload failed: ${error.message}`);
-  }
+      console.error('[MEGA Upload] Error:', error);
+      throw new Error(`MEGA upload failed: ${error.message}`);
+    }
+  });
 }
 
 /**

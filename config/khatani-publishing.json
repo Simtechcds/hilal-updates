@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "provider": "captivate",
+  "enabled": true,
+  "credentials": {
+    "userIdEnv": "CAPTIVATE_USER_ID",
+    "apiKeyEnv": "CAPTIVATE_API_KEY"
+  },
+  "defaults": {
+    "author": "ML A.S Khatani",
+    "source": "Khatani",
+    "genre": "Lecture",
+    "language": "en",
+    "websiteUrl": "https://www.khatani.com",
+    "producedBy": "Simtech Productions",
+    "publishStatus": "immediate",
+    "explicit": false
+  },
+  "artwork": {
+    "strategy": "category-thumbnail",
+    "basePath": "/audio/khatani_webp",
+    "fallback": "/audio/khatani_webp/01katJumuah.webp"
+  },
+  "feeds": [
+    {
+      "id": "khatani-jumuah",
+      "label": "Jumuah",
+      "feedUrl": "https://feeds.captivate.fm/khatani-jumuah/",
+      "match": {
+        "album": ["Jumuah"],
+        "category": ["Jumuah"]
+      },
+      "artwork": "/audio/khatani_webp/01katJumuah.webp"
+    },
+    {
+      "id": "khatani-fajr-advices",
+      "label": "Fajr Advices",
+      "feedUrl": "https://feeds.captivate.fm/khatani-fajr-advices/",
+      "match": {
+        "album": ["Fajr Advices"],
+        "category": ["Fajr Advices"]
+      },
+      "artwork": "/audio/khatani_webp/02katFajr Advices.webp"
+    },
+    {
+      "id": "khatani-ramadaan",
+      "label": "Ramadaan",
+      "feedUrl": "https://feeds.captivate.fm/khatani-ramadaan/",
+      "match": {
+        "album": ["Ramadaan"],
+        "category": ["Ramadaan"]
+      },
+      "artwork": "/audio/khatani_webp/03katRamadaan.webp"
+    },
+    {
+      "id": "khatani-special",
+      "label": "Special",
+      "feedUrl": "https://feeds.captivate.fm/khatani-special/",
+      "match": {
+        "album": ["Special"],
+        "category": ["Special"]
+      },
+      "artwork": "/audio/khatani_webp/04katSpecial.webp"
+    },
+    {
+      "id": "khatani-ijtima",
+      "label": "Ijtima",
+      "feedUrl": "https://feeds.captivate.fm/khatani-ijtima/",
+      "match": {
+        "album": ["Ijtima"],
+        "category": ["Ijtima"]
+      },
+      "artwork": "/audio/khatani_webp/05katIjtima.webp"
+    },
+    {
+      "id": "khatani-exclusive",
+      "label": "Exclusive",
+      "feedUrl": "https://feeds.captivate.fm/khatani-exclusive/",
+      "match": {
+        "album": ["Exclusive"],
+        "category": ["Exclusive"]
+      },
+      "artwork": "/audio/khatani_webp/06katExclusive.webp"
+    }
+  ]
+}

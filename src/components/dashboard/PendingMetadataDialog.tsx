@@ -95,25 +95,76 @@ const MetaCell = ({ label, value, borderRight = true }: MetaCellProps) => {
 
 type MetadataGridProps = {
   draft: PendingMetadataDraft;
+  khataniDraft?: PendingMetadataDraft | null;
   className?: string;
 };
 
-export const MetadataGrid = ({ draft, className }: MetadataGridProps) => (
-  <div className={cn("flex-1 min-w-0", className)}>
-    {/* Row 1 */}
-    <div className="grid grid-cols-2 border-b border-border/30 sm:grid-cols-3">
-      <MetaCell label="Speaker" value={draft.speaker} />
-      <MetaCell label="Category" value={draft.category} />
-      <MetaCell label="Album" value={draft.album} borderRight={false} />
+export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridProps) => {
+  if (khataniDraft) {
+    const differences = {
+      speaker: draft.speaker !== khataniDraft.speaker,
+      category: draft.category !== khataniDraft.category,
+      album: draft.album !== khataniDraft.album,
+      year: draft.year !== khataniDraft.year,
+      genre: draft.genre !== khataniDraft.genre,
+      bitrate: draft.bitrate !== khataniDraft.bitrate,
+    };
+
+    const Row = ({ label, v1, v2, diff }: { label: string; v1: string; v2: string; diff: boolean }) => (
+      <div className="flex border-b border-border/30 last:border-b-0">
+        <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-border/30 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center bg-muted/10">
+          {label}
+        </div>
+        <div className="flex-1 border-r border-border/30 px-3 py-2 text-sm font-medium">
+          {v1}
+        </div>
+        <div className={cn("flex-1 px-3 py-2 text-sm font-medium transition-colors", diff && "bg-amber-500/15 text-amber-900 dark:text-amber-200")}>
+          {v2}
+        </div>
+      </div>
+    );
+
+    return (
+      <div className={cn("flex-1 min-w-0 flex flex-col text-sm bg-card", className)}>
+        <div className="flex border-b border-border/30 bg-muted/30">
+          <div className="w-[100px] sm:w-[120px] shrink-0 border-r border-border/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Field
+          </div>
+          <div className="flex-1 border-r border-border/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+            HILAL
+          </div>
+          <div className="flex-1 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-600 flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+            KHATANI
+          </div>
+        </div>
+        <Row label="Speaker" v1={draft.speaker} v2={khataniDraft.speaker} diff={differences.speaker} />
+        <Row label="Category" v1={draft.category} v2={khataniDraft.category} diff={differences.category} />
+        <Row label="Album" v1={draft.album} v2={khataniDraft.album} diff={differences.album} />
+        <Row label="Genre" v1={draft.genre} v2={khataniDraft.genre} diff={differences.genre} />
+        <Row label="Year" v1={draft.year} v2={khataniDraft.year} diff={differences.year} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("flex-1 min-w-0", className)}>
+      {/* Row 1 */}
+      <div className="grid grid-cols-2 border-b border-border/30 sm:grid-cols-3">
+        <MetaCell label="Speaker" value={draft.speaker} />
+        <MetaCell label="Category" value={draft.category} />
+        <MetaCell label="Album" value={draft.album} borderRight={false} />
+      </div>
+      {/* Row 2 */}
+      <div className="grid grid-cols-2 sm:grid-cols-3">
+        <MetaCell label="Year" value={draft.year} />
+        <MetaCell label="Genre" value={draft.genre} />
+        <MetaCell label="Bitrate" value={draft.bitrate} borderRight={false} />
+      </div>
     </div>
-    {/* Row 2 */}
-    <div className="grid grid-cols-2 sm:grid-cols-3">
-      <MetaCell label="Year" value={draft.year} />
-      <MetaCell label="Genre" value={draft.genre} />
-      <MetaCell label="Bitrate" value={draft.bitrate} borderRight={false} />
-    </div>
-  </div>
-);
+  );
+};
 
 // ─── Inline metadata edit form ───────────────────────────────────────────────
 

@@ -129,6 +129,36 @@ export const ReviewCard = ({
 
   const [draft, setDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
+  const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
+
+  const isKhatani = draft.speaker === "AS Khatani" || draft.speaker === "ML A.S Khatani";
+
+  useEffect(() => {
+    if (!isKhatani) {
+      setKhataniDraft(null);
+      return;
+    }
+    
+    fetch("/audio/khatani_json.json")
+      .then((res) => res.json())
+      .then((data) => {
+        const match = data.find((k: any) => k.Category === draft.category || k.Albums === draft.album);
+        if (match) {
+          setKhataniDraft({
+            ...draft,
+            category: match.Category,
+            album: match.Albums,
+            thumbnail: match["Thumbnail Url"] || "/audio/khatani_webp/01katJumuah.webp",
+          });
+        } else {
+          setKhataniDraft(null);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load khatani_json:", err);
+        setKhataniDraft(null);
+      });
+  }, [isKhatani, draft.category, draft.album, draft]);
 
   useEffect(() => {
     const next = makeDraft();
@@ -373,7 +403,7 @@ export const ReviewCard = ({
                 }}
               />
             ) : (
-              <MetadataGrid draft={draft} className="min-w-0 flex-1" />
+              <MetadataGrid draft={draft} khataniDraft={khataniDraft} className="min-w-0 flex-1" />
             )}
           </div>
 

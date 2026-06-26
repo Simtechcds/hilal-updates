@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
-import { getTimestamp, resolveFromRoot, writeJson } from "./captivate/shared.js";
+import { getTimestamp, resolveFromRoot, writeJson, readJson } from "./captivate/shared.js";
 import { uploadToDropbox } from "./dropbox-upload-service.js";
 import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig, resolveDropboxAccessToken } from "./dropbox-runtime.js";
@@ -176,7 +176,7 @@ const resolveTaggedAudio = async ({ audioUrl, metadata, preparedAudioKey }) => {
   };
 };
 
-export const executeLocalPublish = async ({
+const executeSinglePublish = async ({
   reviewItemId,
   metadata,
   audioUrl,
@@ -184,6 +184,7 @@ export const executeLocalPublish = async ({
   destinations,
   cloudDriveConfig,
   podcastFeedConfig,
+  configPath,
 }) => {
   const records = [];
   let sharedPreparedAudioPath = preparedAudioKey ? getPreparedAudioPath(preparedAudioKey) : null;
@@ -290,7 +291,7 @@ export const executeLocalPublish = async ({
   }
 
   if (destinations.podcastEnabled) {
-    const captivateRuntimeStatus = await validateCaptivateRuntime();
+    const captivateRuntimeStatus = await validateCaptivateRuntime(configPath);
     const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
     const podcastJob = createPodcastJobPayload({
       jobId: podcastJobId,
@@ -303,6 +304,7 @@ export const executeLocalPublish = async ({
     await writeJson(podcastJobPath, podcastJob);
     const publishSummary = await runPublishJob({
       jobPath: podcastJobPath,
+      configPath,
       live: Boolean(captivateRuntimeStatus.credentialsValidated),
     });
 
@@ -323,5 +325,51 @@ export const executeLocalPublish = async ({
     );
   }
 
+  return records;
+};
+
+export const executeLocalPublish = async (params) => {
+  const { metadata } = params;
+  const isKhatani = metadata.speaker === "AS Khatani" || metadata.speaker === "ML A.S Khatani";
+  
+  const records = await executeSinglePublish(params);
+  
+  if (isKhatani) {
+    try {
+      const khataniJsonPath = resolveFromRoot("public", "audio", "khatani_json.json");
+      const khataniJson = await readJson(khataniJsonPath);
+      const khataniMatch = khataniJson.find(k => k.Category === metadata.category || k.Albums === metadata.album);
+      
+      if (khataniMatch) {
+        console.log(`[Dual Publish] Khatani speaker detected. Executing secondary publish for category: ${khataniMatch.Category}`);
+        
+        const khataniMetadata = {
+          ...metadata,
+          album: khataniMatch.Albums,
+          category: khataniMatch.Category,
+        };
+        
+        const khataniCloudDriveConfig = {
+          ...params.cloudDriveConfig,
+          archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani Updates",
+        };
+        
+        const khataniParams = {
+          ...params,
+          metadata: khataniMetadata,
+          cloudDriveConfig: khataniCloudDriveConfig,
+          configPath: resolveFromRoot("config", "khatani-publishing.json"),
+        };
+        
+        const khataniRecords = await executeSinglePublish(khataniParams);
+        records.push(...khataniRecords);
+      } else {
+        console.warn(`[Dual Publish] Khatani speaker detected but no mapping found in khatani_json for category: ${metadata.category}`);
+      }
+    } catch (err) {
+      console.error("[Dual Publish] Failed to execute secondary Khatani publish:", err);
+    }
+  }
+  
   return records;
 };

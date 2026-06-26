@@ -1,113 +1,46 @@
 # MEGA Upload Issue - User Blocked Error
 
 ## Problem
-MEGA is returning error: `EBLOCKED (-16): User blocked`
+MEGA returned the error: `EBLOCKED (-16): User blocked`
 
-This means your MEGA account has been temporarily blocked by MEGA's security system.
+This meant the MEGA account had been temporarily blocked by MEGA's security system.
 
-## Why This Happens
+## Why This Happened
 
-1. **Too Many Login Attempts** - Multiple rapid login attempts from the same IP
-2. **Rate Limiting** - Exceeded MEGA's API rate limits
-3. **Free Account Limits** - Free accounts have strict upload/bandwidth limits
-4. **Suspicious Activity** - MEGA's automated security flagged the activity
-5. **Account Verification Needed** - Account may need email verification
+1. **Too Many Login Attempts** - The backend was previously initiating a brand-new login (sending email and password) every single time it processed or uploaded a file.
+2. **Rate Limiting** - When doing batch operations, this caused dozens of logins in a short period, exceeding MEGA's API rate limits and triggering their bot protection.
 
-## Solutions
+## Implemented Solutions (As of June 2026)
 
-### Immediate Fix (Try in Order)
+To permanently resolve this issue, the following architectural changes were made:
+
+### 1. Memory-Cached Session (`worker/mega-auth.js`)
+The `mega-upload-service.js` was refactored to use `getAuthenticatedStorage()`. 
+- **How it works:** The app now logs into MEGA **exactly once** when the server starts. It stores the cryptographic session token in memory.
+- **Result:** No matter how many files are uploaded or repaired, the app never sends the password again or hits the login endpoint, mathematically preventing the "Too Many Logins" block.
+
+### 2. Upload Throttling Queue (`worker/mega-queue.js`)
+A centralized queue system was added for all MEGA repair and upload operations.
+- **How it works:** All requests are pushed into a sequential queue.
+- **Result:** Only 1 operation happens at a time, and the queue enforces a mandatory **10-second delay** between operations to keep MEGA's rate-limiter happy during bulk tasks.
+
+## Troubleshooting (If it happens again)
+
+If you still see an `EBLOCKED` error despite these fixes:
 
 1. **Wait 30-60 Minutes**
-   - MEGA blocks are usually temporary
-   - Wait before trying again
-   - The block will automatically lift
+   - MEGA blocks are usually temporary. Since the app is no longer spamming the API, the block will lift automatically and should not return.
 
 2. **Verify Your MEGA Account**
-   - Log into https://mega.nz in your browser
-   - Check if there's a verification email
-   - Complete any pending verifications
-   - Confirm your email address
-
-3. **Check Account Status**
-   - Log into MEGA web interface
-   - Check if account is in good standing
-   - Look for any warnings or notifications
-   - Verify you haven't exceeded storage/bandwidth limits
-
-4. **Use Different Credentials**
-   - If you have another MEGA account, try that
-   - Create a new MEGA account if needed
-   - Update `.env.local` with new credentials
-
-### Long-Term Solutions
-
-1. **Upgrade to MEGA Pro**
-   - Pro accounts have higher limits
-   - Less likely to be rate-limited
-   - Better for automated uploads
-   - More bandwidth and storage
-
-2. **Implement Upload Throttling**
-   - Add delays between uploads
-   - Don't upload too many files at once
-   - Space out publishing operations
+   - Log into https://mega.nz in your browser.
+   - Check if there's a verification email or if your account has exceeded storage/bandwidth limits.
 
 3. **Use Alternative Cloud Storage**
-   - Google Drive (requires OAuth setup)
-   - Dropbox (requires API key)
-   - AWS S3 (requires AWS credentials)
-   - Self-hosted solution
-
-## Current Status
-
-Based on server logs:
-```
-[MEGA Upload] Error: EBLOCKED (-16): User blocked
-```
-
-The upload logic is working correctly. The issue is with MEGA's API blocking your account.
-
-## What's Working
-
-✅ MEGA credentials are loaded from .env
-✅ Audio file is downloaded successfully
-✅ Metadata is embedded correctly
-✅ Bitrate is detected (64 kbps)
-✅ Connection to MEGA is established
-✅ Login to MEGA succeeds
-
-❌ Upload is blocked by MEGA security
-
-## Next Steps
-
-1. **Wait 1 hour** before trying again
-2. **Log into MEGA web** and verify account
-3. **Check email** for MEGA verification messages
-4. **Try uploading** a small test file manually through MEGA web interface
-5. **If still blocked**, consider upgrading to MEGA Pro or using alternative storage
+   - If MEGA proves completely unreliable, consider using Dropbox or Google Drive. (Note: A new scanner module would need to be written to use Google Drive as a source).
 
 ## Testing After Fix
 
-Once the block is lifted:
-
-1. Go to Settings → Cloud Drive
-2. Click "Test" to verify credentials
-3. Try publishing a single audio file
-4. Check MEGA web interface to confirm file appears
-5. If successful, continue normal operations
-
-## Alternative: Manual Upload
-
-While blocked, you can:
-1. Use the "Download" button to get audio with metadata
-2. Manually upload to MEGA through web interface
-3. Share the MEGA folder link
-4. Update the share URL in settings
-
-## Prevention
-
-To avoid future blocks:
-- Don't publish more than 5-10 files per hour
-- Use MEGA Pro for automated workflows
-- Monitor MEGA account status regularly
-- Keep email verified and account in good standing
+1. Go to Settings → Cloud Drive.
+2. Click "Test" to verify credentials.
+3. Try repairing or publishing an audio file.
+4. Check the backend logs (`npm run dev`) to confirm that `[MegaQueue] Waiting 10 seconds before next task...` appears during batch operations.
