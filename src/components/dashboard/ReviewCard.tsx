@@ -298,19 +298,26 @@ export const ReviewCard = ({
   };
 
   const handleReject = (skipConfirm = false) => {
-    if (id !== undefined && onReject) {
-      if (
-        !skipConfirm &&
-        !window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)
-      ) {
-        return;
-      }
-      onReject(id);
-      toast.error("Audio Rejected", {
-        description: `${draft.title} was removed from the approve queue.`,
-        duration: 4000,
-      });
+    if (id === undefined) {
+      toast.error("Cannot reject", { description: "Item ID is missing." });
+      return;
     }
+    if (!onReject) {
+      toast.error("Cannot reject", { description: "Reject handler is missing." });
+      return;
+    }
+    
+    if (
+      !skipConfirm &&
+      !window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)
+    ) {
+      return;
+    }
+    onReject(id);
+    toast.error("Audio Rejected", {
+      description: `${draft.title} was removed from the approve queue.`,
+      duration: 4000,
+    });
   };
 
   const handleApprove = () => {

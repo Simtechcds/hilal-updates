@@ -475,8 +475,8 @@ const Index = () => {
                   <div className="space-y-3">
                     {section.items.map((item) => (
                       <AudioCard
-                        key={item.id}
-                        id={item.id}
+                        key={item.id ?? item.title}
+                        id={item.id ?? item.title}
                         title={item.title}
                         source={item.source}
                         duration={item.duration}
