@@ -31,7 +31,7 @@ const readDropboxEnv = () => {
     appSecret,
     refreshToken,
     legacyAccessToken,
-    uploadFolder: process.env.DROPBOX_UPLOAD_FOLDER || "/iHilal",
+    uploadFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || process.env.DROPBOX_UPLOAD_FOLDER || "/iHilal",
     shareUrl: process.env.DROPBOX_SHARE_URL || "",
     usesRefreshToken: Boolean(appKey && appSecret && refreshToken),
     configured: Boolean(
