@@ -228,17 +228,29 @@ const Index = () => {
     queuedSourceItemIds,
   ]);
 
-  const queueSections = useMemo(
-    () => [
-      {
-        key: "pending",
-        visible: showPending && pendingItems.length > 0,
-        title: `Tagging (${pendingItems.length})`,
-        items: pendingItems,
-      },
-    ],
-    [pendingItems, showPending],
-  );
+  const queueSections = useMemo(() => {
+    if (!showPending || pendingItems.length === 0) return [];
+
+    const groups = pendingItems.reduce((acc, item) => {
+      const key = item.source || "Other";
+      if (!acc[key]) acc[key] = [];
+      acc[key].push(item);
+      return acc;
+    }, {} as Record<string, typeof pendingItems>);
+
+    return Object.entries(groups)
+      .sort((a, b) => {
+        if (a[0] === "Other") return 1;
+        if (b[0] === "Other") return -1;
+        return a[0].localeCompare(b[0]);
+      })
+      .map(([key, items]) => ({
+        key: `pending-${key}`,
+        visible: true,
+        title: `${key} (${items.length})`,
+        items,
+      }));
+  }, [pendingItems, showPending]);
 
   useEffect(() => {
     if (reviewItems.length === 0) {

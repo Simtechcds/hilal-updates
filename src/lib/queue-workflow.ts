@@ -25,7 +25,7 @@ export type ReviewQueueItem = {
 };
 
 export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraft => {
-  const { cleanTitle, speaker: parsedSpeaker, category, year: parsedYear } = parseAudioTitle(item.title);
+  const { cleanTitle, speaker: parsedSpeaker, category: parsedCategory, year: parsedYear } = parseAudioTitle(item.title);
   const year =
     parsedYear ||
     (item.detectedTime.match(/\b(20\d{2})\b/)?.[1] ?? new Date().getFullYear().toString());
@@ -41,6 +41,10 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
   // Resolve to the canonical display form used in previous publish records
   const registry = buildSpeakerRegistry();
   const speaker = resolveCanonicalSpeaker(rawSpeaker || undefined, registry) ?? rawSpeaker ?? "";
+
+  const validCategories = ["Jumuah", "Morning", "Shubguzari", "Special", "Jalsa", "Ramadaan", "Taraweeh"];
+  const sourceCategory = validCategories.find(c => item.source?.toLowerCase().includes(c.toLowerCase()));
+  const category = parsedCategory || sourceCategory || "";
 
   return {
     title: cleanTitle,
