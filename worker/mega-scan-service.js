@@ -68,7 +68,9 @@ const getRecordedSortTimestamp = ({ title, folderNames, fileTimestamp }) => {
   const parsed = parseRecordedDateFromTitle(title) ?? parseRecordedDateFromFolderNames(folderNames);
   if (parsed) {
     const ts = Date.parse(`${parsed}T00:00:00Z`);
-    if (!Number.isNaN(ts)) return ts;
+    if (!Number.isNaN(ts)) {
+      return ts + (fileTimestamp ? (fileTimestamp % 86400) * 1000 : 0);
+    }
   }
   return fileTimestamp ? fileTimestamp * 1000 : 0;
 };

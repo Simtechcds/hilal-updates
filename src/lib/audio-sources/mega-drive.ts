@@ -21,7 +21,11 @@ const dedupeAndSortMegaItems = (items: SourceScanItem[]) => {
   dedupedItems.sort((a, b) => {
     const ta = a.recordedAt ? new Date(a.recordedAt).getTime() : 0;
     const tb = b.recordedAt ? new Date(b.recordedAt).getTime() : 0;
-    return tb - ta;
+    if (ta !== tb) return tb - ta;
+    
+    const aTs = a.megaTimestamp || 0;
+    const bTs = b.megaTimestamp || 0;
+    return bTs - aTs;
   });
 
   return dedupedItems;
@@ -217,24 +221,27 @@ export async function scanMegaDriveSource({
 } = {}): Promise<SourceScanSummary> {
   const activeFolderLinks = folderLinks.length > 0 ? folderLinks : defaultMegaFolderLinks();
 
-  // ── Phase 1: shared folder links first (no login — faster and more reliable) ─
-  const sharedResult = await scanMegaSharedFolders({ activeFolderLinks, limit });
-  if (sharedResult.items.length > 0) {
-    const enriched = await enrichUndisclosedMegaItems(sharedResult.items);
+  const [sharedResult, authResult] = await Promise.all([
+    scanMegaSharedFolders({ activeFolderLinks, limit }),
+    scanMegaAuthenticated({ activeFolderLinks, limit })
+  ]);
+
+  const allItems = [...sharedResult.items];
+  if (authResult?.items) {
+    allItems.push(...authResult.items);
+  }
+
+  if (allItems.length > 0) {
+    const deduped = dedupeAndSortMegaItems(allItems);
+    const enriched = await enrichUndisclosedMegaItems(deduped);
     return buildMegaScanSummary({
-      items: dedupeAndSortMegaItems(enriched.items),
+      items: enriched.items,
       errors: sharedResult.errors,
       activeFolderLinks,
       scanUrl: activeFolderLinks[0]?.shareUrl ?? "",
-      scanMethod: "shared",
+      scanMethod: authResult ? "authenticated" : "shared",
       enrichedCount: enriched.enrichedCount,
     });
-  }
-
-  // ── Fallback: authenticated account tree when shares fail or return nothing ─
-  const authResult = await scanMegaAuthenticated({ activeFolderLinks, limit });
-  if (authResult) {
-    return authResult;
   }
 
   return buildMegaScanSummary({

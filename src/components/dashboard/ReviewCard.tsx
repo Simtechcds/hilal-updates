@@ -636,7 +636,7 @@ export const ReviewCard = ({
                     "h-9 rounded-xl px-4 text-xs font-medium",
                     activeKhataniTab === "hilal"
                       ? "border-green-800/40 bg-green-700/10 text-green-900 hover:bg-green-700/20"
-                      : "border-[#1e3a5f]/40 bg-[#1e3a5f]/10 text-sky-200 hover:bg-[#1e3a5f]/20"
+                      : "border-[#1e3a5f]/40 bg-[#1e3a5f]/10 text-[#1e3a5f] hover:bg-[#1e3a5f]/20"
                   )}
                   onClick={() => setIsEditingMetadata(true)}
                   disabled={isBusy}
