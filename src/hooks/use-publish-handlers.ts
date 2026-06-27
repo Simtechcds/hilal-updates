@@ -192,7 +192,7 @@ export const usePublishHandlers = ({
           persistPublishHistory(updated);
           return updated;
         });
-        setReviewItems((prev) => prev.filter((item) => String(item.id ?? item.title) !== reviewId));
+
 
         const destinations = [
           publishDestinations.cloudDriveEnabled ? "Dropbox" : null,
