@@ -1,0 +1,321 @@
+import { useCallback, useState } from "react";
+import { toast } from "@/components/ui/sonner";
+import { apiFetch } from "@/lib/api-client";
+import { showProgressToast } from "@/lib/progress-toast";
+import { createPreparePipelineSteps } from "@/components/dashboard/ProgressToastContent";
+import { getPublishWorkerErrorMessage, readJsonSafely } from "@/lib/publish-worker";
+import type { PublishDestinationSettings } from "@/lib/publish-destinations";
+import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
+import type { PublishRecord } from "@/lib/publish-history";
+import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
+import type { ReviewQueueItem } from "@/lib/queue-workflow";
+
+export const usePublishAudio = ({
+  publishDestinations,
+  cloudDriveConfig,
+  podcastFeedConfig,
+  setPublishedItems,
+  persistPublishHistory,
+  recordActivity,
+}: {
+  publishDestinations: PublishDestinationSettings;
+  cloudDriveConfig: CloudDriveConfig;
+  podcastFeedConfig: PodcastFeedConfig;
+  setPublishedItems: React.Dispatch<React.SetStateAction<PublishRecord[]>>;
+  persistPublishHistory: (items: PublishRecord[]) => void;
+  recordActivity: any;
+}) => {
+  const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
+
+  const handlePublishPrepared = useCallback(
+    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+      const reviewId = String(id);
+
+      if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
+        toast.error("Publishing Disabled", {
+          description: "Turn on Dropbox or Captivate on the card to publish.",
+          duration: 5000,
+        });
+        return false;
+      }
+
+      if (!audioUrl) {
+        toast.error("Audio URL Missing", {
+          description: "Cannot publish without a valid audio file.",
+          duration: 6000,
+        });
+        return false;
+      }
+
+      const progressToast = showProgressToast(`Publishing ${metadata.title}`, {
+        steps: createPreparePipelineSteps(),
+      });
+      progressToast.updateFromEvent({
+        step: "download",
+        status: "active",
+        message: "Uploading prepared audio to enabled destinations…",
+        percent: 80,
+      });
+
+      try {
+        const response = await apiFetch("/api/local-publish", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reviewItemId: reviewId,
+            metadata,
+            audioUrl,
+            preparedAudioKey: reviewId,
+            destinations: publishDestinations,
+            cloudDriveConfig,
+            podcastFeedConfig,
+          }),
+        });
+
+        const { payload, text } = await readJsonSafely(response);
+        const typedPayload = payload as {
+          ok?: boolean;
+          error?: string;
+          records?: PublishRecord[];
+        } | null;
+
+        if (!response.ok || !typedPayload?.ok || !typedPayload.records) {
+          throw new Error(
+            getPublishWorkerErrorMessage({
+              response,
+              text: typedPayload?.error || text,
+              fallback: "Unable to complete publishing.",
+            }),
+          );
+        }
+
+        setPublishedItems((prev) => {
+          const updated = [...typedPayload.records, ...prev];
+          persistPublishHistory(updated);
+          return updated;
+        });
+
+        const destinations = [
+          publishDestinations.cloudDriveEnabled ? "Dropbox" : null,
+          publishDestinations.podcastEnabled ? "Captivate" : null,
+        ].filter(Boolean);
+
+        recordActivity({
+          category: "publish",
+          level: "success",
+          title: "Published successfully",
+          message: `${metadata.title} sent to ${destinations.join(" and ")}.`,
+        });
+
+        progressToast.updateFromEvent({
+          step: "download",
+          status: "done",
+          message: `Sent to ${destinations.join(" and ")}.`,
+          percent: 100,
+        });
+        progressToast.dismiss();
+        toast.success("Published Successfully", {
+          description: `${metadata.title} was published to ${destinations.join(" and ")}.`,
+          duration: 6000,
+        });
+        return true;
+      } catch (error) {
+        progressToast.dismiss();
+        const errorMsg = error instanceof Error ? error.message : "Unable to reach the local publish worker.";
+        recordActivity({
+          category: "publish",
+          level: "error",
+          title: "Publish failed",
+          message: `${metadata.title}: ${errorMsg}`,
+          notify: true,
+          notificationCategory: "system",
+          notificationTitle: "Publish failed",
+          notificationDescription: `${metadata.title}: ${errorMsg}`,
+        });
+        toast.error("Publish Failed", {
+          description: `${metadata.title}: ${errorMsg}`,
+          duration: 8000,
+        });
+        return false;
+      }
+    },
+    [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity, persistPublishHistory, setPublishedItems],
+  );
+
+  const handleDeletePublished = useCallback(
+    async (item: PublishRecord) => {
+      const matchesRecord = (record: PublishRecord) =>
+        record.id === item.id ||
+        (record.jobFilePath && item.jobFilePath && record.jobFilePath === item.jobFilePath) ||
+        (record.resultFilePath && item.resultFilePath && record.resultFilePath === item.resultFilePath);
+
+      setPublishedItems((prev) => {
+        const updated = prev.filter((record) => !matchesRecord(record));
+        persistPublishHistory(updated);
+        return updated;
+      });
+
+      try {
+        const response = await apiFetch("/api/delete-published-record", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            jobFilePath: item.jobFilePath,
+            resultFilePath: item.resultFilePath,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          ok: boolean;
+          error?: string;
+        };
+
+        if (!response.ok || !payload.ok) {
+          throw new Error(payload.error || "Unable to delete the published record files.");
+        }
+
+        toast.success("Deleted", {
+          description: `${item.title} removed from published records.`,
+          duration: 4000,
+        });
+      } catch {
+        toast.success("Removed from Dashboard", {
+          description: `${item.title} was removed, but local publish files could not be deleted.`,
+          duration: 5000,
+        });
+      }
+    },
+    [persistPublishHistory, setPublishedItems],
+  );
+
+  const handleRetryPublish = useCallback(
+    async (item: PublishRecord) => {
+      setRetryingPublishId(item.id);
+
+      setPublishedItems((prev) => {
+        const updated = prev.map((record) =>
+          record.id === item.id
+            ? { ...record, status: "queued" as const, errorMessage: undefined }
+            : record,
+        );
+        persistPublishHistory(updated);
+        return updated;
+      });
+
+      const loadingToast = toast.loading("Retrying Publish...", {
+        description: `Attempting to republish ${item.title}`,
+      });
+
+      try {
+        const response = await apiFetch("/api/local-publish", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reviewItemId: item.reviewItemId,
+            metadata: {
+              title: item.title,
+              speaker: item.speaker,
+              category: item.category,
+              album: item.album,
+              year: item.year,
+              genre: item.genre,
+              notes: "",
+              thumbnail: item.thumbnail,
+            },
+            audioUrl: item.audioUrl,
+            destinations: {
+              cloudDriveEnabled: item.destination === "cloudDrive",
+              podcastEnabled: item.destination === "podcast",
+            },
+            cloudDriveConfig,
+            podcastFeedConfig,
+          }),
+        });
+
+        const { payload, text } = await readJsonSafely(response);
+        const typedPayload = payload as {
+          ok?: boolean;
+          error?: string;
+          records?: PublishRecord[];
+        } | null;
+
+        if (!response.ok || !typedPayload?.ok || !typedPayload.records?.length) {
+          throw new Error(
+            getPublishWorkerErrorMessage({
+              response,
+              text: typedPayload?.error || text,
+              fallback: "Unable to retry publishing.",
+            }),
+          );
+        }
+
+        const replacement =
+          typedPayload.records.find((record) => record.destination === item.destination) ??
+          typedPayload.records[0];
+
+        setPublishedItems((prev) => {
+          const updated = prev.map((record) => (record.id === item.id ? replacement : record));
+          persistPublishHistory(updated);
+          return updated;
+        });
+
+        toast.dismiss(loadingToast);
+
+        const destName = item.destination === "cloudDrive" ? "Cloud Drive" : "Podcast";
+        recordActivity({
+          category: "publish",
+          level: "success",
+          title: "Retry successful",
+          message: `${item.title} republished to ${destName}.`,
+        });
+        toast.success("Retry Successful", {
+          description: `${item.title} was successfully republished to ${destName}.`,
+          duration: 5000,
+        });
+      } catch (error) {
+        setPublishedItems((prev) => {
+          const updated = prev.map((record) =>
+            record.id === item.id
+              ? {
+                  ...record,
+                  status: "failed" as const,
+                  errorMessage: error instanceof Error ? error.message : "Retry failed.",
+                }
+              : record,
+          );
+          persistPublishHistory(updated);
+          return updated;
+        });
+
+        toast.dismiss(loadingToast);
+
+        const errorMsg = error instanceof Error ? error.message : "Unable to retry publishing.";
+        recordActivity({
+          category: "publish",
+          level: "error",
+          title: "Retry failed",
+          message: `${item.title}: ${errorMsg}`,
+          notify: true,
+          notificationCategory: "system",
+          notificationTitle: "Publish retry failed",
+          notificationDescription: `${item.title}: ${errorMsg}`,
+        });
+        toast.error("Retry Failed", {
+          description: `${item.title}: ${errorMsg}`,
+          duration: 8000,
+        });
+      } finally {
+        setRetryingPublishId(null);
+      }
+    },
+    [cloudDriveConfig, podcastFeedConfig, recordActivity, persistPublishHistory, setPublishedItems],
+  );
+
+  return { handlePublishPrepared, handleDeletePublished, handleRetryPublish, retryingPublishId };
+};

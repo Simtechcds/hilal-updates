@@ -5,17 +5,12 @@ import {
   readCachedExistingAudioFeeds,
   readCachedExistingAudioResults,
 } from "@/lib/source-scan-cache";
-import {
-  CSV_CATEGORY_TABS,
-  EXISTING_AUDIO_CSV_DEFAULT_URL,
-  RSS_FEED_TABS,
-  type CsvCategoryTabId,
-  type RssFeedTabId,
-} from "../constants";
+import { EXISTING_AUDIO_CSV_DEFAULT_URL, type CsvCategoryTabId, type RssFeedTabId } from "../constants";
 import type { ExistingAudioScanResult, ExistingSummaryCard } from "../types";
-import { formatScanTimestamp, getCsvCategoryTab, getRssFeedTab } from "../utils";
+import { formatScanTimestamp } from "../utils";
 import { scanExistingAudioSources } from "../scan-actions";
-import type { SourceFilterState } from "./use-source-filter-state";
+import { useCsvMonitorState } from "./use-csv-monitor-state";
+import { useRssMonitorState } from "./use-rss-monitor-state";
 
 type UseExistingAudioMonitorOptions = {
   existingSourceFilter: string;
@@ -113,124 +108,49 @@ export const useExistingAudioMonitor = ({
     void scanExistingAudios({ showToast: false });
   }, [existingAudioResults.length, scanExistingAudios]);
 
-  const toggleExistingAudioFeed = (id: string, enabled: boolean) => {
-    setExistingAudioFeeds((current) =>
-      current.map((feed) => (feed.id === id ? { ...feed, enabled } : feed)),
-    );
-  };
-
-  const updateExistingAudioFeed = (id: string, key: "category" | "url", value: string) => {
-    setExistingAudioFeeds((current) =>
-      current.map((feed) => (feed.id === id ? { ...feed, [key]: value } : feed)),
-    );
-  };
-
-  const addExistingAudioFeed = () => {
-    const nextNumber = existingAudioFeeds.length + 1;
-
-    setExistingAudioFeeds((current) => [
-      ...current,
-      {
-        id: `custom-feed-${Date.now()}`,
-        category: `Custom Feed ${nextNumber}`,
-        url: "",
-        enabled: true,
-      },
-    ]);
-    setSelectedRssFeedTab("other");
-    setEditingExistingSources(true);
-  };
-
-  const removeExistingAudioFeed = (id: string) => {
-    setExistingAudioFeeds((current) => current.filter((feed) => feed.id !== id));
-    setExistingAudioResults((current) => current.filter((result) => result.id !== id));
-  };
-
   const existingAudioResultsById = useMemo(
     () => new Map(existingAudioResults.map((result) => [result.id, result])),
     [existingAudioResults],
   );
 
-  const csvExistingAudioResult = existingAudioResultsById.get("csv-source");
+  const {
+    csvExistingAudioResult,
+    csvCategoryTabCounts,
+    getCsvCategoryTabCount,
+    visibleCsvItemsForTab,
+    clearCsvExistingAudioResult,
+  } = useCsvMonitorState({
+    existingAudioResultsById,
+    selectedCsvCategoryTab,
+    setSelectedCsvCategoryTab,
+    existingCsvLookback,
+    setExistingAudioResults,
+  });
+
+  const {
+    toggleExistingAudioFeed,
+    updateExistingAudioFeed,
+    addExistingAudioFeed,
+    removeExistingAudioFeed,
+    clearRssExistingAudioResult,
+    enabledExistingFeeds,
+    existingRssPreviewCount,
+    existingRssResultCount,
+    rssFeedTabCounts,
+    getRssFeedTabCounts,
+    visibleRssFeedsForTab,
+  } = useRssMonitorState({
+    existingAudioFeeds,
+    setExistingAudioFeeds,
+    existingAudioResultsById,
+    selectedRssFeedTab,
+    setSelectedRssFeedTab,
+    setEditingExistingSources,
+    setExistingAudioResults,
+  });
+
   const hasVisibleExistingCsvBlock = existingSourceFilter === "all" || existingSourceFilter === "csv";
   const hasVisibleExistingRssBlock = existingSourceFilter === "all" || existingSourceFilter === "rss";
-  const enabledExistingFeeds = existingAudioFeeds.filter((feed) => feed.enabled);
-  const existingRssPreviewCount = enabledExistingFeeds.reduce(
-    (total, feed) => total + (existingAudioResultsById.get(feed.id)?.items.length ?? 0),
-    0,
-  );
-  const existingRssResultCount = enabledExistingFeeds.filter((feed) =>
-    existingAudioResultsById.has(feed.id),
-  ).length;
-
-  const rssFeedTabCounts = useMemo(() => {
-    const counts = new Map<RssFeedTabId, { total: number; enabled: number }>();
-
-    RSS_FEED_TABS.forEach((tab) => counts.set(tab.id, { total: 0, enabled: 0 }));
-    existingAudioFeeds.forEach((feed) => {
-      const tabId = getRssFeedTab(feed);
-      const current = counts.get(tabId) ?? { total: 0, enabled: 0 };
-      counts.set(tabId, {
-        total: current.total + 1,
-        enabled: current.enabled + (feed.enabled ? 1 : 0),
-      });
-    });
-
-    return counts;
-  }, [existingAudioFeeds]);
-
-  const getRssFeedTabCounts = (tabId: RssFeedTabId) =>
-    rssFeedTabCounts.get(tabId) ?? { total: 0, enabled: 0 };
-
-  const visibleRssFeedsForTab = useMemo(
-    () => existingAudioFeeds.filter((feed) => getRssFeedTab(feed) === selectedRssFeedTab),
-    [existingAudioFeeds, selectedRssFeedTab],
-  );
-
-  useEffect(() => {
-    if ((rssFeedTabCounts.get(selectedRssFeedTab)?.total ?? 0) > 0) {
-      return;
-    }
-
-    const nextTab = RSS_FEED_TABS.find((tab) => (rssFeedTabCounts.get(tab.id)?.total ?? 0) > 0);
-    if (nextTab) {
-      setSelectedRssFeedTab(nextTab.id);
-    }
-  }, [rssFeedTabCounts, selectedRssFeedTab, setSelectedRssFeedTab]);
-
-  const csvCategoryTabCounts = useMemo(() => {
-    const counts = new Map<CsvCategoryTabId, number>();
-
-    CSV_CATEGORY_TABS.forEach((tab) => counts.set(tab.id, 0));
-    (csvExistingAudioResult?.items ?? []).forEach((item) => {
-      const tabId = getCsvCategoryTab(item.category);
-      counts.set(tabId, (counts.get(tabId) ?? 0) + 1);
-    });
-
-    return counts;
-  }, [csvExistingAudioResult?.items]);
-
-  const getCsvCategoryTabCount = (tabId: CsvCategoryTabId) => csvCategoryTabCounts.get(tabId) ?? 0;
-
-  const visibleCsvItemsForTab = useMemo(
-    () =>
-      (csvExistingAudioResult?.items ?? [])
-        .filter((item) => getCsvCategoryTab(item.category) === selectedCsvCategoryTab)
-        .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""))
-        .slice(0, Number(existingCsvLookback)),
-    [csvExistingAudioResult?.items, existingCsvLookback, selectedCsvCategoryTab],
-  );
-
-  useEffect(() => {
-    if ((csvCategoryTabCounts.get(selectedCsvCategoryTab) ?? 0) > 0) {
-      return;
-    }
-
-    const nextTab = CSV_CATEGORY_TABS.find((tab) => (csvCategoryTabCounts.get(tab.id) ?? 0) > 0);
-    if (nextTab) {
-      setSelectedCsvCategoryTab(nextTab.id);
-    }
-  }, [csvCategoryTabCounts, selectedCsvCategoryTab, setSelectedCsvCategoryTab]);
 
   const existingSummaryCards = useMemo<ExistingSummaryCard[]>(
     () => [
@@ -277,16 +197,6 @@ export const useExistingAudioMonitor = ({
       existingSourceFilter,
     ],
   );
-
-  const clearCsvExistingAudioResult = () => {
-    setExistingAudioResults((current) => current.filter((result) => result.id !== "csv-source"));
-    toast.success("CSV preview cleared");
-  };
-
-  const clearRssExistingAudioResult = (feedId: string) => {
-    setExistingAudioResults((current) => current.filter((result) => result.id !== feedId));
-    toast.success("RSS preview cleared");
-  };
 
   const scrollToExistingBlock = (blockId: "csv" | "rss") => {
     document.getElementById(`existing-source-${blockId}`)?.scrollIntoView({

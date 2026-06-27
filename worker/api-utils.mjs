@@ -1,5 +1,7 @@
 let errorSequence = 0;
 
+export const getRequestUrl = (req) => new URL(req.url ?? "/", "http://127.0.0.1");
+
 export const readRequestBody = async (request) => {
   const chunks = [];
 
