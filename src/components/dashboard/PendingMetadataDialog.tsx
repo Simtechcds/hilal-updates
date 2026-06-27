@@ -111,10 +111,23 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
         <span className="text-[9px] font-bold uppercase tracking-wider text-foreground/35 mb-0.5">{label}</span>
         <span className={cn(
           "text-[13px] font-semibold leading-tight",
-          !value || value.trim() === "" ? "italic text-red-400" :
+          !value || String(value).trim() === "" ? "italic text-red-400" :
           highlight ? "text-amber-400" : "text-foreground/85"
         )}>
-          {(!value || value.trim() === "") ? "Missing" : value}
+          {(!value || String(value).trim() === "") ? "Missing" : value}
+        </span>
+      </div>
+    );
+
+    const KhataniFieldRow = ({ label, value, highlight }: { label: string; value?: string | number; highlight?: boolean }) => (
+      <div className="flex flex-col">
+        <span className="text-[9px] font-bold uppercase tracking-wider text-[#1e3a5f]/70 mb-0.5">{label}</span>
+        <span className={cn(
+          "text-[13px] font-semibold leading-tight text-[#1e3a5f]",
+          !value || String(value).trim() === "" ? "italic text-red-600" :
+          highlight ? "text-[#0b1b30] font-extrabold" : ""
+        )}>
+          {(!value || String(value).trim() === "") ? "Missing" : value}
         </span>
       </div>
     );
@@ -122,9 +135,9 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
     return (
       <div className={cn("flex-1 min-w-0 flex flex-col", className)}>
         {/* Dual thumbnail + feed header row */}
-        <div className="flex items-stretch border-b border-white/10">
+        <div className="flex flex-col md:flex-row items-stretch border-b border-white/10">
           {/* Hilal side */}
-          <div className="flex flex-1 items-center gap-2.5 px-3 py-2 border-r border-white/10">
+          <div className="flex flex-1 items-center gap-2.5 px-3 py-2 border-b md:border-b-0 md:border-r border-white/10">
             <div className="relative shrink-0">
               <img src={hilalThumb} alt="Hilal artwork" className="w-10 h-10 rounded-lg object-cover shadow-md ring-1 ring-blue-400/30" />
               <span className="absolute -bottom-1 -right-1 text-[8px] font-bold bg-blue-500 text-white rounded px-1 leading-4 shadow">HILAL</span>
@@ -154,9 +167,9 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
         </div>
 
         {/* Split metadata panels */}
-        <div className="flex flex-1">
+        <div className="flex flex-col md:flex-row flex-1">
           {/* Hilal metadata */}
-          <div className="flex-1 border-r border-white/10 px-3 py-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5 content-start">
+          <div className="flex-1 border-b md:border-b-0 md:border-r border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 content-start">
             <FieldRow label="Speaker"  value={draft.speaker} />
             <FieldRow label="Category" value={draft.category} />
             <FieldRow label="Album"    value={draft.album} />
@@ -165,13 +178,13 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
             <FieldRow label="Bitrate"  value={draft.bitrate} />
           </div>
           {/* Khatani metadata */}
-          <div className="flex-1 bg-black/10 px-3 py-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5 content-start">
-            <FieldRow label="Speaker"  value={khataniDraft.speaker} />
-            <FieldRow label="Category" value={khataniDraft.category} highlight={khataniDraft.category !== draft.category} />
-            <FieldRow label="Album"    value={khataniDraft.album}    highlight={khataniDraft.album !== draft.album} />
-            <FieldRow label="Genre"    value={khataniDraft.genre} />
-            <FieldRow label="Year"     value={khataniDraft.year} />
-            <FieldRow label="Bitrate"  value={khataniDraft.bitrate} />
+          <div className="flex-1 bg-[#1e3a5f]/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 content-start border-l border-[#1e3a5f]/10">
+            <KhataniFieldRow label="Speaker"  value={khataniDraft.speaker} />
+            <KhataniFieldRow label="Category" value={khataniDraft.category} highlight={khataniDraft.category !== draft.category} />
+            <KhataniFieldRow label="Album"    value={khataniDraft.album}    highlight={khataniDraft.album !== draft.album} />
+            <KhataniFieldRow label="Genre"    value={khataniDraft.genre} />
+            <KhataniFieldRow label="Year"     value={khataniDraft.year} />
+            <KhataniFieldRow label="Bitrate"  value={khataniDraft.bitrate} />
           </div>
         </div>
       </div>
@@ -181,13 +194,13 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
   return (
     <div className={cn("flex-1 min-w-0", className)}>
       {/* Row 1 */}
-      <div className="grid grid-cols-2 border-b border-border/30 sm:grid-cols-3">
+      <div className="grid grid-cols-1 border-b border-border/30 sm:grid-cols-3">
         <MetaCell label="Speaker" value={draft.speaker} />
         <MetaCell label="Category" value={draft.category} />
         <MetaCell label="Album" value={draft.album} borderRight={false} />
       </div>
       {/* Row 2 */}
-      <div className="grid grid-cols-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3">
         <MetaCell label="Year" value={draft.year} />
         <MetaCell label="Genre" value={draft.genre} />
         <MetaCell label="Bitrate" value={draft.bitrate} borderRight={false} />
@@ -238,7 +251,7 @@ export const MetadataEditForm = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
         <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             Speaker

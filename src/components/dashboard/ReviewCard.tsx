@@ -108,6 +108,7 @@ export const ReviewCard = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [preparedBlob, setPreparedBlob] = useState<Blob | null>(null);
+  const [preparedKhataniBlob, setPreparedKhataniBlob] = useState<Blob | null>(null);
   const [preparedForDraft, setPreparedForDraft] = useState<PendingMetadataDraft | null>(null);
   const [activeKhataniTab, setActiveKhataniTab] = useState<"hilal" | "khatani">("hilal");
 
@@ -192,6 +193,7 @@ export const ReviewCard = ({
     setSavedDraft(next);
     setIsEditingMetadata(false);
     setPreparedBlob(null);
+    setPreparedKhataniBlob(null);
     setPreparedForDraft(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [album, artist, bitrate, category, genre, thumbnail, title, year]);
@@ -199,17 +201,18 @@ export const ReviewCard = ({
   useEffect(() => {
     if (preparedForDraft && !draftsMatch(preparedForDraft, draft)) {
       setPreparedBlob(null);
+      setPreparedKhataniBlob(null);
       setPreparedForDraft(null);
     }
   }, [draft, preparedForDraft]);
 
 
 
-  const preparedObjectURL = useMemo(() => {
-    return preparedBlob ? URL.createObjectURL(preparedBlob) : null;
-  }, [preparedBlob]);
-
-  const playableAudioUrl = preparedObjectURL || getProxiedAudioUrl(audioUrl);
+  const playableAudioUrl = useMemo(() => {
+    if (activeKhataniTab === "khatani" && preparedKhataniBlob) return URL.createObjectURL(preparedKhataniBlob);
+    if (preparedBlob) return URL.createObjectURL(preparedBlob);
+    return getProxiedAudioUrl(audioUrl);
+  }, [preparedBlob, preparedKhataniBlob, audioUrl, activeKhataniTab]);
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
   const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
@@ -225,8 +228,11 @@ export const ReviewCard = ({
       toast.error("Cannot process", { description: "Audio URL is missing. Please scan for real audio from sources." });
       return;
     }
-    if (missingCount > 0) {
-      toast.error("Cannot process", { description: `Please fill in all required fields: ${missingFields.join(", ")}` });
+    
+    const missingHilal = getMissingRequiredMetadataFields(draft);
+    const missingKhatani = khataniDraft ? getMissingRequiredMetadataFields(khataniDraft) : [];
+    if (missingHilal.length > 0 || missingKhatani.length > 0) {
+      toast.error("Cannot process", { description: `Please fill in all required fields.` });
       return;
     }
 
@@ -237,6 +243,13 @@ export const ReviewCard = ({
         setPreparedBlob(blob);
         setPreparedForDraft({ ...draft });
       }
+
+      if (khataniDraft) {
+        const khataniBlob = await onPrepareAudio(`${id}-khatani`, khataniDraft, audioUrl);
+        if (khataniBlob) {
+          setPreparedKhataniBlob(khataniBlob);
+        }
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -245,17 +258,29 @@ export const ReviewCard = ({
   const handleDownload = () => {
     if (!preparedBlob) return;
 
-    const url = URL.createObjectURL(preparedBlob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, "");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const triggerDownload = (blob: Blob, filename: string) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    };
+
+    triggerDownload(preparedBlob, `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+
+    if (preparedKhataniBlob && khataniDraft) {
+      setTimeout(() => {
+        triggerDownload(preparedKhataniBlob, `${khataniDraft.title || "khatani"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+      }, 500);
+    }
 
     toast.success("Download Complete", {
-      description: `${draft.title} saved as 64kbps stereo MP3 with metadata and artwork.`,
+      description: khataniDraft && preparedKhataniBlob 
+        ? `Both audio files saved as MP3 with metadata.`
+        : `${draft.title} saved as MP3 with metadata and artwork.`,
       duration: 5000,
     });
   };
@@ -266,7 +291,13 @@ export const ReviewCard = ({
     setIsPublishing(true);
     try {
       const success = await onPublishPrepared(id, draft, audioUrl);
-      if (success !== false) {
+      
+      let khataniSuccess = true;
+      if (khataniDraft && preparedKhataniBlob) {
+        khataniSuccess = await onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl);
+      }
+
+      if (success !== false && khataniSuccess !== false) {
         setIsComplete(true);
       }
     } finally {
@@ -338,14 +369,19 @@ export const ReviewCard = ({
   return (
     <div
       className={cn(
-        "glass-card !p-0 overflow-hidden transition-shadow",
-        focused && "ring-2 ring-primary/50 shadow-md",
+        "glass-card !p-0 overflow-hidden outline outline-2 outline-offset-2 transition-all duration-300",
+        focused ? "outline-green-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]" : "outline-transparent",
       )}
     >
       <div className="flex flex-row !gap-0">
-        <div className={cn("flex w-6 min-w-[24px] max-w-[24px] shrink-0 grow-0 items-center justify-center self-stretch !rounded-none !border-0 !p-0 !m-0", artworkRibbonClass)}>
+        <div
+          className={cn(
+            "flex w-6 min-w-[24px] max-w-[24px] shrink-0 grow-0 items-center justify-center self-stretch !rounded-none !border-0 !p-0 !m-0",
+            artworkRibbonClass,
+          )}
+        >
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
-            {isPrepared ? "Ready to ship" : "Ready to process"}
+            {isComplete ? "Done" : "Ready to process"}
           </span>
         </div>
 
@@ -370,28 +406,30 @@ export const ReviewCard = ({
             )}
           </div>
 
-          <ReviewMetadataPanel
-            id={id}
-            draft={draft}
-            khataniDraft={khataniDraft}
-            savedDraft={savedDraft}
-            savedKhataniDraft={savedKhataniDraft}
-            activeKhataniTab={activeKhataniTab}
-            isEditingMetadata={isEditingMetadata}
-            isBusy={isBusy}
-            artworkUrl={artworkUrl}
-            setActiveKhataniTab={setActiveKhataniTab}
-            setIsEditingMetadata={setIsEditingMetadata}
-            setDraft={setDraft}
-            setSavedDraft={setSavedDraft}
-            setKhataniDraft={setKhataniDraft}
-            setSavedKhataniDraft={setSavedKhataniDraft}
-            onMetadataChange={onMetadataChange}
-          />
+          <div className={cn("transition-opacity", isBusy && "opacity-50 pointer-events-none")}>
+            <ReviewMetadataPanel
+              id={id}
+              draft={draft}
+              khataniDraft={khataniDraft}
+              savedDraft={savedDraft}
+              savedKhataniDraft={savedKhataniDraft}
+              activeKhataniTab={activeKhataniTab}
+              isEditingMetadata={isEditingMetadata}
+              isBusy={isBusy}
+              artworkUrl={artworkUrl}
+              setActiveKhataniTab={setActiveKhataniTab}
+              setIsEditingMetadata={setIsEditingMetadata}
+              setDraft={setDraft}
+              setSavedDraft={setSavedDraft}
+              setKhataniDraft={setKhataniDraft}
+              setSavedKhataniDraft={setSavedKhataniDraft}
+              onMetadataChange={onMetadataChange}
+            />
+          </div>
 
           <ReviewAudioPlayer playableAudioUrl={playableAudioUrl} />
 
-          <div className="flex flex-col items-center gap-2 px-3 py-2.5 md:flex-row md:items-center">
+          <div className={cn("flex flex-col items-center gap-2 px-3 py-2.5 md:flex-row md:items-center", isBusy && "opacity-50 pointer-events-none")}>
             <div className="flex flex-wrap justify-center gap-1.5 md:justify-start">
               <button
                 type="button"

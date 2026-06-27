@@ -81,14 +81,15 @@ export const ReviewMetadataPanel = ({
         </div>
       )}
 
-      <div className="flex border-b border-border/30">
+      <div className="flex flex-col sm:flex-row border-b border-border/30">
         {/* Artwork column — shows tab-appropriate thumbnail */}
-        <div className="w-28 shrink-0 overflow-hidden border-r border-border/30 lg:w-32">
+        <div className="w-full sm:w-28 lg:w-32 shrink-0 overflow-hidden border-b sm:border-b-0 sm:border-r border-border/30 flex flex-row sm:flex-col items-stretch">
           <img
             src={khataniDraft && activeKhataniTab === "khatani" ? (khataniDraft.thumbnail || artworkUrl) : artworkUrl}
             alt="Artwork"
-            className="aspect-square w-full object-cover"
+            className="aspect-square w-24 sm:w-full object-cover shrink-0"
           />
+          <div className="flex-1 flex flex-col justify-center">
           {/* Edit button changes with active tab */}
           {khataniDraft ? (
             activeKhataniTab === "hilal" ? (
@@ -117,6 +118,7 @@ export const ReviewMetadataPanel = ({
               Edit Metadata
             </Button>
           )}
+          </div>
         </div>
 
         {/* Edit form — switches based on active tab */}

@@ -39,7 +39,7 @@ export const Header = ({
   const statusLabel = systemStatus === "online" ? "Online" : "Offline";
 
   return (
-    <header className="mb-6 rounded-3xl border-2 border-green-900/25 bg-background/75 px-4 py-4 shadow-md backdrop-blur-md sm:px-5">
+    <header className="mb-6 rounded-3xl border-2 border-green-900/25 bg-background/75 pr-4 pl-16 md:px-5 py-4 shadow-md backdrop-blur-md">
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
