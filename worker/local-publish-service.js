@@ -363,6 +363,7 @@ export const executeLocalPublish = async (params) => {
         
         const khataniParams = {
           ...params,
+          preparedAudioKey: null, // Force re-tagging with Khatani metadata instead of reusing Hilal's
           metadata: khataniMetadata,
           cloudDriveConfig: khataniCloudDriveConfig,
           configPath: resolveFromRoot("config", "khatani-publishing.json"),
