@@ -51,7 +51,7 @@ export const usePendingItems = () => {
 
   const removePendingItem = useCallback((id: number | string) => {
     setPendingItems((current) =>
-      current.filter(item => String(item.id) !== String(id)),
+      current.filter(item => String(item.id ?? item.title) !== String(id)),
     );
   }, []);
 
