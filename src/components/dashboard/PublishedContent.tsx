@@ -104,9 +104,7 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
             size="icon"
             className="h-8 w-8 rounded-lg border-red-500/30 text-red-600 hover:bg-red-500/10"
             onClick={() => {
-              if (window.confirm(`Delete ${item.title} from history? This will only remove the card, not the actual file.`)) {
-                onDeletePublished?.(item);
-              }
+              onDeletePublished?.(item);
             }}
             title="Delete Record"
           >

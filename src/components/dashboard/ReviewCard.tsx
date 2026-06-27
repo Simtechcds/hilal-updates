@@ -330,12 +330,6 @@ export const ReviewCard = ({
       return;
     }
     
-    if (
-      !skipConfirm &&
-      !window.confirm(`Reject "${draft.title}"? It will be removed from the approve queue.`)
-    ) {
-      return;
-    }
     onReject(id);
     toast.error("Audio Rejected", {
       description: `${draft.title} was removed from the approve queue.`,
