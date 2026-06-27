@@ -535,13 +535,13 @@ export const ReviewCard = ({
           </div>
 
           <div className="px-3 pb-2 pt-2.5 border-b border-border/30">
-            {playableAudioUrl && <audio ref={audioRef} src={playableAudioUrl} preload="metadata" />}
+            {playableAudioUrl && <audio ref={audioRef} src={playableAudioUrl} preload="auto" />}
             <div className="flex items-center gap-2">
               <Button
                 size="icon"
                 className="h-8 w-8 shrink-0 rounded-full bg-green-600 text-white shadow-md hover:bg-green-700"
                 onClick={() => void togglePlay()}
-                disabled={isBusy || !playableAudioUrl}
+                disabled={!playableAudioUrl}
                 aria-label={isPlaying ? "Pause preview" : "Play preview"}
               >
                 {isPlaying
