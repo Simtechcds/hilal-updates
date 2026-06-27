@@ -329,55 +329,24 @@ const executeSinglePublish = async ({
 };
 
 export const executeLocalPublish = async (params) => {
-  const { metadata } = params;
-  const speakerLower = String(metadata.speaker || "").trim().toLowerCase();
-  const isKhatani = speakerLower.includes("khatani");
-  
-  const records = await executeSinglePublish(params);
-  
-  if (isKhatani) {
-    try {
-      const khataniJsonPath = resolveFromRoot("public", "audio", "khatani_json.json");
-      const khataniJson = await readJson(khataniJsonPath);
-      const metaCat = String(metadata.category || "").trim().toLowerCase();
-      const metaAlb = String(metadata.album || "").trim().toLowerCase();
-      const khataniMatch = khataniJson.find(k => {
-        const c = String(k.Category || "").trim().toLowerCase();
-        const a = String(k.Albums || "").trim().toLowerCase();
-        return (c && c === metaCat) || (a && a === metaAlb);
-      });
-      
-      if (khataniMatch) {
-        console.log(`[Dual Publish] Khatani speaker detected. Executing secondary publish for category: ${khataniMatch.Category}`);
-        
-        const khataniMetadata = {
-          ...metadata,
-          album: khataniMatch.Albums,
-          category: khataniMatch.Category,
-        };
-        
-        const khataniCloudDriveConfig = {
-          ...params.cloudDriveConfig,
-          archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani Updates",
-        };
-        
-        const khataniParams = {
-          ...params,
-          preparedAudioKey: null, // Force re-tagging with Khatani metadata instead of reusing Hilal's
-          metadata: khataniMetadata,
-          cloudDriveConfig: khataniCloudDriveConfig,
-          configPath: resolveFromRoot("config", "khatani-publishing.json"),
-        };
-        
-        const khataniRecords = await executeSinglePublish(khataniParams);
-        records.push(...khataniRecords);
-      } else {
-        console.warn(`[Dual Publish] Khatani speaker detected but no mapping found in khatani_json for category: ${metadata.category}`);
-      }
-    } catch (err) {
-      console.error("[Dual Publish] Failed to execute secondary Khatani publish:", err);
-    }
+  const isKhataniRequest = String(params.reviewItemId).endsWith("-khatani");
+
+  if (isKhataniRequest) {
+    console.log(`[Dual Publish] Frontend Khatani request detected. Executing publish with Khatani configurations.`);
+    const khataniCloudDriveConfig = {
+      ...params.cloudDriveConfig,
+      archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani Updates",
+    };
+    
+    const khataniParams = {
+      ...params,
+      cloudDriveConfig: khataniCloudDriveConfig,
+      configPath: resolveFromRoot("config", "khatani-publishing.json"),
+    };
+    
+    return await executeSinglePublish(khataniParams);
   }
-  
-  return records;
+
+  // Normal Hilal request
+  return await executeSinglePublish(params);
 };
