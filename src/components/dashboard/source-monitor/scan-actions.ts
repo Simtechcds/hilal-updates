@@ -49,7 +49,10 @@ export const scanExistingAudioSources = async ({
       });
     } else {
       try {
-        const response = await fetch(existingAudioCsvUrl);
+        const fetchUrl = new URL(existingAudioCsvUrl);
+        fetchUrl.searchParams.set("_cb", Date.now().toString());
+        const response = await fetch(fetchUrl.toString(), { cache: "no-store" });
+        
         if (!response.ok) {
           throw new Error(`Request failed with status ${response.status}`);
         }
@@ -95,7 +98,10 @@ export const scanExistingAudioSources = async ({
       }
 
       try {
-        const response = await fetch(feed.url);
+        const fetchUrl = new URL(feed.url);
+        fetchUrl.searchParams.set("_cb", Date.now().toString());
+        const response = await fetch(fetchUrl.toString(), { cache: "no-store" });
+        
         if (!response.ok) {
           throw new Error(`Request failed with status ${response.status}`);
         }
