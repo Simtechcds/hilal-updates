@@ -423,7 +423,7 @@ export const ReviewCard = ({
                 type="button"
                 onClick={() => { setActiveKhataniTab("hilal"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
+                  "flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold uppercase tracking-wider transition-all select-none",
                   activeKhataniTab === "hilal"
                     ? "border-b-[3px] border-green-800 text-green-900 bg-green-700/20"
                     : "border-b-[3px] border-transparent text-slate-600 hover:text-green-800 hover:bg-green-600/10"
@@ -437,7 +437,7 @@ export const ReviewCard = ({
                 type="button"
                 onClick={() => { setActiveKhataniTab("khatani"); setIsEditingMetadata(false); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 text-[11px] font-extrabold uppercase tracking-[0.15em] transition-all select-none",
+                  "flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold uppercase tracking-wider transition-all select-none",
                   activeKhataniTab === "khatani"
                     ? "border-b-[3px] border-[#1e3a5f] text-[#1e3a5f] bg-[#1e3a5f]/15"
                     : "border-b-[3px] border-transparent text-slate-600 hover:text-[#1e3a5f] hover:bg-[#1e3a5f]/10"
