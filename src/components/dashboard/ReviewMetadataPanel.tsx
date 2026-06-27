@@ -103,9 +103,15 @@ export const ReviewMetadataPanel = ({
                 Edit Hilal
               </Button>
             ) : (
-              <div className="flex items-center justify-center h-8 border-t border-border/30 bg-[#1e3a5f]/10">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#1e3a5f]">Auto-filled</span>
-              </div>
+              <Button
+                variant="ghost"
+                className="w-full h-8 rounded-none border-t border-border/30 text-[10px] font-semibold text-[#1e3a5f] hover:bg-[#1e3a5f]/10 hover:text-[#0b1b30] gap-1"
+                onClick={() => setIsEditingMetadata(true)}
+                disabled={isEditingMetadata || isBusy}
+              >
+                <Edit3 className="h-3 w-3" />
+                Edit Khatani
+              </Button>
             )
           ) : (
              <Button
