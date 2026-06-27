@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Cloud, ExternalLink, Eye, Globe, Loader2, Pencil, Radio, RefreshCw, ShieldCheck, Wifi, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -80,6 +82,15 @@ export const NewSourceResultSection = ({
   const megaUnfilteredTotal = result.provider === "mega-drive"
     ? (matchedScanResults.find((entry) => entry.provider === "mega-drive")?.items.length ?? 0)
     : 0;
+
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const virtualizer = useVirtualizer({
+    count: result.items.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 110,
+    overscan: 5,
+  });
 
   return (
     <div
@@ -369,29 +380,49 @@ export const NewSourceResultSection = ({
       )}
 
       {result.items.length > 0 ? (
-        <div className="mt-4 space-y-2">
-          {result.items.map((item) => {
-            const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
-            const queueId = `${result.provider}:${item.id}`;
-            const isQueuedInPending = queuedPipelineItemIds.has(queueId);
-            const isQueueSelectable = isQueueSelectableItem(result.provider, item);
-            const isSelected = selectedQueueIdSet.has(queueId);
-            const isRerun = item.state === "duplicate" && isQueueSelectable;
-            const needsMegaRepair = result.provider === "mega-drive" && isMegaItemNeedsRepair(item);
-            const isRepairingMega = repairingMegaItemIds.has(item.id);
+        <div ref={parentRef} className="mt-4 max-h-[65vh] overflow-y-auto pr-2">
+          <div
+            style={{
+              height: `${virtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {virtualizer.getVirtualItems().map((virtualItem) => {
+              const item = result.items[virtualItem.index];
+              const likelyLiveMasjidType = result.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
+              const queueId = `${result.provider}:${item.id}`;
+              const isQueuedInPending = queuedPipelineItemIds.has(queueId);
+              const isQueueSelectable = isQueueSelectableItem(result.provider, item);
+              const isSelected = selectedQueueIdSet.has(queueId);
+              const isRerun = item.state === "duplicate" && isQueueSelectable;
+              const needsMegaRepair = result.provider === "mega-drive" && isMegaItemNeedsRepair(item);
+              const isRepairingMega = repairingMegaItemIds.has(item.id);
 
-            return (
-              <div
-                key={item.id}
-                className={cn(
-                  "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
-                  isSelected
-                    ? "border-green-700/25 bg-green-700/10 shadow-sm"
-                    : "border-transparent bg-background/70",
-                )}
-              >
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0 flex-1">
+              return (
+                <div
+                  key={virtualItem.key}
+                  data-index={virtualItem.index}
+                  ref={virtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualItem.start}px)`,
+                    paddingBottom: '8px',
+                  }}
+                >
+                  <div
+                    className={cn(
+                      "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
+                      isSelected
+                        ? "border-green-700/25 bg-green-700/10 shadow-sm"
+                        : "border-transparent bg-background/70",
+                    )}
+                  >
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {isQueueSelectable && (
                         <Checkbox
@@ -506,11 +537,13 @@ export const NewSourceResultSection = ({
                         </a>
                       </>
                     )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="mt-4 rounded-xl bg-background/70 px-3 py-3 text-sm text-muted-foreground">
