@@ -11,11 +11,14 @@ import { readJson, resolveFromRoot } from "./captivate/shared.js";
 let sheetsClient = null;
 let authClient = null;
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const formatDate = (date) => {
   const d = date instanceof Date ? date : new Date(date);
-  return `${d.getDate()}-${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
+  const day = d.getDate();
+  const mon = MONTHS_SHORT[d.getMonth()];
+  const year = String(d.getFullYear()).slice(-2);
+  return `${day}-${mon}-${year}`;
 };
 
 const getSheetConfig = () => ({
@@ -88,12 +91,17 @@ export const logPublishToSheet = async (publishData) => {
       cachedTabName = await resolveTabName(sheets, config.spreadsheetId, config.tabGid);
     }
 
+    // Column order matches CSV: YEAR, DATE, TOPIC, CATEGORY, TOPIC LINK, AUDIO LINK, CAPTIVATE FEED, CAPTIVATE EPISODE ID, SOURCE, DURATION, FILE SIZE, BIT RATE, STATUS
     const row = [
       publishData.year || "",
       publishData.date || formatDate(new Date()),
       publishData.topic || "",
       publishData.category || "",
-      publishData.topicLink || "",
+      // TOPIC LINK = Dropbox link displayed as the title
+      publishData.topicLink && publishData.topic
+        ? `=HYPERLINK("${publishData.topicLink}","${publishData.topic.replace(/"/g, '""')}")`
+        : publishData.topicLink || "",
+      // AUDIO LINK = Captivate player link
       publishData.audioLink || "",
       publishData.captivateFeed || "",
       publishData.captivateEpisodeId || "",
@@ -104,10 +112,13 @@ export const logPublishToSheet = async (publishData) => {
       publishData.status || "Published",
     ];
 
+    // Use USER_ENTERED for HYPERLINK formulas, but prefix date with ' to force text
+    row[1] = `'${row[1]}`;
+
     await sheets.spreadsheets.values.append({
       spreadsheetId: config.spreadsheetId,
       range: `${cachedTabName}!A:M`,
-      valueInputOption: "RAW",
+      valueInputOption: "USER_ENTERED",
       insertDataOption: "INSERT_ROWS",
       requestBody: {
         values: [row],
@@ -135,18 +146,45 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
   const anySuccess = records.some((r) => r.status === "published");
   if (!anySuccess) return;
 
+  // Build Captivate player link from episode ID
+  const episodeId = podcastRecord?.resultFilePath
+    ? "" // fallback
+    : "";
+  
+  // Extract the actual episode ID from the publish result
+  let captivatePlayerLink = "";
+  let captivateEpisodeId = "";
+  if (podcastRecord) {
+    // The episode ID comes from the result payload
+    captivateEpisodeId = podcastRecord?.id || podcastRecord?.routeId || "";
+    // Try to get the real episode ID from the job result file
+    try {
+      const resultPath = podcastRecord?.resultFilePath;
+      if (resultPath) {
+        const resultData = await readJson(resolveFromRoot(resultPath));
+        const epId = resultData?.episode?.providerEpisodeId;
+        if (epId && epId !== "dry-run" && !epId.startsWith("sim_")) {
+          captivateEpisodeId = epId;
+          captivatePlayerLink = `https://player.captivate.fm/episode/${epId}`;
+        }
+      }
+    } catch {
+      // Result file not readable — use what we have
+    }
+  }
+
   await logPublishToSheet({
     year: metadata.year || new Date().getFullYear().toString(),
     date: formatDate(new Date()),
     topic: metadata.title || "",
     category: metadata.category || metadata.album || "",
     topicLink: dropboxRecord?.targetUrl || "",
-    audioLink: audioUrl || "",
+    audioLink: captivatePlayerLink || "",
     captivateFeed: podcastRecord?.targetUrl || "",
-    captivateEpisodeId: podcastRecord?.routeId || "",
+    captivateEpisodeId: captivateEpisodeId,
     source: source || (/khatani/i.test(metadata.speaker) ? "Khatani" : "iHilal"),
     duration: "",
-    fileSize: dropboxRecord?.targetLabel ? "" : "",
+    fileSize: "",
     bitRate: "64kbps",
     status: anySuccess ? "Published" : "Failed",
   });
