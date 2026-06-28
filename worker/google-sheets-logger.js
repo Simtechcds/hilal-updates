@@ -115,7 +115,7 @@ export const logPublishToSheet = async (publishData) => {
     // Use USER_ENTERED for HYPERLINK formulas, but prefix date with ' to force text
     row[1] = `'${row[1]}`;
 
-    await sheets.spreadsheets.values.append({
+    const appendResult = await sheets.spreadsheets.values.append({
       spreadsheetId: config.spreadsheetId,
       range: `${cachedTabName}!A:M`,
       valueInputOption: "USER_ENTERED",
@@ -124,6 +124,42 @@ export const logPublishToSheet = async (publishData) => {
         values: [row],
       },
     });
+
+    // Format the new row: normal font (not bold), centered
+    const updatedRange = appendResult.data.updates?.updatedRange;
+    if (updatedRange) {
+      const rowMatch = updatedRange.match(/(\d+)$/);
+      if (rowMatch) {
+        const rowIndex = Number(rowMatch[1]) - 1; // 0-based
+        const sheetId = Number(config.tabGid) || 0;
+
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId: config.spreadsheetId,
+          requestBody: {
+            requests: [
+              {
+                repeatCell: {
+                  range: {
+                    sheetId,
+                    startRowIndex: rowIndex,
+                    endRowIndex: rowIndex + 1,
+                    startColumnIndex: 0,
+                    endColumnIndex: 13,
+                  },
+                  cell: {
+                    userEnteredFormat: {
+                      horizontalAlignment: "CENTER",
+                      textFormat: { bold: false, fontSize: 10 },
+                    },
+                  },
+                  fields: "userEnteredFormat(horizontalAlignment,textFormat)",
+                },
+              },
+            ],
+          },
+        });
+      }
+    }
 
     console.log(`[Sheets] ✅ Logged: ${publishData.topic}`);
   } catch (err) {
