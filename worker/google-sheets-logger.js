@@ -11,6 +11,13 @@ import { readJson, resolveFromRoot } from "./captivate/shared.js";
 let sheetsClient = null;
 let authClient = null;
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const formatDate = (date) => {
+  const d = date instanceof Date ? date : new Date(date);
+  return `${d.getDate()}-${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
+};
+
 const getSheetConfig = () => ({
   spreadsheetId: process.env.GOOGLE_SHEET_ID,
   tabGid: process.env.GOOGLE_SHEET_TAB_GID,
@@ -83,7 +90,7 @@ export const logPublishToSheet = async (publishData) => {
 
     const row = [
       publishData.year || "",
-      publishData.date || new Date().toISOString().slice(0, 10),
+      publishData.date || formatDate(new Date()),
       publishData.topic || "",
       publishData.category || "",
       publishData.topicLink || "",
@@ -100,7 +107,7 @@ export const logPublishToSheet = async (publishData) => {
     await sheets.spreadsheets.values.append({
       spreadsheetId: config.spreadsheetId,
       range: `${cachedTabName}!A:M`,
-      valueInputOption: "USER_ENTERED",
+      valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
       requestBody: {
         values: [row],
@@ -130,7 +137,7 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
 
   await logPublishToSheet({
     year: metadata.year || new Date().getFullYear().toString(),
-    date: new Date().toISOString().slice(0, 10),
+    date: formatDate(new Date()),
     topic: metadata.title || "",
     category: metadata.category || metadata.album || "",
     topicLink: dropboxRecord?.targetUrl || "",
