@@ -142,12 +142,17 @@ const toPublishedRecord = ({
 
 const resolveTaggedAudio = async ({ audioUrl, metadata, preparedAudioKey }) => {
   if (preparedAudioKey) {
-    const audioBuffer = await readPreparedAudio(preparedAudioKey);
-    return {
-      audioBuffer,
-      bitrate: AUDIO_OUTPUT_BITRATE_KBPS,
-      preparedAudioPath: getPreparedAudioPath(preparedAudioKey),
-    };
+    try {
+      const audioBuffer = await readPreparedAudio(preparedAudioKey);
+      return {
+        audioBuffer,
+        bitrate: AUDIO_OUTPUT_BITRATE_KBPS,
+        preparedAudioPath: getPreparedAudioPath(preparedAudioKey),
+      };
+    } catch {
+      // Prepared file missing (cancelled or expired) — fall through to remote download
+      console.log(`[Publish] Prepared audio not found for key "${preparedAudioKey}", downloading from source.`);
+    }
   }
 
   const audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
@@ -187,7 +192,7 @@ const executeSinglePublish = async ({
   configPath,
 }) => {
   const records = [];
-  let sharedPreparedAudioPath = preparedAudioKey ? getPreparedAudioPath(preparedAudioKey) : null;
+  let sharedPreparedAudioPath = null;
 
   if (destinations.cloudDriveEnabled) {
     const cloudJobId = `${createJobId()}_cloud`;

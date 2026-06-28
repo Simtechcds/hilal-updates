@@ -293,12 +293,13 @@ export const ReviewCard = ({
 
     setIsPublishing(true);
     try {
-      const success = await onPublishPrepared(id, draft, audioUrl);
-      
-      let khataniSuccess = true;
-      if (khataniDraft && preparedKhataniBlob) {
-        khataniSuccess = await onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl);
-      }
+      // Publish both in parallel
+      const hilalPromise = onPublishPrepared(id, draft, audioUrl);
+      const khataniPromise = (khataniDraft && preparedKhataniBlob)
+        ? onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl)
+        : Promise.resolve(true);
+
+      const [success, khataniSuccess] = await Promise.all([hilalPromise, khataniPromise]);
 
       if (success !== false && khataniSuccess !== false) {
         setIsComplete(true);

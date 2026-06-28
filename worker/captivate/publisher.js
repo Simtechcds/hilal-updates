@@ -111,10 +111,16 @@ const downloadAudioToTempFile = async (audioUrl) => {
 const resolveEpisodeAudioFile = async (job) => {
   const preparedAudioPath = job.sourceItem?.preparedAudioPath;
   if (preparedAudioPath && preparedAudioPath.trim().length > 0) {
-    return {
-      filePath: preparedAudioPath,
-      cleanup: async () => {},
-    };
+    try {
+      await readFile(preparedAudioPath);
+      return {
+        filePath: preparedAudioPath,
+        cleanup: async () => {},
+      };
+    } catch {
+      // Prepared file missing — fall through to download from source URL
+      console.log(`[Captivate] Prepared audio file not found at "${preparedAudioPath}", downloading from source.`);
+    }
   }
 
   return downloadAudioToTempFile(job.sourceItem.audioUrl);
