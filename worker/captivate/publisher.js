@@ -35,9 +35,21 @@ const publishDryRun = ({ job, config, route, credentials }) => ({
 
 const normalizeUrl = (value) => normalizeValue(String(value ?? "").replace(/\/+$/, ""));
 
+const PLACEHOLDER_VALUES = new Set(["pending", "todo", "tbd", "placeholder", "none", "n/a"]);
+
 const getShowIdFromMap = ({ route, showIdMap }) => {
   const mappedId = showIdMap?.[route.routeId] ?? showIdMap?.[route.feedUrl];
-  return typeof mappedId === "string" && mappedId.trim().length > 0 ? mappedId.trim() : undefined;
+  if (typeof mappedId !== "string" || mappedId.trim().length === 0) {
+    return undefined;
+  }
+  const trimmed = mappedId.trim();
+  if (PLACEHOLDER_VALUES.has(trimmed.toLowerCase())) {
+    throw new Error(
+      `Show ID for route "${route.routeId}" is set to placeholder value "${trimmed}". ` +
+      `Run "node worker/captivate/get-shows.js" to retrieve real Captivate show IDs and update CAPTIVATE_SHOW_ID_MAP in .env.`,
+    );
+  }
+  return trimmed;
 };
 
 const getFeedCandidates = (show) =>

@@ -333,9 +333,11 @@ export const executeLocalPublish = async (params) => {
 
   if (isKhataniRequest) {
     console.log(`[Dual Publish] Frontend Khatani request detected. Executing publish with Khatani configurations.`);
+    const khataniFolder = process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani";
+    console.log(`[Dual Publish] Dropbox target folder: ${khataniFolder}`);
     const khataniCloudDriveConfig = {
       ...params.cloudDriveConfig,
-      archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani Updates",
+      archiveFolder: khataniFolder,
     };
     
     const khataniParams = {
@@ -347,6 +349,13 @@ export const executeLocalPublish = async (params) => {
     return await executeSinglePublish(khataniParams);
   }
 
-  // Normal Hilal request
-  return await executeSinglePublish(params);
+  // Normal Hilal request — ensure folder is set from env
+  const hilalFolder = process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal";
+  console.log(`[Dual Publish] Hilal request. Dropbox target folder: ${hilalFolder}`);
+  const hilalCloudDriveConfig = {
+    ...params.cloudDriveConfig,
+    archiveFolder: hilalFolder,
+  };
+
+  return await executeSinglePublish({ ...params, cloudDriveConfig: hilalCloudDriveConfig });
 };
