@@ -18,6 +18,7 @@
 
 import { resolveFromRoot, readJson, writeJson } from "./captivate/shared.js";
 import { executeLocalPublish } from "./local-publish-service.js";
+import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 
@@ -243,7 +244,10 @@ const runAutoScanCycle = async () => {
         newProcessedTitles.push(dedupeKey);
         newProcessedUrls.push(audioUrl);
         console.log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
-      } catch (err) {
+
+        // Log to Google Sheets
+        logPublishRecordsToSheet(records, { metadata, audioUrl, source: isKhatani ? "Khatani" : "iHilal" })
+          .catch((err) => console.error(`[Auto-Scan] Sheets log failed: ${err.message}`));      } catch (err) {
         errorCount++;
         console.error(`[Auto-Scan] ❌ Failed: ${metadata.title} — ${err.message}`);
         // Still mark as processed to avoid retrying broken items forever

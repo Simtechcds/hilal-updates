@@ -24,6 +24,9 @@ dist-ssr
 data/temp
 data/auto-scan-state.json
 
+# Google service account key (secret)
+config/google-service-account.json
+
 # Generated publish artifacts (may contain credentials); keep example fixtures tracked
 data/publish-jobs/*
 !data/publish-jobs/example-*

@@ -6,6 +6,7 @@ import { readPublishBridgeRuntime, runPublishBridge } from "../publish-bridge.js
 import { validateCaptivateRuntime } from "../captivate/runtime.js";
 import { validateDropboxRuntime } from "../dropbox-runtime.js";
 import { testDropboxCredentials } from "../dropbox-upload-service.js";
+import { logPublishRecordsToSheet } from "../google-sheets-logger.js";
 
 export const handleDeletePublishedRecord = async (req, res) => {
   if (req.method !== "POST") return false;
@@ -51,6 +52,14 @@ export const handleLocalPublish = async (req, res) => {
   try {
     const payload = await readRequestBody(req);
     const records = await runPublishBridge(payload);
+
+    // Log to Google Sheets (non-blocking — don't fail the publish if sheets fails)
+    logPublishRecordsToSheet(records, {
+      metadata: payload.metadata,
+      audioUrl: payload.audioUrl,
+      source: String(payload.reviewItemId).endsWith("-khatani") ? "Khatani" : "iHilal",
+    }).catch((err) => console.error("[Sheets] Background log failed:", err.message));
+
     sendJson(res, 200, { ok: true, records });
   } catch (error) {
     sendError(res, error);
