@@ -10,6 +10,7 @@ const ALLOWED_HOST_SUFFIXES = [
   "mega.co.nz",
   "mixlr.com",
   "alhilal.co.za",
+  "soundupload.co.za",
   "dropbox.com",
   "dropboxusercontent.com",
   "captivate.fm",
