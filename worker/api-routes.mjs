@@ -28,6 +28,8 @@ import {
   handleResetWorkspace,
 } from "./routes/system-routes.mjs";
 
+import { handleTriggerAutoScan } from "./server-cron.js";
+
 const API_ROUTES = [
   { path: "/api/health", handler: handleHealth },
   { path: "/api/delete-published-record", handler: handleDeletePublishedRecord },
@@ -44,6 +46,7 @@ const API_ROUTES = [
   { path: "/api/proxy-audio", handler: handleProxyAudio },
   { path: "/api/test-dropbox-credentials", handler: handleTestDropboxCredentials },
   { path: "/api/reset-workspace", handler: handleResetWorkspace },
+  { path: "/api/trigger-auto-scan", handler: handleTriggerAutoScan },
 ];
 
 export const handleApiRequest = async (req, res) => {

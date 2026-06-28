@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { registerExpressApiRoutes } from "./api-routes.mjs";
 import { isApiAuthRequired } from "./api-auth.mjs";
+import { startServerCron } from "./server-cron.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
@@ -62,4 +63,7 @@ app.listen(port, () => {
   if (parseAllowedOrigins().length > 0) {
     console.log(`[hilal-api] CORS origins: ${parseAllowedOrigins().join(", ")}`);
   }
+
+  // Start server-side cron scheduler
+  startServerCron();
 });

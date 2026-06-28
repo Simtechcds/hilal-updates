@@ -22,6 +22,7 @@ dist-ssr
 
 # Temporary files
 data/temp
+data/auto-scan-state.json
 
 # Generated publish artifacts (may contain credentials); keep example fixtures tracked
 data/publish-jobs/*
