@@ -16,6 +16,26 @@ import { assertProxyAudioUrlAllowed } from "../proxy-audio-policy.mjs";
 
 const megaAudioCache = new Map();
 
+// Short-lived cache for source audio downloads during dual processing.
+// Same source URL is requested twice (Hilal + Khatani) within seconds.
+const sourceAudioCache = new Map();
+const SOURCE_AUDIO_CACHE_TTL_MS = 90_000; // 90 seconds
+
+const getCachedSourceAudio = (url) => {
+  const entry = sourceAudioCache.get(url);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > SOURCE_AUDIO_CACHE_TTL_MS) {
+    sourceAudioCache.delete(url);
+    return null;
+  }
+  return entry.buffer;
+};
+
+const setCachedSourceAudio = (url, buffer) => {
+  sourceAudioCache.set(url, { buffer, timestamp: Date.now() });
+  setTimeout(() => sourceAudioCache.delete(url), SOURCE_AUDIO_CACHE_TTL_MS);
+};
+
 export const handleProxyAudio = async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
 
@@ -92,13 +112,31 @@ export const handleProxyAudio = async (req, res) => {
       res.setHeader("Content-Type", "audio/mpeg");
     }
 
+    // Always advertise range support so the browser can seek
+    if (!upstream.headers.get("accept-ranges")) {
+      res.setHeader("Accept-Ranges", "bytes");
+    }
+
     if (req.method === "HEAD") {
       res.end();
       return true;
     }
 
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    res.end(buffer);
+    // Stream the response body instead of buffering it all in memory
+    if (upstream.body) {
+      const reader = upstream.body.getReader();
+      const pump = async () => {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) { res.end(); break; }
+          res.write(Buffer.from(value));
+        }
+      };
+      await pump();
+    } else {
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      res.end(buffer);
+    }
   } catch (error) {
     sendError(res, error);
   }
@@ -187,16 +225,30 @@ export const handleEmbedMetadata = async (req, res) => {
         percent: 40,
       });
     } else if (remoteAudioUrl) {
-      const extractMessage = parseMegaFileUrl(remoteAudioUrl)
-        ? "Extracting encrypted audio from MEGA shared folder…"
-        : "Downloading source audio from remote URL…";
-      report({
-        step: "extract",
-        status: "active",
-        message: extractMessage,
-        percent: 12,
-      });
-      audioBuffer = await fetchRemoteAudioBuffer(remoteAudioUrl, { onProgress: report });
+      // Check if another request (dual processing) already downloaded this audio
+      const cached = getCachedSourceAudio(remoteAudioUrl);
+      if (cached) {
+        report({
+          step: "extract",
+          status: "done",
+          message: `Using cached source audio (${Math.round(cached.length / 1024 / 1024)} MB).`,
+          percent: 40,
+        });
+        audioBuffer = cached;
+      } else {
+        const extractMessage = parseMegaFileUrl(remoteAudioUrl)
+          ? "Extracting encrypted audio from MEGA shared folder…"
+          : "Downloading source audio from remote URL…";
+        report({
+          step: "extract",
+          status: "active",
+          message: extractMessage,
+          percent: 12,
+        });
+        audioBuffer = await fetchRemoteAudioBuffer(remoteAudioUrl, { onProgress: report });
+        // Cache for the parallel Khatani/Hilal request
+        setCachedSourceAudio(remoteAudioUrl, audioBuffer);
+      }
     } else {
       throw new Error("No audio file or audioUrl provided.");
     }

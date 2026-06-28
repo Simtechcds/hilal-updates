@@ -238,17 +238,20 @@ export const ReviewCard = ({
 
     setIsProcessing(true);
     try {
-      const blob = await onPrepareAudio(id, draft, audioUrl);
+      // Process both in parallel — they use the same source audio
+      const hilalPromise = onPrepareAudio(id, draft, audioUrl);
+      const khataniPromise = khataniDraft
+        ? onPrepareAudio(`${id}-khatani`, khataniDraft, audioUrl)
+        : Promise.resolve(null);
+
+      const [blob, khataniBlob] = await Promise.all([hilalPromise, khataniPromise]);
+
       if (blob) {
         setPreparedBlob(blob);
         setPreparedForDraft({ ...draft });
       }
-
-      if (khataniDraft) {
-        const khataniBlob = await onPrepareAudio(`${id}-khatani`, khataniDraft, audioUrl);
-        if (khataniBlob) {
-          setPreparedKhataniBlob(khataniBlob);
-        }
+      if (khataniBlob) {
+        setPreparedKhataniBlob(khataniBlob);
       }
     } finally {
       setIsProcessing(false);
