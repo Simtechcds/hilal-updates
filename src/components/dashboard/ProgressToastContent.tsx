@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type PipelineStepId = "artwork" | "extract" | "transcode" | "metadata" | "download" | "publish";
@@ -15,6 +15,8 @@ export type ProgressToastState = {
   percent: number;
   steps: PipelineStepState[];
   detail?: string;
+  onCancel?: () => void;
+  badge?: string;
 };
 
 const downloadStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "download"];
@@ -84,9 +86,32 @@ type ProgressToastContentProps = {
 
 export const ProgressToastContent = ({ state }: ProgressToastContentProps) => (
   <div className="w-[min(100vw-2rem,22rem)] space-y-3 py-0.5">
-    <div>
-      <p className="text-sm font-semibold text-white">{state.title}</p>
-      {state.detail && <p className="mt-1 text-[12px] leading-snug text-white/65">{state.detail}</p>}
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-semibold text-white truncate">{state.title}</p>
+          {state.badge && (
+            <span className={cn(
+              "shrink-0 inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase",
+              state.badge === "Khatani"
+                ? "bg-purple-500/20 border border-purple-500/30 text-purple-300"
+                : "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+            )}>
+              {state.badge}
+            </span>
+          )}
+        </div>
+        {state.detail && <p className="mt-1 text-[12px] leading-snug text-white/65">{state.detail}</p>}
+      </div>
+      {state.onCancel && (
+        <button
+          onClick={state.onCancel}
+          className="shrink-0 mt-0.5 p-1 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+          aria-label="Cancel processing"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
     </div>
 
     <div className="space-y-1.5">

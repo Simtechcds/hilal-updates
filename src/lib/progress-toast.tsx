@@ -14,6 +14,8 @@ export type ProgressToastController = {
 
 type ShowProgressToastOptions = {
   steps?: PipelineStepState[];
+  onCancel?: () => void;
+  badge?: string;
 };
 
 export const showProgressToast = (title: string, options?: ShowProgressToastOptions): ProgressToastController => {
@@ -22,6 +24,8 @@ export const showProgressToast = (title: string, options?: ShowProgressToastOpti
     percent: 0,
     steps: options?.steps ?? createInitialPipelineSteps(),
     detail: "Starting…",
+    onCancel: options?.onCancel,
+    badge: options?.badge,
   };
 
   const toastId = toast.custom(() => <ProgressToastContent state={state} />, {
