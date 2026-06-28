@@ -2,6 +2,13 @@
  * Server-side cron scheduler for automated scan → process → publish.
  * Runs independently of the browser. Works on Railway.
  *
+ * Logic:
+ * 1. Scans masjid site + MEGA for new audio
+ * 2. Deduplicates: if same title appears in both, prefers masjid site
+ * 3. Only processes NEW items (tracks processed titles to avoid re-publishing)
+ * 4. Extracts metadata (speaker, category) from title
+ * 5. Routes to correct Dropbox folder + Captivate show based on speaker
+ *
  * Enable via env:
  *   AUTO_SCAN_ENABLED=1
  *   AUTO_SCAN_INTERVAL_MINUTES=60  (default: 60)
@@ -18,7 +25,7 @@ const readScanState = async () => {
   try {
     return await readJson(SCAN_STATE_PATH);
   } catch {
-    return { processedUrls: [], lastScanAt: null };
+    return { processedTitles: [], processedUrls: [], lastScanAt: null };
   }
 };
 
@@ -26,11 +33,25 @@ const writeScanState = async (state) => {
   await writeJson(SCAN_STATE_PATH, state);
 };
 
+/**
+ * Normalize a title/filename into a deduplication key.
+ * Strips extension, lowercases, removes extra whitespace.
+ */
+const normalizeDedupeKey = (title) =>
+  String(title || "")
+    .replace(/\.mp3$/i, "")
+    .replace(/^(Jumuah|Special|Fajr|Morning)\s*•\s*/i, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * Extract metadata from a scan item title.
+ * Titles come as: "Category • DD-Month-YYYY-Title-Speaker.mp3"
+ */
 const buildMetadataFromItem = (item) => {
-  // Titles come as: "Category • DD-Month-YYYY-Title-Speaker.mp3"
-  // or just: "DD-Month-YYYY-Title-Speaker.mp3"
   const rawTitle = item.title || item.audioUrl?.split("/").pop()?.replace(/\.mp3$/i, "").replace(/[-_]/g, " ") || "Unknown";
-  
+
   let category = "";
   let workingTitle = rawTitle;
 
@@ -41,15 +62,14 @@ const buildMetadataFromItem = (item) => {
     workingTitle = bulletMatch[2].trim();
   }
 
-  // Extract speaker — look for honorific patterns in the title
-  // Titles use hyphens between words: "Moulana-A.S-Khatani"
+  // Extract speaker — look for honorific patterns (hyphens between words)
   let speaker = "";
   const speakerMatch = workingTitle.replace(/\.mp3$/i, "").match(/(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)[-\s]+[\w.]+(?:[-\s]+[\w.]+){0,3}/i);
   if (speakerMatch) {
     speaker = speakerMatch[0].trim().replace(/-/g, " ");
   }
 
-  // If no category from bullet prefix, try detecting from title/source
+  // If no category from bullet prefix, detect from title/source
   if (!category) {
     const categoryPatterns = [
       { pattern: /jumuah|jummah|jummuah/i, category: "Jumuah" },
@@ -70,9 +90,7 @@ const buildMetadataFromItem = (item) => {
     }
   }
 
-  // Clean title: remove .mp3, convert hyphens to spaces
   const cleanTitle = workingTitle.replace(/\.mp3$/i, "").replace(/-/g, " ").trim();
-
   const yearMatch = cleanTitle.match(/\b(20\d{2})\b/);
   const year = yearMatch ? yearMatch[1] : new Date().getFullYear().toString();
 
@@ -92,6 +110,30 @@ const isMetadataComplete = (metadata) =>
   Boolean(metadata.speaker?.trim()) &&
   Boolean(metadata.category?.trim());
 
+/**
+ * Deduplicate items from multiple sources.
+ * Priority: masjid-site > livemasjid > mega-drive
+ * Key: normalized title (same audio has same filename across sources)
+ */
+const deduplicateItems = (allItems) => {
+  const SOURCE_PRIORITY = { "masjid-site": 1, "livemasjid": 2, "mega-drive": 3 };
+  const seen = new Map(); // dedupeKey → { item, priority }
+
+  for (const { item, provider } of allItems) {
+    const key = normalizeDedupeKey(item.title);
+    if (!key) continue;
+
+    const priority = SOURCE_PRIORITY[provider] ?? 99;
+    const existing = seen.get(key);
+
+    if (!existing || priority < existing.priority) {
+      seen.set(key, { item, provider, priority });
+    }
+  }
+
+  return [...seen.values()];
+};
+
 const runAutoScanCycle = async () => {
   const enabled = process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
@@ -107,27 +149,56 @@ const runAutoScanCycle = async () => {
   console.log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
 
   const state = await readScanState();
+  const processedTitles = new Set(state.processedTitles || []);
+  // Also keep legacy processedUrls for backwards compatibility
   const processedUrls = new Set(state.processedUrls || []);
+  const newProcessedTitles = [];
   const newProcessedUrls = [];
   let publishedCount = 0;
   let skippedCount = 0;
   let errorCount = 0;
 
   try {
-    // Import scan functions (they work server-side)
-    const { scanMasjidSiteSource } = await import("../src/lib/audio-sources/masjid-site.ts");
-    
-    const summary = await scanMasjidSiteSource({ limit: 30 });
-    const items = summary.items || [];
+    // Scan all sources
+    const allItems = [];
 
-    console.log(`[Auto-Scan] Found ${items.length} items from ${summary.sourceName}`);
+    // 1. Masjid Site (priority source)
+    try {
+      const { scanMasjidSiteSource } = await import("../src/lib/audio-sources/masjid-site.ts");
+      const masjidSummary = await scanMasjidSiteSource({ limit: 30 });
+      const masjidItems = masjidSummary.items || [];
+      console.log(`[Auto-Scan] Masjid Site: ${masjidItems.length} items`);
+      for (const item of masjidItems) {
+        allItems.push({ item, provider: "masjid-site" });
+      }
+    } catch (err) {
+      console.error(`[Auto-Scan] Masjid Site scan failed: ${err.message}`);
+    }
 
-    for (const item of items) {
+    // 2. MEGA Drive
+    try {
+      const { scanMegaDriveSource } = await import("../src/lib/audio-sources/mega-drive.ts");
+      const megaSummary = await scanMegaDriveSource({ limit: 30 });
+      const megaItems = megaSummary.items || [];
+      console.log(`[Auto-Scan] MEGA Drive: ${megaItems.length} items`);
+      for (const item of megaItems) {
+        allItems.push({ item, provider: "mega-drive" });
+      }
+    } catch (err) {
+      console.error(`[Auto-Scan] MEGA scan failed: ${err.message}`);
+    }
+
+    // Deduplicate — prefer masjid site over MEGA
+    const uniqueItems = deduplicateItems(allItems);
+    console.log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
+
+    for (const { item, provider } of uniqueItems) {
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
 
-      // Skip already processed
-      if (processedUrls.has(audioUrl)) {
+      // Check if already processed (by normalized title OR URL)
+      const dedupeKey = normalizeDedupeKey(item.title);
+      if (processedTitles.has(dedupeKey) || processedUrls.has(audioUrl)) {
         skippedCount++;
         continue;
       }
@@ -135,18 +206,18 @@ const runAutoScanCycle = async () => {
       const metadata = buildMetadataFromItem(item);
 
       if (!isMetadataComplete(metadata)) {
-        console.log(`[Auto-Scan] Incomplete metadata for: ${item.title} (missing speaker or category)`);
+        console.log(`[Auto-Scan] Skipped (incomplete metadata): ${item.title}`);
         skippedCount++;
         continue;
       }
 
-      // Determine if this is a Khatani speaker
+      // Determine Khatani vs Hilal
       const isKhatani = /khatani/i.test(metadata.speaker);
       const reviewItemId = isKhatani
         ? `auto-${Date.now()}-khatani`
         : `auto-${Date.now()}`;
 
-      console.log(`[Auto-Scan] Publishing: ${metadata.title} [${isKhatani ? "Khatani" : "iHilal"}]`);
+      console.log(`[Auto-Scan] Publishing: ${metadata.title} [${isKhatani ? "Khatani" : "iHilal"}] (from ${provider})`);
 
       try {
         const records = await executeLocalPublish({
@@ -169,26 +240,29 @@ const runAutoScanCycle = async () => {
         });
 
         publishedCount++;
+        newProcessedTitles.push(dedupeKey);
         newProcessedUrls.push(audioUrl);
         console.log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
       } catch (err) {
         errorCount++;
         console.error(`[Auto-Scan] ❌ Failed: ${metadata.title} — ${err.message}`);
+        // Still mark as processed to avoid retrying broken items forever
+        newProcessedTitles.push(dedupeKey);
       }
 
-      // Small delay between publishes to avoid rate limiting
+      // Delay between publishes to avoid rate limiting
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   } catch (err) {
-    console.error(`[Auto-Scan] Scan failed:`, err.message);
+    console.error(`[Auto-Scan] Scan cycle failed:`, err.message);
   }
 
-  // Persist state
-  const updatedUrls = [...processedUrls, ...newProcessedUrls];
-  // Keep only last 500 URLs to prevent unbounded growth
-  const trimmedUrls = updatedUrls.slice(-500);
+  // Persist state — keep last 500 entries to prevent unbounded growth
+  const allTitles = [...processedTitles, ...newProcessedTitles].slice(-500);
+  const allUrls = [...processedUrls, ...newProcessedUrls].slice(-500);
   await writeScanState({
-    processedUrls: trimmedUrls,
+    processedTitles: allTitles,
+    processedUrls: allUrls,
     lastScanAt: new Date().toISOString(),
     lastResult: { publishedCount, skippedCount, errorCount },
   });
@@ -209,6 +283,7 @@ export const startServerCron = () => {
   console.log(`[Auto-Scan] Enabled — scanning every ${intervalMinutes} minutes`);
   console.log(`[Auto-Scan] Dropbox: ${process.env.AUTO_PUBLISH_DROPBOX !== "0" ? "ON" : "OFF"}`);
   console.log(`[Auto-Scan] Captivate: ${process.env.AUTO_PUBLISH_CAPTIVATE !== "0" ? "ON" : "OFF"}`);
+  console.log(`[Auto-Scan] Dedup priority: Masjid Site > Live Masjid > MEGA`);
 
   // Run first scan after 30 seconds (let server fully initialize)
   setTimeout(() => {
@@ -221,12 +296,12 @@ export const startServerCron = () => {
   }, intervalMs);
 };
 
-// Also expose as an API endpoint so it can be triggered manually
+// API endpoint for manual trigger
 export const handleTriggerAutoScan = async (req, res) => {
   if (req.method !== "POST") return false;
 
   try {
-    // Force-run regardless of AUTO_SCAN_ENABLED (this is a manual trigger)
+    // Force-run regardless of AUTO_SCAN_ENABLED (manual trigger)
     const prevEnabled = process.env.AUTO_SCAN_ENABLED;
     process.env.AUTO_SCAN_ENABLED = "1";
     await runAutoScanCycle();
