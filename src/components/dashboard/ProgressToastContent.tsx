@@ -17,6 +17,7 @@ export type ProgressToastState = {
   detail?: string;
   onCancel?: () => void;
   badge?: string;
+  thumbnail?: string;
 };
 
 const downloadStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "download"];
@@ -87,6 +88,13 @@ type ProgressToastContentProps = {
 export const ProgressToastContent = ({ state }: ProgressToastContentProps) => (
   <div className="w-[min(100vw-2rem,22rem)] space-y-3 py-0.5">
     <div className="flex items-start justify-between gap-2">
+      {state.thumbnail && (
+        <img
+          src={state.thumbnail}
+          alt=""
+          className="h-9 w-9 shrink-0 rounded-md object-cover border border-white/10"
+        />
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="text-sm font-semibold text-white truncate">{state.title}</p>

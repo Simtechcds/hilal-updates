@@ -9,6 +9,7 @@ import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
 import type { PublishRecord } from "@/lib/publish-history";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 import type { ReviewQueueItem } from "@/lib/queue-workflow";
+import { getCategoryThumbnail } from "@/lib/constants";
 
 export const usePublishAudio = ({
   publishDestinations,
@@ -47,8 +48,13 @@ export const usePublishAudio = ({
         return false;
       }
 
+      const isKhatani = reviewId.endsWith("-khatani");
+      const badge = isKhatani ? "Khatani" : "iHilal";
+
       const progressToast = showProgressToast(`Publishing ${metadata.title}`, {
         steps: createPreparePipelineSteps(),
+        badge,
+        thumbnail: metadata.thumbnail || getCategoryThumbnail(metadata.album || metadata.category || "miscellaneous"),
       });
       progressToast.updateFromEvent({
         step: "download",

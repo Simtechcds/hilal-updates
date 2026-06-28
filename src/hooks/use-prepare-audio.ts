@@ -44,6 +44,7 @@ export const usePrepareAudio = ({ recordActivity }: { recordActivity: any }) => 
       const progressToast = showProgressToast(`Processing ${metadata.title}`, {
         steps: createPreparePipelineSteps(),
         badge,
+        thumbnail: metadata.thumbnail || getCategoryThumbnail(metadata.album || metadata.category || "miscellaneous"),
         onCancel: () => {
           abortController.abort();
           progressToast.dismiss();
