@@ -1,4 +1,4 @@
-import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from "./http.js";
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "./http.js";
 import {
   fetchMegaAudioBuffer,
   fetchMegaFromPublicLink,
@@ -58,25 +58,32 @@ const fetchHttpAudioBuffer = async (url, { onProgress } = {}) => {
     percent: 18,
   });
 
-  const response = await fetchWithTimeout(
-    url,
-    {
-      headers: buildHttpFetchHeaders(url),
-      redirect: "follow",
+  const buffer = await withRetry(
+    async () => {
+      const response = await fetchWithTimeout(
+        url,
+        {
+          headers: buildHttpFetchHeaders(url),
+          redirect: "follow",
+        },
+        AUDIO_FETCH_TIMEOUT_MS,
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to download audio (HTTP ${response.status}).`);
+      }
+
+      const contentType = response.headers.get("content-type") ?? "";
+      const raw = Buffer.from(await response.arrayBuffer());
+
+      if (!isLikelyMp3Buffer(raw)) {
+        throw new Error(describeUnexpectedDownload(raw, contentType));
+      }
+
+      return raw;
     },
-    AUDIO_FETCH_TIMEOUT_MS,
+    { retries: 2, delayMs: 5_000, label: `Audio download from ${url}` },
   );
-
-  if (!response.ok) {
-    throw new Error(`Failed to download audio (HTTP ${response.status}).`);
-  }
-
-  const contentType = response.headers.get("content-type") ?? "";
-  const buffer = Buffer.from(await response.arrayBuffer());
-
-  if (!isLikelyMp3Buffer(buffer)) {
-    throw new Error(describeUnexpectedDownload(buffer, contentType));
-  }
 
   onProgress?.({
     step: "extract",

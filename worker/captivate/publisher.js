@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from "../http.js";
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue } from "./shared.js";
 const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
 
@@ -91,10 +91,16 @@ const downloadAudioToTempFile = async (audioUrl) => {
     throw new Error("Audio URL is required for live Captivate publishing.");
   }
 
-  const response = await fetchWithTimeout(audioUrl, {}, AUDIO_FETCH_TIMEOUT_MS);
-  if (!response.ok || !response.body) {
-    throw new Error(`Unable to download source audio (${response.status}).`);
-  }
+  const response = await withRetry(
+    async () => {
+      const res = await fetchWithTimeout(audioUrl, {}, AUDIO_FETCH_TIMEOUT_MS);
+      if (!res.ok || !res.body) {
+        throw new Error(`Unable to download source audio (${res.status}).`);
+      }
+      return res;
+    },
+    { retries: 2, delayMs: 5_000, label: `Captivate audio download from ${audioUrl}` },
+  );
 
   const extensionFromUrl = path.extname(new URL(audioUrl).pathname) || ".mp3";
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), "hilal-captivate-"));
@@ -188,30 +194,38 @@ const getCaptivateShows = async ({ credentials, token }) => {
 
 const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
   const audioBuffer = await readFile(filePath);
-  const formData = new FormData();
-  formData.append(
-    "file",
-    new Blob([audioBuffer], { type: "audio/mpeg" }),
-    path.basename(filePath),
-  );
 
-  const response = await fetchWithTimeout(
-    `${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
+  const mediaId = await withRetry(
+    async () => {
+      const formData = new FormData();
+      formData.append(
+        "file",
+        new Blob([audioBuffer], { type: "audio/mpeg" }),
+        path.basename(filePath),
+      );
+
+      const response = await fetchWithTimeout(
+        `${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        },
+        AUDIO_FETCH_TIMEOUT_MS,
+      );
+      const data = await assertCaptivateResponse(response, "Captivate media upload failed");
+
+      const id = data?.media?.id;
+      if (typeof id !== "string" || id.trim().length === 0) {
+        throw new Error("Captivate media upload did not return a media id.");
+      }
+
+      return id;
     },
-    AUDIO_FETCH_TIMEOUT_MS,
+    { retries: 2, delayMs: 5_000, label: `Captivate media upload to show ${showId}` },
   );
-  const data = await assertCaptivateResponse(response, "Captivate media upload failed");
-
-  const mediaId = data?.media?.id;
-  if (typeof mediaId !== "string" || mediaId.trim().length === 0) {
-    throw new Error("Captivate media upload did not return a media id.");
-  }
 
   return mediaId;
 };

@@ -5,7 +5,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout } from './http.js';
+import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from './http.js';
 
 const DROPBOX_UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
 const DROPBOX_SHARE_URL = 'https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings';
@@ -72,32 +72,37 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
 
     await ensureDropboxFolder({ accessToken, targetFolder });
 
-    // Upload file
-    const uploadResponse = await fetchWithTimeout(
-      DROPBOX_UPLOAD_URL,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Dropbox-API-Arg': JSON.stringify({
-            path: dropboxPath,
-            mode: 'add',
-            autorename: true,
-            mute: false,
-          }),
-          'Content-Type': 'application/octet-stream',
-        },
-        body: fileBuffer,
+    // Upload file (with retry for transient network failures)
+    const uploadResult = await withRetry(
+      async () => {
+        const uploadResponse = await fetchWithTimeout(
+          DROPBOX_UPLOAD_URL,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'Dropbox-API-Arg': JSON.stringify({
+                path: dropboxPath,
+                mode: 'add',
+                autorename: true,
+                mute: false,
+              }),
+              'Content-Type': 'application/octet-stream',
+            },
+            body: fileBuffer,
+          },
+          AUDIO_FETCH_TIMEOUT_MS,
+        );
+
+        if (!uploadResponse.ok) {
+          const errorBody = await uploadResponse.text();
+          throw new Error(`Dropbox upload failed (${uploadResponse.status}): ${errorBody}`);
+        }
+
+        return await uploadResponse.json();
       },
-      AUDIO_FETCH_TIMEOUT_MS,
+      { retries: 2, delayMs: 5_000, label: `Dropbox upload of ${fileName}` },
     );
-
-    if (!uploadResponse.ok) {
-      const errorBody = await uploadResponse.text();
-      throw new Error(`Dropbox upload failed (${uploadResponse.status}): ${errorBody}`);
-    }
-
-    const uploadResult = await uploadResponse.json();
     console.log('[Dropbox Upload] Upload complete');
 
     // Create shared link
