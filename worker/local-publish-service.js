@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs/promises";
+import { parseBuffer } from "music-metadata";
 import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson, readJson } from "./captivate/shared.js";
@@ -18,6 +19,25 @@ const sanitizeSlug = (value) =>
     .replace(/^-+|-+$/g, "") || "audio";
 
 const createJobId = () => `pub_${Date.now()}`;
+
+/**
+ * Get duration in HH:MM:SS from an audio buffer using music-metadata.
+ */
+const getDurationFromBuffer = async (buffer) => {
+  try {
+    const meta = await parseBuffer(buffer, "audio/mpeg");
+    const secs = meta.format.duration;
+    if (!secs || !Number.isFinite(secs)) return "";
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = Math.floor(secs % 60);
+    return h > 0
+      ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+      : `${m}:${String(s).padStart(2, "0")}`;
+  } catch {
+    return "";
+  }
+};
 
 const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, preparedAudioPath }) => ({
   jobId,
@@ -70,7 +90,7 @@ const createCloudJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, cloudD
   },
 });
 
-const createCloudResultPayload = ({ job, resultPath, uploadResult }) => ({
+const createCloudResultPayload = ({ job, resultPath, uploadResult, duration }) => ({
   jobId: job.jobId,
   status: uploadResult ? "published" : "failed",
   publishedAt: getTimestamp(),
@@ -87,6 +107,7 @@ const createCloudResultPayload = ({ job, resultPath, uploadResult }) => ({
     bitrate: uploadResult?.bitrate,
     uploadError: uploadResult ? undefined : "Dropbox upload did not complete.",
   },
+  duration: duration || "",
   episode: {
     title: job.metadata.title,
     audioUrl: job.sourceItem.audioUrl,
@@ -209,6 +230,7 @@ const executeSinglePublish = async ({
 
     let uploadResult = null;
     let uploadErrorMessage = null;
+    let audioDuration = "";
 
     // Check if Dropbox credentials are available (either from .env or browser config)
     const dropboxEnvConfig = getDropboxRuntimeConfig();
@@ -238,6 +260,13 @@ const executeSinglePublish = async ({
         }
         
         console.log(`[Cloud Drive] Detected bitrate: ${detectedBitrate || 'unknown'} kbps`);
+
+        // Extract duration from the prepared audio
+        const detectedDuration = await getDurationFromBuffer(taggedAudioBuffer);
+        if (detectedDuration) {
+          audioDuration = detectedDuration;
+          console.log(`[Cloud Drive] Detected duration: ${audioDuration}`);
+        }
 
         // Save tagged audio to temp file
         const tempDir = resolveFromRoot("data", "temp");
@@ -273,6 +302,7 @@ const executeSinglePublish = async ({
       job: cloudJob, 
       resultPath: cloudResultPath,
       uploadResult,
+      duration: audioDuration,
     });
     if (!uploadResult && uploadErrorMessage) {
       cloudResult.archive.uploadError = uploadErrorMessage;

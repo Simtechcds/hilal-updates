@@ -182,18 +182,11 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
   const anySuccess = records.some((r) => r.status === "published");
   if (!anySuccess) return;
 
-  // Build Captivate player link from episode ID
-  const episodeId = podcastRecord?.resultFilePath
-    ? "" // fallback
-    : "";
-  
-  // Extract the actual episode ID from the publish result
+  // Extract the actual episode ID from the Captivate result file
   let captivatePlayerLink = "";
   let captivateEpisodeId = "";
   if (podcastRecord) {
-    // The episode ID comes from the result payload
     captivateEpisodeId = podcastRecord?.id || podcastRecord?.routeId || "";
-    // Try to get the real episode ID from the job result file
     try {
       const resultPath = podcastRecord?.resultFilePath;
       if (resultPath) {
@@ -209,6 +202,32 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
     }
   }
 
+  // Extract fileSize, bitrate, and duration from the Dropbox result file
+  let fileSize = "";
+  let bitRate = "";
+  let duration = "";
+  if (dropboxRecord) {
+    try {
+      const resultPath = dropboxRecord?.resultFilePath;
+      if (resultPath) {
+        const resultData = await readJson(resolveFromRoot(resultPath));
+        const archive = resultData?.archive;
+        if (archive?.fileSize) {
+          const mb = (archive.fileSize / (1024 * 1024)).toFixed(2);
+          fileSize = `${mb} MB`;
+        }
+        if (archive?.bitrate) {
+          bitRate = `${archive.bitrate}kbps`;
+        }
+        if (resultData?.duration) {
+          duration = resultData.duration;
+        }
+      }
+    } catch {
+      // Result file not readable — leave blank
+    }
+  }
+
   await logPublishToSheet({
     year: metadata.year || new Date().getFullYear().toString(),
     date: formatDate(new Date()),
@@ -219,9 +238,9 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
     captivateFeed: podcastRecord?.targetUrl || "",
     captivateEpisodeId: captivateEpisodeId,
     source: source || (/khatani/i.test(metadata.speaker) ? "Khatani" : "iHilal"),
-    duration: "",
-    fileSize: "",
-    bitRate: "64kbps",
+    duration,
+    fileSize,
+    bitRate,
     status: anySuccess ? "Published" : "Failed",
   });
 };
