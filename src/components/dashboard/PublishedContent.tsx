@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ChevronRight, Download, Eye, FileJson, LayoutDashboard, Rss, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Eye, FileJson, LayoutDashboard, Rss, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
 import type { PublishRecord } from "@/lib/publish-history";
@@ -27,31 +27,42 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
     document.body.removeChild(link);
   };
 
+  const shortJobId = `job_${item.id.replace(/[^a-zA-Z0-9]/g, "_").substring(0, 15)}`;
+
   return (
     <>
       <div className={cn(
         "grid grid-cols-[1fr_2fr_1fr_1.5fr_1fr_1.5fr] items-center gap-4 border-b border-border/40 py-3 text-sm transition-colors",
         expanded ? "bg-muted/30" : "hover:bg-muted/20"
       )}>
-        {/* Job ID */}
-        <div className="font-mono text-xs text-muted-foreground truncate px-4">
-          job_{item.id.replace(/[^a-zA-Z0-9]/g, "_").substring(0, 15)}
+        {/* Job ID — premium mono pill */}
+        <div className="px-4">
+          <span className={cn(
+            "inline-flex items-center rounded-lg border px-2 py-1",
+            "font-mono text-[10px] font-semibold tracking-tight",
+            "border-indigo-500/25 bg-indigo-500/8 text-indigo-400",
+            "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ring-1 ring-inset ring-indigo-500/10",
+            "truncate max-w-full"
+          )}>
+            {shortJobId}
+          </span>
         </div>
 
         {/* Title */}
         <div className="min-w-0">
           <div className="font-bold text-foreground truncate">{item.title}</div>
-          <div className="text-xs text-muted-foreground truncate">{item.album} - {item.category} {item.year}</div>
+          <div className="text-xs text-muted-foreground truncate">{item.album} · {item.category} {item.year}</div>
         </div>
 
         {/* Status */}
         <div>
           <span className={cn(
-            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+            "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
             isFailed
-              ? "border-red-500/30 bg-red-500/10 text-red-600"
-              : "border-green-500/30 bg-green-500/10 text-green-600"
+              ? "border-red-500/30 bg-red-500/10 text-red-500 shadow-[0_0_8px_rgba(239,68,68,0.15)]"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.12)]"
           )}>
+            <span className={cn("h-1.5 w-1.5 rounded-full", isFailed ? "bg-red-500" : "bg-emerald-500")} />
             {isFailed ? "Failed" : "Done"}
           </span>
         </div>
@@ -60,16 +71,16 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground w-9">{isFailed ? "0%" : "100%"}</span>
           <div className="h-1.5 flex-1 rounded-full bg-secondary overflow-hidden">
-            <div 
-              className={cn("h-full rounded-full transition-all", isFailed ? "bg-red-500 w-2" : "bg-blue-500 w-full")} 
+            <div
+              className={cn("h-full rounded-full transition-all", isFailed ? "bg-red-500 w-2" : "bg-emerald-500 w-full")}
             />
           </div>
         </div>
 
         {/* Submitted */}
-        <div className="text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground leading-relaxed">
           {new Date(item.publishedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-          <br/>
+          <br />
           {new Date(item.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
         </div>
 
@@ -80,9 +91,9 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
             size="sm"
             className={cn(
               "h-8 rounded-lg text-xs font-medium shadow-sm transition-colors",
-              expanded 
-                ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground" 
-                : "border-blue-600/30 bg-blue-600/10 text-blue-700 hover:bg-blue-600/20"
+              expanded
+                ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
+                : "border-blue-600/30 bg-blue-600/10 text-blue-400 hover:bg-blue-600/20"
             )}
             onClick={() => setExpanded(!expanded)}
           >
@@ -102,10 +113,8 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8 rounded-lg border-red-500/30 text-red-600 hover:bg-red-500/10"
-            onClick={() => {
-              onDeletePublished?.(item);
-            }}
+            className="h-8 w-8 rounded-lg border-red-500/30 text-red-500 hover:bg-red-500/10"
+            onClick={() => onDeletePublished?.(item)}
             title="Delete Record"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -126,13 +135,12 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
             audioUrl={item.audioUrl}
             thumbnail={item.thumbnail}
           />
-          
-          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground bg-background p-3 rounded-xl border border-border/40">
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground rounded-xl border border-border/40 bg-background/60 p-3">
             <div className="flex items-center gap-2 mr-4">
               <span className="font-semibold text-foreground">Target:</span> {item.provider} / {item.targetLabel}
             </div>
             {item.targetUrl && (
-              <a href={item.targetUrl} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
+              <a href={item.targetUrl} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
                 Open Target Link ↗
               </a>
             )}
@@ -142,7 +150,7 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
               </div>
             )}
             {item.errorMessage && (
-              <div className="mt-1 w-full text-red-600 font-medium">
+              <div className="mt-1 w-full text-red-500 font-medium">
                 Error: {item.errorMessage}
               </div>
             )}
@@ -213,21 +221,32 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
           {/* Category Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {categories.map(cat => (
-              <div key={cat.name} className="rounded-xl bg-secondary/30 p-3 border border-border/50">
-                <div className="flex justify-between items-center mb-2">
+              <div
+                key={cat.name}
+                className={cn(
+                  "relative rounded-xl p-3.5 overflow-hidden",
+                  "border-2 border-border/40 bg-background/60",
+                  "shadow-[0_2px_12px_rgba(0,0,0,0.18)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.25)]",
+                  "ring-1 ring-inset ring-white/5",
+                  "transition-all duration-200 hover:border-border/60 hover:bg-background/80",
+                )}
+              >
+                {/* subtle top accent line */}
+                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
+                <div className="flex justify-between items-center mb-2.5">
                   <h3 className="text-sm font-bold text-foreground">{cat.name}</h3>
-                  <span className="text-xs font-mono text-muted-foreground">{cat.done}/{cat.total}</span>
+                  <span className="font-mono text-[10px] font-semibold text-muted-foreground bg-secondary/60 border border-border/40 rounded px-1.5 py-0.5">{cat.done}/{cat.total}</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-secondary/80 overflow-hidden mb-2">
-                  <div 
-                    className="bg-green-500 h-full transition-all" 
-                    style={{ width: `${cat.total > 0 ? (cat.done / cat.total) * 100 : 0}%` }} 
+                <div className="h-1.5 w-full rounded-full bg-secondary/80 overflow-hidden mb-2.5">
+                  <div
+                    className="bg-emerald-500 h-full rounded-full transition-all"
+                    style={{ width: `${cat.total > 0 ? (cat.done / cat.total) * 100 : 0}%` }}
                   />
                 </div>
                 <div className="flex items-center gap-3 text-[10px] font-medium text-muted-foreground">
-                  <span className="text-green-600 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> {cat.done} done</span>
-                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span> 0 running</span>
-                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 0 pending</span>
+                  <span className="text-emerald-500 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {cat.done} done</span>
+                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> 0 running</span>
+                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> 0 pending</span>
                 </div>
               </div>
             ))}
@@ -252,11 +271,25 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
           </div>
           <div className="p-4 space-y-2">
             {recentEvents.map(event => (
-              <div key={`recent-${event.id}`} className="flex items-center justify-between rounded-xl bg-secondary/20 p-3 border border-border/30">
+              <div
+                key={`recent-${event.id}`}
+                className={cn(
+                  "flex items-center justify-between rounded-xl p-3",
+                  "border-2 bg-background/50",
+                  "shadow-[0_2px_8px_rgba(0,0,0,0.15)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.2)]",
+                  "ring-1 ring-inset ring-white/5",
+                  "transition-all duration-150 hover:bg-background/70",
+                  event.status === "failed"
+                    ? "border-red-500/25 hover:border-red-500/40"
+                    : "border-emerald-500/20 hover:border-emerald-500/35",
+                )}
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={cn(
-                    "rounded-full p-1.5",
-                    event.status === "failed" ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500"
+                    "rounded-lg p-1.5 shrink-0",
+                    event.status === "failed"
+                      ? "bg-red-500/10 text-red-500 ring-1 ring-inset ring-red-500/20"
+                      : "bg-emerald-500/10 text-emerald-500 ring-1 ring-inset ring-emerald-500/20"
                   )}>
                     {event.status === "failed" ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                   </div>
@@ -267,17 +300,19 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 pl-4">
+                <div className="flex items-center gap-3 pl-4 shrink-0">
                   <span className={cn(
-                    "text-xs font-bold uppercase tracking-wider",
-                    event.status === "failed" ? "text-red-500" : "text-green-500"
+                    "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                    event.status === "failed"
+                      ? "border-red-500/30 bg-red-500/10 text-red-500"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                   )}>
                     {event.status === "failed" ? "FAILED" : "DONE"}
                   </span>
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded border-border/50">
+                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80">
                     <Download className="h-3 w-3" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded border-border/50">
+                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80">
                     <ChevronRight className="h-3 w-3" />
                   </Button>
                 </div>
