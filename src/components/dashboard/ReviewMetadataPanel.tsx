@@ -82,13 +82,30 @@ export const ReviewMetadataPanel = ({
       )}
 
       <div className="flex flex-col sm:flex-row border-b border-border/30">
-        {/* Artwork column — shows tab-appropriate thumbnail */}
+        {/* Artwork column — both images preloaded, only active one shown */}
         <div className="w-full sm:w-28 lg:w-32 shrink-0 overflow-hidden border-b sm:border-b-0 sm:border-r border-border/30 flex flex-row sm:flex-col items-stretch">
-          <img
-            src={khataniDraft && activeKhataniTab === "khatani" ? (khataniDraft.thumbnail || artworkUrl) : artworkUrl}
-            alt="Artwork"
-            className="aspect-square w-24 sm:w-full object-cover shrink-0"
-          />
+          <div className="relative aspect-square w-24 sm:w-full shrink-0">
+            {/* Hilal thumbnail — always rendered so it stays cached */}
+            <img
+              src={artworkUrl}
+              alt="Hilal Artwork"
+              className={cn(
+                "absolute inset-0 w-full h-full object-cover transition-opacity duration-150",
+                khataniDraft && activeKhataniTab === "khatani" ? "opacity-0" : "opacity-100"
+              )}
+            />
+            {/* Khatani thumbnail — rendered as soon as khataniDraft exists, hidden until tab active */}
+            {khataniDraft && (
+              <img
+                src={khataniDraft.thumbnail || artworkUrl}
+                alt="Khatani Artwork"
+                className={cn(
+                  "absolute inset-0 w-full h-full object-cover transition-opacity duration-150",
+                  activeKhataniTab === "khatani" ? "opacity-100" : "opacity-0"
+                )}
+              />
+            )}
+          </div>
           <div className="flex-1 flex flex-col justify-center">
           {/* Edit button changes with active tab */}
           {khataniDraft ? (
