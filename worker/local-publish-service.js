@@ -65,7 +65,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, prep
   publishing: {
     provider: "captivate",
     publishMode: "immediate",
-    episodeStatus: "draft",
+    episodeStatus: "published",
     shouldTagAudioBeforeUpload: true,
     shouldEmbedArtwork: true,
   },

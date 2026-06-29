@@ -28,7 +28,7 @@
   "publishing": {
     "provider": "captivate",
     "publishMode": "immediate",
-    "episodeStatus": "draft",
+    "episodeStatus": "published",
     "shouldTagAudioBeforeUpload": true,
     "shouldEmbedArtwork": true
   }
