@@ -1,11 +1,50 @@
 import { createWriteStream } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue } from "./shared.js";
 const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
+
+/**
+ * Build a multipart/form-data body as a Buffer without using the native
+ * FormData + Blob API, which stalls on Node v22+ with large binary payloads.
+ *
+ * @param {Array<{ name: string, value: string | Buffer, filename?: string, contentType?: string }>} fields
+ * @returns {{ body: Buffer, contentType: string }}
+ */
+const buildMultipartBody = (fields) => {
+  const boundary = `----HilalBoundary${randomBytes(12).toString("hex")}`;
+  const parts = [];
+
+  for (const field of fields) {
+    const isFile = Buffer.isBuffer(field.value);
+    const disposition = isFile
+      ? `Content-Disposition: form-data; name="${field.name}"; filename="${field.filename ?? field.name}"`
+      : `Content-Disposition: form-data; name="${field.name}"`;
+    const type = isFile ? `Content-Type: ${field.contentType ?? "application/octet-stream"}` : null;
+
+    const header = [
+      `--${boundary}`,
+      disposition,
+      ...(type ? [type] : []),
+      "",
+      "",
+    ].join("\r\n");
+
+    parts.push(Buffer.from(header, "utf8"));
+    parts.push(isFile ? field.value : Buffer.from(String(field.value), "utf8"));
+    parts.push(Buffer.from("\r\n", "utf8"));
+  }
+
+  parts.push(Buffer.from(`--${boundary}--\r\n`, "utf8"));
+  return {
+    body: Buffer.concat(parts),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+};
 
 const buildPayload = ({ job, config, route, credentials }) => ({
   provider: config.provider,
@@ -164,13 +203,15 @@ const assertCaptivateResponse = async (response, message) => {
 };
 
 const authenticateCaptivate = async (credentials) => {
-  const formData = new FormData();
-  formData.append("username", credentials.userId);
-  formData.append("token", credentials.apiKey);
+  const body = new URLSearchParams({
+    username: credentials.userId,
+    token: credentials.apiKey,
+  });
 
   const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/authenticate/token`, {
     method: "POST",
-    body: formData,
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
   });
   const data = await assertCaptivateResponse(response, "Captivate authentication failed");
 
@@ -197,12 +238,14 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
 
   const mediaId = await withRetry(
     async () => {
-      const formData = new FormData();
-      formData.append(
-        "file",
-        new Blob([audioBuffer], { type: "audio/mpeg" }),
-        path.basename(filePath),
-      );
+      const { body, contentType } = buildMultipartBody([
+        {
+          name: "file",
+          value: audioBuffer,
+          filename: path.basename(filePath),
+          contentType: "audio/mpeg",
+        },
+      ]);
 
       const response = await fetchWithTimeout(
         `${CAPTIVATE_API_BASE_URL}/shows/${showId}/media`,
@@ -210,8 +253,9 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
+            "Content-Type": contentType,
           },
-          body: formData,
+          body,
         },
         AUDIO_FETCH_TIMEOUT_MS,
       );
@@ -231,33 +275,35 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
 };
 
 const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) => {
-  const formData = new FormData();
-  formData.append("shows_id", showId);
-  formData.append("title", payload.metadata.title);
-  formData.append("itunes_title", payload.metadata.title);
-  formData.append("media_id", mediaId);
-  formData.append("date", getPublishDate(job));
-  formData.append("episode_number", String(getEpisodeNumber(job)));
-  formData.append("episode_type", "full");
-  formData.append("shownotes", payload.metadata.notes || payload.metadata.title);
-  formData.append("summary", payload.metadata.notes || payload.metadata.title);
-  // Captivate expects capitalized status values: Draft, Published, Scheduled, etc.
-  const episodeStatus = job.publishing?.episodeStatus ?? "draft";
-  formData.append("status", episodeStatus.charAt(0).toUpperCase() + episodeStatus.slice(1));
-  formData.append("author", payload.defaults.author ?? "");
-  formData.append("explicit", String(Boolean(payload.defaults.explicit)));
-  formData.append("link", payload.defaults.websiteUrl ?? "");
+  const episodeStatus = job.publishing?.episodeStatus ?? "published";
+  const statusValue = episodeStatus.charAt(0).toUpperCase() + episodeStatus.slice(1);
+
+  const params = new URLSearchParams();
+  params.append("shows_id", showId);
+  params.append("title", payload.metadata.title);
+  params.append("itunes_title", payload.metadata.title);
+  params.append("media_id", mediaId);
+  params.append("date", getPublishDate(job));
+  params.append("episode_number", String(getEpisodeNumber(job)));
+  params.append("episode_type", "full");
+  params.append("shownotes", payload.metadata.notes || payload.metadata.title);
+  params.append("summary", payload.metadata.notes || payload.metadata.title);
+  params.append("status", statusValue);
+  params.append("author", payload.defaults.author ?? "");
+  params.append("explicit", String(Boolean(payload.defaults.explicit)));
+  params.append("link", payload.defaults.websiteUrl ?? "");
 
   if (payload.metadata.thumbnail) {
-    formData.append("episode_art", payload.metadata.thumbnail);
+    params.append("episode_art", payload.metadata.thumbnail);
   }
 
   const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/episodes`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
+      "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: formData,
+    body: params,
   });
 
   return assertCaptivateResponse(response, "Captivate episode creation failed");
