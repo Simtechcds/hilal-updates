@@ -9,6 +9,7 @@
     "build:site": "vite build --mode production",
     "build:dev": "vite build --mode development",
     "start": "tsx worker/server.mjs",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "preview": "vite preview",
     "publish:captivate": "node ./worker/captivate/run.js"
