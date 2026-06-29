@@ -32,9 +32,11 @@ export const sendError = (res, error, statusCode = 500, context = "request faile
   logApiError(context, error);
 
   const errorId = `err_${Date.now()}_${++errorSequence}`;
+  const message = error instanceof Error ? error.message : String(error);
   sendJson(res, statusCode, {
     ok: false,
     error: "Request failed.",
+    errorMessage: message,
     errorId,
   });
 };
