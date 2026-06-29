@@ -17,11 +17,11 @@ const Toaster = ({ ...props }: ToasterProps) => (
     theme="dark"
     className="toaster group"
     closeButton
-    gap={8}
+    gap={4}
     visibleToasts={4}
     expand={true}
     position="top-right"
-    offset={16}
+    offset={12}
     toastOptions={{
       classNames: {
         toast: `${baseToastClass} ${toastToneClasses.default}`,
