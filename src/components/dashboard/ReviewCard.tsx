@@ -1,10 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   Cog,
   XCircle,
-  Play,
-  Pause,
-  Volume2,
   AlertTriangle,
   Loader2,
   Music,
@@ -205,11 +202,48 @@ export const ReviewCard = ({
 
 
 
+  // Track object URLs for cleanup — revoke on change or unmount to prevent memory leaks
+  const blobUrlRef = useRef<string | null>(null);
+
   const playableAudioUrl = useMemo(() => {
-    if (activeKhataniTab === "khatani" && preparedKhataniBlob) return URL.createObjectURL(preparedKhataniBlob);
-    if (preparedBlob) return URL.createObjectURL(preparedBlob);
+    // Revoke the previous object URL before creating a new one
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+    const activeBlob =
+      activeKhataniTab === "khatani" && preparedKhataniBlob
+        ? preparedKhataniBlob
+        : preparedBlob;
+    if (activeBlob) {
+      const url = URL.createObjectURL(activeBlob);
+      blobUrlRef.current = url;
+      return url;
+    }
     return getProxiedAudioUrl(audioUrl);
   }, [preparedBlob, preparedKhataniBlob, audioUrl, activeKhataniTab]);
+
+  // Final cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+      }
+    };
+  }, []);
+
+  // Revoke object URLs when blobs change or component unmounts to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (preparedBlob) URL.revokeObjectURL(URL.createObjectURL(preparedBlob));
+    };
+  }, [preparedBlob]);
+
+  useEffect(() => {
+    return () => {
+      if (preparedKhataniBlob) URL.revokeObjectURL(URL.createObjectURL(preparedKhataniBlob));
+    };
+  }, [preparedKhataniBlob]);
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
   const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
@@ -476,9 +510,8 @@ export const ReviewCard = ({
             </div>
 
             <div className="flex flex-wrap justify-center gap-2 md:ml-auto md:justify-end">
-              <>
-                  <Button
-                    variant="outline"
+              <Button
+                variant="outline"
                 className="h-9 rounded-xl border-red-600/40 bg-red-600/10 px-4 text-xs font-medium text-red-700 hover:bg-red-600/20"
                 onClick={() => handleReject()}
                 disabled={isBusy}
@@ -541,9 +574,9 @@ export const ReviewCard = ({
                   </Button>
                 </>
               )}
-                </>
               )}
-            </div>          </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

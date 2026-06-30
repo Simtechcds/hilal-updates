@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATUS_STYLES, getCategoryThumbnail } from "@/lib/constants";
 import { StatusBadge } from "./StatusBadge";
-import { AudioPreviewDialog } from "./AudioPreviewDialog";
 import {
   MetadataGrid,
   MetadataEditForm,
@@ -65,7 +64,6 @@ export const AudioCard = ({
     [audioUrl, detectedTime, duration, id, size, source, title],
   );
 
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [isEditingMetadata, setIsEditingMetadata] = useState(false);
   const [draft, setDraft] = useState<PendingMetadataDraft>(() => buildMetadataFromAudioItem(item));
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(() => buildMetadataFromAudioItem(item));
@@ -135,7 +133,6 @@ export const AudioCard = ({
   };
 
   return (
-    <>
       <div className="glass-card !p-0 overflow-hidden">
         <div className="flex flex-row !gap-0">
           <div
@@ -227,14 +224,5 @@ export const AudioCard = ({
         </div>
       </div>
 
-      <AudioPreviewDialog
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-        title={displayTitle}
-        audioUrl={audioUrl}
-        source={source}
-        duration={duration}
-      />
-    </>
   );
 };

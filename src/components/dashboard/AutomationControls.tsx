@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
 import type { AutomationSettings } from "@/lib/automation-settings";
-import { formatScanLabel } from "@/lib/automation-ui";
+import { formatScanLabel, formatCountdownMs } from "@/lib/automation-ui";
 
 type AutomationControlsProps = {
   settings: AutomationSettings;
@@ -45,12 +45,7 @@ export const AutomationControls = ({
     return () => window.clearInterval(timer);
   }, [isScanDisabled, nextScanAt, scanPaused]);
 
-  const formatCountdown = (ms: number) => {
-    const totalSeconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  };
+  const formatCountdown = (ms: number) => formatCountdownMs(ms);
 
   return (
     <div className="glass-card">
@@ -62,7 +57,7 @@ export const AutomationControls = ({
         {!isScanDisabled && !scanPaused && countdown !== null && (
           <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20">
             <Clock className="h-3.5 w-3.5 text-primary" />
-            <span className="text-xs font-semibold text-primary">Next scan: {formatCountdown(countdown)}</span>
+            <span className="text-xs font-semibold text-primary">Next scan: {formatCountdownMs(countdown)}</span>
           </div>
         )}
         {scanPaused && !isScanDisabled && (

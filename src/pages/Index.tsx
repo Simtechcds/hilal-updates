@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardList, CheckCircle2 } from "lucide-react";
 import masjidBackground from "@/assets/masjid-exterior.webp";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";

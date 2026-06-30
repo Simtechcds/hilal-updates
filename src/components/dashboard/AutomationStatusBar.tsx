@@ -3,7 +3,7 @@ import { Bot, CheckCircle2, Clock, Clock3, ScanSearch } from "lucide-react";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import { GLASS_BORDER } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { getAutomationIndicators, getAutomationModeLabel, isAutomationActive } from "@/lib/automation-ui";
+import { getAutomationIndicators, getAutomationModeLabel, isAutomationActive, formatCountdownMs } from "@/lib/automation-ui";
 
 type AutomationStatusBarProps = {
   settings: AutomationSettings;
@@ -32,12 +32,7 @@ export const AutomationStatusBar = ({
     return () => window.clearInterval(timer);
   }, [isScanDisabled, nextScanAt, scanPaused]);
 
-  const formatCountdown = (ms: number) => {
-    const totalSeconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  };
+  const formatCountdown = (ms: number) => formatCountdownMs(ms);
 
   const indicators = getAutomationIndicators(settings).map((indicator) => ({
     ...indicator,
