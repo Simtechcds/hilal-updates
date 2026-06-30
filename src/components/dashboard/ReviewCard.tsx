@@ -11,7 +11,6 @@ import {
   Edit3,
   Download,
   CheckCircle,
-  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +110,6 @@ export const ReviewCard = ({
   const [preparedKhataniBlob, setPreparedKhataniBlob] = useState<Blob | null>(null);
   const [preparedForDraft, setPreparedForDraft] = useState<PendingMetadataDraft | null>(null);
   const [activeKhataniTab, setActiveKhataniTab] = useState<"hilal" | "khatani">("hilal");
-
   const makeDraft = (): PendingMetadataDraft => ({
     title,
     speaker: artist,
@@ -127,7 +125,6 @@ export const ReviewCard = ({
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [khataniDraft, setKhataniDraft] = useState<PendingMetadataDraft | null>(null);
   const [savedKhataniDraft, setSavedKhataniDraft] = useState<PendingMetadataDraft | null>(null);
-  const [isComplete, setIsComplete] = useState(false);
 
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
   const isKhatani = speakerLower.includes("khatani");
@@ -302,7 +299,9 @@ export const ReviewCard = ({
       const [success, khataniSuccess] = await Promise.all([hilalPromise, khataniPromise]);
 
       if (success !== false && khataniSuccess !== false) {
-        setIsComplete(true);
+        // Auto-dismiss — remove from Review immediately after successful publish
+        // instead of waiting for the user to click Dismiss
+        onReject?.(id as string);
       }
     } finally {
       setIsPublishing(false);
@@ -385,7 +384,7 @@ export const ReviewCard = ({
           )}
         >
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] [writing-mode:vertical-rl] [transform:rotate(180deg)] whitespace-nowrap !p-0 !m-0">
-            {isComplete ? "Done" : "Ready to process"}
+            Ready to process
           </span>
         </div>
 
@@ -477,16 +476,7 @@ export const ReviewCard = ({
             </div>
 
             <div className="flex flex-wrap justify-center gap-2 md:ml-auto md:justify-end">
-              {isComplete ? (
-                <Button
-                  className="h-9 rounded-xl px-6 text-xs font-semibold text-white shadow-md bg-green-600 hover:bg-green-700 w-full md:w-auto transition-colors"
-                  onClick={() => onReject?.(id as string)}
-                >
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  DISMISS
-                </Button>
-              ) : (
-                <>
+              <>
                   <Button
                     variant="outline"
                 className="h-9 rounded-xl border-red-600/40 bg-red-600/10 px-4 text-xs font-medium text-red-700 hover:bg-red-600/20"
@@ -553,8 +543,7 @@ export const ReviewCard = ({
               )}
                 </>
               )}
-            </div>
-          </div>
+            </div>          </div>
         </div>
       </div>
     </div>

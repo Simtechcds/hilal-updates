@@ -116,6 +116,29 @@ const Index = () => {
     setScanSnapshot(snapshot);
   }, []);
 
+  // Change 2: when scan results update, remove any Review items whose title
+  // already appears in the publish history (published elsewhere e.g. Railway auto-publish)
+  useEffect(() => {
+    if (publishedItems.length === 0 || reviewItems.length === 0) return;
+
+    const publishedTitles = new Set(
+      publishedItems
+        .filter((r) => r.status === "published")
+        .map((r) => r.title?.trim().toLowerCase())
+        .filter(Boolean),
+    );
+
+    const stale = reviewItems.filter(
+      (item) => item.title && publishedTitles.has(item.title.trim().toLowerCase()),
+    );
+
+    if (stale.length === 0) return;
+
+    setReviewItems((prev) =>
+      prev.filter((item) => !publishedTitles.has(item.title?.trim().toLowerCase() ?? "")),
+    );
+  }, [scanSnapshot.lastScanLabel, publishedItems]);
+
   useScanActivityLog({ scanSnapshot, recordActivity });
 
   const {
