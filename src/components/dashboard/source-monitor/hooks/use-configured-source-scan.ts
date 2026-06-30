@@ -235,10 +235,9 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
 
     hasPerformedInitialSourceScan = true;
 
-    if (readCachedSourceScanResults().length > 0) {
-      return;
-    }
-
+    // Always run a fresh scan on mount so Sources, Existing and New
+    // always reflect the latest audio — cached results stay visible
+    // during the scan while each source updates in the background.
     void runScanRef.current();
   }, []);
 
