@@ -47,17 +47,32 @@ const buildMatchedScanResults = (
 ): SourceScanSummary[] => {
   const { matchRecords } = buildExistingAudioReference(existingAudioResults);
 
+  // Deduplicate items across ALL scan results by normalized title.
+  // The same file can appear from multiple MEGA locations (different node IDs
+  // but identical filename), so ID-based dedup alone is not enough.
+  const seenTitles = new Set<string>();
+
   return scanResults.map((result) => ({
     ...result,
-    items: result.items.map((item) => {
-      const matchOutcome = getExistingAudioMatch(item, matchRecords);
-
-      return {
-        ...item,
-        state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
-        matchReason: matchOutcome.reason,
-      };
-    }),
+    items: result.items
+      .map((item) => {
+        const matchOutcome = getExistingAudioMatch(item, matchRecords);
+        return {
+          ...item,
+          state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
+          matchReason: matchOutcome.reason,
+        };
+      })
+      .filter((item) => {
+        // Always keep already-matched (duplicate) items — they're not shown to the user anyway.
+        // For new items, deduplicate by title across all providers.
+        if (item.state === "duplicate") return true;
+        const key = item.title?.trim().toLowerCase();
+        if (!key) return true;
+        if (seenTitles.has(key)) return false;
+        seenTitles.add(key);
+        return true;
+      }),
   }));
 };
 

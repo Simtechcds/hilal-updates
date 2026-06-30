@@ -55,6 +55,7 @@ export const useQueueHandlers = ({
   const enqueueReviewItem = useCallback(
     async (item: AudioItem, metadata: PendingMetadataDraft) => {
       const normalizedId = String(item.id);
+      const normalizedTitle = item.title?.trim().toLowerCase() ?? "";
       const normalizedMetadata = reviewMetadataFromDraft(metadata);
       const reviewItem = buildReviewQueueItem(
         item,
@@ -64,9 +65,12 @@ export const useQueueHandlers = ({
 
       let added = false;
       setReviewItems((prev) => {
-        if (prev.some((entry) => String(entry.id) === normalizedId)) {
-          return prev;
-        }
+        const alreadyQueued = prev.some(
+          (entry) =>
+            String(entry.id) === normalizedId ||
+            (normalizedTitle && entry.title?.trim().toLowerCase() === normalizedTitle),
+        );
+        if (alreadyQueued) return prev;
         added = true;
         return [...prev, reviewItem];
       });
