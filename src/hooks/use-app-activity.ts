@@ -15,7 +15,7 @@ import {
   type NotificationItem,
 } from "@/lib/notifications";
 
-type RecordActivityInput = {
+export type RecordActivityInput = {
   category: ActivityCategory;
   level: ActivityLevel;
   title: string;
@@ -25,6 +25,9 @@ type RecordActivityInput = {
   notificationTitle?: string;
   notificationDescription?: string;
 };
+
+/** Stable type for the recordActivity callback passed to child hooks. */
+export type RecordActivityFn = (input: RecordActivityInput) => void;
 
 export const useAppActivity = () => {
   const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>(() => readActivityLog());

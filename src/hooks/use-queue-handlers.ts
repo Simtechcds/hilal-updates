@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "@/components/ui/sonner";
+import type { RecordActivityFn } from "@/hooks/use-app-activity";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 import { pluralize } from "@/lib/format-utils";
 import {
@@ -11,17 +12,6 @@ import {
   type ReviewQueueItem,
 } from "@/lib/queue-workflow";
 import type { AudioItem } from "@/types/dashboard";
-
-type RecordActivityFn = (input: {
-  category: "publish" | "queue" | "scan" | "system";
-  level: "success" | "error" | "info" | "warning";
-  title: string;
-  message: string;
-  notify?: boolean;
-  notificationCategory?: "system" | "source" | "review";
-  notificationTitle?: string;
-  notificationDescription?: string;
-}) => void;
 
 type UseQueueHandlersParams = {
   pendingItems: AudioItem[];

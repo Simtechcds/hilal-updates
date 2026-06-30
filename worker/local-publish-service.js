@@ -275,23 +275,25 @@ const executeSinglePublish = async ({
         const tempFilePath = path.join(tempDir, `${sanitizedTitle}.mp3`);
         await fs.writeFile(tempFilePath, taggedAudioBuffer);
 
-        // Upload to Dropbox
-        uploadResult = await uploadToDropbox({
-          audioFilePath: tempFilePath,
-          accessToken: accessToken,
-          targetFolder: targetFolder,
-          fileName: `${sanitizedTitle}.mp3`,
-        });
-        
-        // Add bitrate info to upload result
-        if (detectedBitrate) {
-          uploadResult.bitrate = detectedBitrate;
+        try {
+          // Upload to Dropbox
+          uploadResult = await uploadToDropbox({
+            audioFilePath: tempFilePath,
+            accessToken: accessToken,
+            targetFolder: targetFolder,
+            fileName: `${sanitizedTitle}.mp3`,
+          });
+
+          // Add bitrate info to upload result
+          if (detectedBitrate) {
+            uploadResult.bitrate = detectedBitrate;
+          }
+
+          console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
+        } finally {
+          // Always clean up temp file — even if upload failed
+          await fs.unlink(tempFilePath).catch(() => {});
         }
-
-        // Clean up temp file
-        await fs.unlink(tempFilePath);
-
-        console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
       } catch (error) {
         console.error(`[Cloud Drive] Upload failed: ${error.message}`);
         uploadErrorMessage = error.message;

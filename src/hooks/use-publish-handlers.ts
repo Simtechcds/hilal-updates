@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "@/components/ui/sonner";
+import type { RecordActivityFn } from "@/hooks/use-app-activity";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
 import type { PublishDestinationSettings } from "@/lib/publish-destinations";
@@ -7,17 +8,6 @@ import type { PublishRecord } from "@/lib/publish-history";
 import type { ReviewQueueItem } from "@/lib/queue-workflow";
 import { usePrepareAudio } from "./use-prepare-audio";
 import { usePublishAudio } from "./use-publish-audio";
-
-type RecordActivityFn = (input: {
-  category: "publish" | "queue" | "scan" | "system";
-  level: "success" | "error" | "info" | "warning";
-  title: string;
-  message: string;
-  notify?: boolean;
-  notificationCategory?: "system" | "source" | "review";
-  notificationTitle?: string;
-  notificationDescription?: string;
-}) => void;
 
 type UsePublishHandlersParams = {
   publishDestinations: PublishDestinationSettings;

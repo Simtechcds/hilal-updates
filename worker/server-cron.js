@@ -135,8 +135,8 @@ const deduplicateItems = (allItems) => {
   return [...seen.values()];
 };
 
-const runAutoScanCycle = async () => {
-  const enabled = process.env.AUTO_SCAN_ENABLED === "1";
+const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
+  const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
 
   const publishDropbox = process.env.AUTO_PUBLISH_DROPBOX !== "0";
@@ -300,16 +300,13 @@ export const startServerCron = () => {
   }, intervalMs);
 };
 
-// API endpoint for manual trigger
+// API endpoint for manual trigger — runs scan regardless of AUTO_SCAN_ENABLED
 export const handleTriggerAutoScan = async (req, res) => {
   if (req.method !== "POST") return false;
 
   try {
-    // Force-run regardless of AUTO_SCAN_ENABLED (manual trigger)
-    const prevEnabled = process.env.AUTO_SCAN_ENABLED;
-    process.env.AUTO_SCAN_ENABLED = "1";
-    await runAutoScanCycle();
-    process.env.AUTO_SCAN_ENABLED = prevEnabled;
+    // Pass an override flag rather than mutating process.env (race condition safe)
+    await runAutoScanCycle({ forceEnabled: true });
 
     const state = await readScanState();
     res.statusCode = 200;

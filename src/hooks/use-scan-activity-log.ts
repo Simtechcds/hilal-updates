@@ -1,16 +1,6 @@
 import { useEffect, useRef } from "react";
+import type { RecordActivityFn } from "@/hooks/use-app-activity";
 import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
-
-type RecordActivityFn = (input: {
-  category: "publish" | "queue" | "scan" | "system";
-  level: "success" | "error" | "info" | "warning";
-  title: string;
-  message: string;
-  notify?: boolean;
-  notificationCategory?: "system" | "source" | "review";
-  notificationTitle?: string;
-  notificationDescription?: string;
-}) => void;
 
 type UseScanActivityLogParams = {
   scanSnapshot: SourceScanSnapshot;

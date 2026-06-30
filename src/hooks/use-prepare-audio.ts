@@ -5,9 +5,9 @@ import { createPreparePipelineSteps } from "@/components/dashboard/ProgressToast
 import { downloadPreparedAudio } from "@/lib/prepare-audio-download";
 import { getCategoryThumbnail } from "@/lib/constants";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
-import type { RecordActivityFn } from "@/hooks/use-app-activity"; // Assume we export this
+import type { RecordActivityFn } from "@/hooks/use-app-activity";
 
-export const usePrepareAudio = ({ recordActivity }: { recordActivity: any }) => {
+export const usePrepareAudio = ({ recordActivity }: { recordActivity: RecordActivityFn }) => {
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
 
   const cancelPrepareAudio = useCallback((id: string) => {
