@@ -3,7 +3,7 @@ import { getAuthenticatedStorage } from "./mega-auth.js";
 
 /** Keep in sync with src/lib/audio-sources/config.ts MEGA_FOLDER_LINKS */
 export const MEGA_FOLDER_SHARE_URLS = [
-  "https://mega.nz/folder/J4NWybLS#nW5-_7b4jkEXXireUdWcKQ",
+  "https://mega.nz/folder/0w8DyCyT#nW5-_7b4jkEXXireUdWcKQ",
   "https://mega.nz/folder/IgMihZDL#TwkEzJiz6yd-qxPyHn2jJg",
   "https://mega.nz/folder/Y4EHCD6B#NFTyCOtH0syyY1oISL7GGA",
   "https://mega.nz/folder/I0NHgajK#JHGoiVMW63egFSQ2i9uwzA",
