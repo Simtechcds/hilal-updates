@@ -27,6 +27,8 @@ type UseQueueHandlersParams = {
   ) => Promise<{ prepared: boolean; published: boolean }>;
   recordActivity: RecordActivityFn;
   onAfterQueueFromSources?: () => void;
+  /** New scan items to auto-queue when autoProcess is on — fed from scan results after scan completes */
+  autoQueueItems?: AudioItem[];
 };
 
 export const useQueueHandlers = ({
@@ -39,6 +41,7 @@ export const useQueueHandlers = ({
   handleProcess,
   recordActivity,
   onAfterQueueFromSources,
+  autoQueueItems = [],
 }: UseQueueHandlersParams) => {
   const processedPendingIdsRef = useRef(new Set<string>());
 
@@ -215,6 +218,24 @@ export const useQueueHandlers = ({
     [addPendingItems, enqueueReviewItem, autoApprove, handleProcess, onAfterQueueFromSources, recordActivity],
   );
 
+  // Auto-process: when autoProcess is on and new scan items arrive,
+  // queue complete items to Review automatically (scan-first behaviour).
+  const autoQueuedIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!autoProcess || autoQueueItems.length === 0) return;
+
+    for (const item of autoQueueItems) {
+      const id = String(item.id);
+      if (autoQueuedIdsRef.current.has(id)) continue;
+      autoQueuedIdsRef.current.add(id);
+      const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+      if (isMetadataComplete(draft)) {
+        void enqueueReviewItem(item, draft);
+      }
+    }
+  }, [autoQueueItems, autoProcess, enqueueReviewItem]);
+
+  // Auto-process: promote complete pending items to Review
   useEffect(() => {
     if (!autoProcess || pendingItems.length === 0) {
       return;

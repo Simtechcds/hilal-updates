@@ -115,28 +115,33 @@ const Index = () => {
     setScanSnapshot(snapshot);
   }, []);
 
-  // Change 2: when scan results update, remove any Review items whose title
-  // already appears in the publish history (published elsewhere e.g. Railway auto-publish)
+  // After every scan completes: flush Review items that are already in publish history,
+  // then auto-process any remaining new items if autoProcess is on.
+  const prevIsScanningRef = useRef(false);
   useEffect(() => {
-    if (publishedItems.length === 0 || reviewItems.length === 0) return;
+    const wasScanning = prevIsScanningRef.current;
+    prevIsScanningRef.current = configuredScan.isScanning;
 
-    const publishedTitles = new Set(
-      publishedItems
-        .filter((r) => r.status === "published")
-        .map((r) => r.title?.trim().toLowerCase())
-        .filter(Boolean),
-    );
+    // Only fire when scan transitions from running → done
+    if (!wasScanning || configuredScan.isScanning) return;
 
-    const stale = reviewItems.filter(
-      (item) => item.title && publishedTitles.has(item.title.trim().toLowerCase()),
-    );
+    // Step 1: Remove stale Review items whose title matches publish history
+    if (publishedItems.length > 0) {
+      const publishedTitles = new Set(
+        publishedItems
+          .filter((r) => r.status === "published")
+          .map((r) => r.title?.trim().toLowerCase())
+          .filter(Boolean),
+      );
 
-    if (stale.length === 0) return;
-
-    setReviewItems((prev) =>
-      prev.filter((item) => !publishedTitles.has(item.title?.trim().toLowerCase() ?? "")),
-    );
-  }, [scanSnapshot.lastScanLabel, publishedItems]);
+      setReviewItems((prev) => {
+        const filtered = prev.filter(
+          (item) => !publishedTitles.has(item.title?.trim().toLowerCase() ?? ""),
+        );
+        return filtered.length !== prev.length ? filtered : prev;
+      });
+    }
+  }, [configuredScan.isScanning, publishedItems, setReviewItems]);
 
   useScanActivityLog({ scanSnapshot, recordActivity });
 
@@ -174,6 +179,27 @@ const Index = () => {
     handleProcess,
     recordActivity,
     onAfterQueueFromSources: handleNavigateToAllStages,
+    // Feed new scan items so autoProcess can queue them after scan completes
+    autoQueueItems: useMemo(
+      () =>
+        automationSettings.autoProcess
+          ? scanSnapshot.scanResults.flatMap((r) =>
+              r.items
+                .filter((item) => item.state === "new" && item.audioUrl)
+                .map((item) => ({
+                  id: item.id,
+                  title: item.title ?? "",
+                  source: r.provider,
+                  audioUrl: item.audioUrl,
+                  duration: item.duration ?? "",
+                  size: item.size ?? "",
+                  detectedTime: item.detectedTime ?? "",
+                  status: "pending" as const,
+                })),
+            )
+          : [],
+      [automationSettings.autoProcess, scanSnapshot.scanResults],
+    ),
   });
 
   const queuedSourceItemIds = useMemo(
