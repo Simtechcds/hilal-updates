@@ -27,6 +27,7 @@ export const createSourceScanSummary = ({
   status,
   message,
   items,
+  partialErrors,
 }: SourceScanSummary): SourceScanSummary => ({
   sourceName,
   provider,
@@ -36,6 +37,7 @@ export const createSourceScanSummary = ({
   status,
   message,
   items,
+  ...(partialErrors && partialErrors.length > 0 ? { partialErrors } : {}),
 });
 
 export async function fetchSourcePage(

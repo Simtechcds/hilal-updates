@@ -62,6 +62,8 @@ export interface SourceScanSummary {
   status: "success" | "empty" | "error";
   message: string;
   items: SourceScanItem[];
+  /** Partial errors from individual folder scans — items still loaded from other folders. */
+  partialErrors?: string[];
 }
 
 export interface ScanSourceOptions {

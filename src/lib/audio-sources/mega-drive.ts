@@ -72,6 +72,7 @@ const buildMegaScanSummary = ({
     status: status as SourceScanSummary["status"],
     message,
     items,
+    partialErrors: errors.length > 0 ? errors : undefined,
   });
 };
 

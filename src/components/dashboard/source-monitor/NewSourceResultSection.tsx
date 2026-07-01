@@ -237,8 +237,21 @@ export const NewSourceResultSection = ({
         </div>
       )}
 
-      {result.provider === "mega-drive" && megaFolderLinks.length > 0 && (
-        <div className="mt-3 space-y-2 border-t border-border/30 pt-3">
+      {/* Partial error warning — shown when some folders failed but others loaded OK */}
+      {result.provider === "mega-drive" && result.partialErrors && result.partialErrors.length > 0 && (
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/8 px-3 py-2.5">
+          <p className="text-xs font-semibold text-amber-700 mb-1.5">
+            ⚠ {result.partialErrors.length} folder{result.partialErrors.length === 1 ? "" : "s"} could not be read — check shared links below
+          </p>
+          <ul className="space-y-0.5">
+            {result.partialErrors.map((err, i) => (
+              <li key={i} className="text-[11px] text-amber-700/80 font-mono truncate">· {err}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {result.provider === "mega-drive" && megaFolderLinks.length > 0 && (        <div className="mt-3 space-y-2 border-t border-border/30 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-muted-foreground">MEGA folder links</p>
             <div className="flex flex-wrap items-center gap-2">
