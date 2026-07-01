@@ -53,9 +53,7 @@ const buildMegaScanSummary = ({
   const methodLabel = scanMethod === "shared" ? "shared folder links" : "authenticated account";
 
   const status = items.length > 0
-    ? errors.length > 0
-      ? "error"
-      : "success"
+    ? "success"  // If we have items, show success — partial folder errors shown in message
     : errors.length > 0
       ? "error"
       : "empty";
