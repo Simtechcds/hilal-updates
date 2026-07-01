@@ -5,8 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js";
-import { createProviderEpisodeId, getTimestamp, normalizeValue } from "./shared.js";
-const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
+import { createProviderEpisodeId, getTimestamp, normalizeValue, CAPTIVATE_API_BASE_URL } from "./shared.js";
 
 /**
  * Build a multipart/form-data body as a Buffer without using the native

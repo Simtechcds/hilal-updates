@@ -21,6 +21,8 @@ import { executeLocalPublish } from "./local-publish-service.js";
 import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
+/** Delay between sequential publishes to avoid API rate limiting. */
+const PUBLISH_DELAY_MS = 2_000;
 
 const readScanState = async () => {
   try {
@@ -255,7 +257,7 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
       }
 
       // Delay between publishes to avoid rate limiting
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, PUBLISH_DELAY_MS));
     }
   } catch (err) {
     console.error(`[Auto-Scan] Scan cycle failed:`, err.message);

@@ -5,6 +5,7 @@ import type { PublishRecord } from "@/lib/publish-history";
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { AudioCard } from "@/components/dashboard/AudioCard";
+import { formatPublishDate, formatPublishTime } from "@/lib/format-utils";
 
 type PublishedContentProps = {
   items: PublishRecord[];
@@ -79,9 +80,9 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
 
         {/* Submitted */}
         <div className="text-xs text-muted-foreground leading-relaxed">
-          {new Date(item.publishedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+          {formatPublishDate(item.publishedAt)}
           <br />
-          {new Date(item.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+          {formatPublishTime(item.publishedAt)}
         </div>
 
         {/* Actions */}
@@ -163,17 +164,13 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
 
 export const PublishedContent = ({ items, onDeletePublished }: PublishedContentProps) => {
   const categories = useMemo(() => {
-    const cats = ["Majlis", "Ladies Tarbiyyat", "05 Minute", "Jumuah", "Reminders", "Ramadaan"];
-    const counts = cats.map(cat => {
+    // Derive unique categories from actual data — no hardcoded list
+    const catSet = new Set(items.map(i => i.category).filter(Boolean));
+    return Array.from(catSet).sort().map(cat => {
       const match = items.filter(item => item.category === cat);
       const done = match.filter(item => item.status !== "failed").length;
-      return {
-        name: cat,
-        total: match.length,
-        done: done
-      };
+      return { name: cat, total: match.length, done };
     });
-    return counts;
   }, [items]);
 
   const recentEvents = items.slice(0, 5);
@@ -195,7 +192,6 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
               <p className="text-xs text-muted-foreground">Status & per-show progress - {items.length} tracked</p>
             </div>
           </div>
-          <a href="#" className="text-xs font-semibold text-blue-500 hover:underline">Open Jobs →</a>
         </div>
 
         <div className="p-5">
@@ -267,7 +263,6 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
                 <p className="text-[11px] text-muted-foreground">Last {recentEvents.length} pipeline events</p>
               </div>
             </div>
-            <a href="#" className="text-xs font-semibold text-blue-500 hover:underline">View all →</a>
           </div>
           <div className="p-4 space-y-2">
             {recentEvents.map(event => (
@@ -296,7 +291,7 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
                   <div className="min-w-0">
                     <div className="font-bold text-sm text-foreground truncate">{event.title}</div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {event.category} · {event.year} · {new Date(event.publishedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · {new Date(event.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      {event.category} · {event.year} · {formatPublishDate(event.publishedAt)} · {formatPublishTime(event.publishedAt)}
                     </div>
                   </div>
                 </div>

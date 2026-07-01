@@ -1,8 +1,7 @@
 import { fetchWithTimeout } from "../http.js";
-import { readJson, resolveFromRoot } from "./shared.js";
+import { readJson, resolveFromRoot, CAPTIVATE_API_BASE_URL } from "./shared.js";
 
 const defaultConfigPath = resolveFromRoot("config", "captivate-publishing.json");
-const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";
 
 const getShowIdMap = () => {
   const rawValue = process.env.CAPTIVATE_SHOW_ID_MAP;

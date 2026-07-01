@@ -1,26 +1,12 @@
 /**
  * Dropbox Runtime Configuration
- * Reads Dropbox credentials from environment variables
+ * Reads Dropbox credentials from environment variables.
+ * Env is loaded once at startup by load-env.js — no need to re-parse .env here.
  */
 
-import dotenv from "dotenv";
-import path from "path";
-import { fileURLToPath } from "url";
 import { resolveDropboxAccessToken as resolveAccessToken } from "./dropbox-auth.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const envPath = path.resolve(__dirname, "../.env");
-const envLocalPath = path.resolve(__dirname, "../.env.local");
-
-const reloadDropboxEnv = () => {
-  dotenv.config({ path: envPath });
-  dotenv.config({ path: envLocalPath, override: true });
-};
-
 const readDropboxEnv = () => {
-  reloadDropboxEnv();
-
   const appKey = process.env.DROPBOX_APP_KEY || process.env.DROPBOX_API_KEY || "";
   const appSecret = process.env.DROPBOX_APP_SECRET || "";
   const refreshToken = process.env.DROPBOX_REFRESH_TOKEN || "";

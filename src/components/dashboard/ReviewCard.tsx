@@ -57,6 +57,20 @@ interface ReviewCardProps {
   onBindShortcutActions?: (actions: ReviewCardShortcutActions | null) => void;
 }
 
+/** Khatani category → thumbnail mapping. Module-level constant — not recreated on every render. */
+const KHATANI_THUMB_MAP: Record<string, string> = {
+  "jumuah":       "/audio/khatani_webp/01katJumuah.webp",
+  "fajr advices": "/audio/khatani_webp/02katFajr Advices.webp",
+  "ramadaan":     "/audio/khatani_webp/03katRamadaan.webp",
+  "special":      "/audio/khatani_webp/04katSpecial.webp",
+  "ijtima":       "/audio/khatani_webp/05katIjtima.webp",
+  "exclusive":    "/audio/khatani_webp/06katExclusive.webp",
+};
+
+const getKhataniThumb = (category: string): string =>
+  KHATANI_THUMB_MAP[String(category).trim().toLowerCase()] ??
+  "/audio/khatani_webp/01katJumuah.webp";
+
 const getReviewRibbonClass = (value: string) => {
   const normalized = value.toLowerCase();
 
@@ -125,19 +139,6 @@ export const ReviewCard = ({
 
   const speakerLower = String(draft.speaker || "").trim().toLowerCase();
   const isKhatani = speakerLower.includes("khatani");
-
-  // Map Khatani categories to local webp thumbnails in /public/audio/khatani_webp/
-  const KHATANI_THUMB_MAP: Record<string, string> = {
-    "jumuah":       "/audio/khatani_webp/01katJumuah.webp",
-    "fajr advices": "/audio/khatani_webp/02katFajr Advices.webp",
-    "ramadaan":     "/audio/khatani_webp/03katRamadaan.webp",
-    "special":      "/audio/khatani_webp/04katSpecial.webp",
-    "ijtima":       "/audio/khatani_webp/05katIjtima.webp",
-    "exclusive":    "/audio/khatani_webp/06katExclusive.webp",
-  };
-  const getKhataniThumb = (category: string) =>
-    KHATANI_THUMB_MAP[String(category).trim().toLowerCase()] ??
-    "/audio/khatani_webp/01katJumuah.webp";
 
   useEffect(() => {
     if (!isKhatani) {
@@ -574,11 +575,10 @@ export const ReviewCard = ({
                   </Button>
                 </>
               )}
-              )}
             </div>
           </div>
         </div>
       </div>
     </div>
   );
-};
+};;

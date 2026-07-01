@@ -30,3 +30,6 @@ export const getTimestamp = () => new Date().toISOString();
 export const getOutputResultPath = (jobId) => resolveFromRoot("data", "publish-results", `${jobId}.result.json`);
 
 export const createProviderEpisodeId = (jobId) => `captivate_${jobId}_${Date.now()}`;
+
+/** Captivate API base URL — single source of truth for all captivate modules. */
+export const CAPTIVATE_API_BASE_URL = "https://api.captivate.fm";

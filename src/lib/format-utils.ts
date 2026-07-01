@@ -22,6 +22,23 @@ export const formatDateBadge = (value?: string) => {
 export const pluralize = (count: number, singular: string, plural?: string) =>
   count === 1 ? singular : (plural || `${singular}s`);
 
+/**
+ * Format a date string or Date into "DD Mon YYYY" (en-GB) used across publish UI.
+ * e.g. "28 Jun 2026"
+ */
+export const formatPublishDate = (value: string | Date): string => {
+  const d = value instanceof Date ? value : new Date(value);
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+
+/**
+ * Format a date string or Date into "HH:MM" time (en-GB).
+ */
+export const formatPublishTime = (value: string | Date): string => {
+  const d = value instanceof Date ? value : new Date(value);
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+
 export const formatRelativeTime = (value: string) => {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
