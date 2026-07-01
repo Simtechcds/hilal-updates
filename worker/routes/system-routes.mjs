@@ -21,6 +21,8 @@ export const handleHealth = async (req, res) => {
       CAPTIVATE_SHOW_ID_MAP:       checkVar("CAPTIVATE_SHOW_ID_MAP"),
       DROPBOX_APP_KEY:             checkVar("DROPBOX_APP_KEY"),
       DROPBOX_REFRESH_TOKEN:       checkVar("DROPBOX_REFRESH_TOKEN"),
+      MEGA_EMAIL:                  checkVar("MEGA_EMAIL"),
+      MEGA_PASSWORD:               checkVar("MEGA_PASSWORD"),
     },
   });
   return true;
