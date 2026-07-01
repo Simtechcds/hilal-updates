@@ -127,8 +127,8 @@ function AutomationBar({
     {
       label: `Auto-process: ${settings.autoProcess ? "On" : "Off"}`,
       tooltip: settings.autoProcess
-        ? "Auto-process is on — complete metadata moves to Approve automatically. Click to disable."
-        : "Auto-process is off — click to send complete items to Approve without an extra click",
+        ? "Auto-process is on — after each scan, new items move to Approve automatically. Click to disable."
+        : "Auto-process is off — click to automatically move new scan items to Approve (no publish)",
       active: settings.autoProcess,
       activeClass: "border-blue-700/30 bg-blue-700/10 text-blue-800",
       inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
@@ -137,8 +137,8 @@ function AutomationBar({
     {
       label: `Auto-approve: ${settings.autoApprove ? "On" : "Off"}`,
       tooltip: settings.autoApprove
-        ? "Auto-approve is on — items in Approve publish automatically. Click to disable."
-        : "Auto-approve is off — click to publish automatically after approval",
+        ? "Auto-approve is on — items in Approve are published automatically. Click to disable."
+        : "Auto-approve is off — click to publish automatically after scan+process (requires Auto-Process on)",
       active: settings.autoApprove,
       activeClass: "border-violet-600/30 bg-violet-600/10 text-violet-700",
       inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",

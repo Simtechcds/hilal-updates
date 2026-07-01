@@ -77,7 +77,7 @@ export const AutomationControls = ({
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-primary/5", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
               <p className="text-sm font-medium text-foreground">Auto-Process</p>
-              <p className="text-xs text-muted-foreground truncate">Send complete items to Approve automatically</p>
+              <p className="text-xs text-muted-foreground truncate">Scan first, then move new items to Approve automatically</p>
             </div>
             <Switch
               checked={settings.autoProcess}

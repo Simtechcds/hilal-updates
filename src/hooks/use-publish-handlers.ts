@@ -49,13 +49,14 @@ export const usePublishHandlers = ({
   });
 
   const handleProcess = useCallback(
-    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string, shouldPublish = true) => {
       const preparedBlob = await handlePrepareAudio(id, metadata, audioUrl);
       if (!preparedBlob) {
         return { prepared: false, published: false };
       }
 
-      if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
+      // Only publish if explicitly requested (autoApprove=true) AND destinations are configured
+      if (!shouldPublish || (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled)) {
         return { prepared: true, published: false };
       }
 

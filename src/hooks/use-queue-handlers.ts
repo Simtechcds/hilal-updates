@@ -24,6 +24,7 @@ type UseQueueHandlersParams = {
     id: number | string,
     metadata: PendingMetadataDraft,
     audioUrl?: string,
+    shouldPublish?: boolean,
   ) => Promise<{ prepared: boolean; published: boolean }>;
   recordActivity: RecordActivityFn;
   onAfterQueueFromSources?: () => void;
@@ -96,7 +97,7 @@ export const useQueueHandlers = ({
       }
 
       if (autoApprove) {
-        await handleProcess(item.id, draft, item.audioUrl);
+        await handleProcess(item.id, draft, item.audioUrl, true);
         return;
       }
 
@@ -147,7 +148,7 @@ export const useQueueHandlers = ({
         reviewCount += 1;
 
         if (autoApprove) {
-          const { published } = await handleProcess(item.id, draft, item.audioUrl);
+          const { published } = await handleProcess(item.id, draft, item.audioUrl, true);
           if (published) {
             publishedCount += 1;
           }
@@ -219,7 +220,7 @@ export const useQueueHandlers = ({
   );
 
   // Auto-process: when autoProcess is on and new scan items arrive,
-  // queue complete items to Review automatically (scan-first behaviour).
+  // enqueue to Review AND prepare audio. Only publish if autoApprove is also on.
   const autoQueuedIdsRef = useRef(new Set<string>());
   useEffect(() => {
     if (!autoProcess || autoQueueItems.length === 0) return;
@@ -230,10 +231,16 @@ export const useQueueHandlers = ({
       autoQueuedIdsRef.current.add(id);
       const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
       if (isMetadataComplete(draft)) {
-        void enqueueReviewItem(item, draft);
+        void (async () => {
+          const added = await enqueueReviewItem(item, draft);
+          if (added) {
+            // Prepare audio (transcode + tag). shouldPublish = autoApprove.
+            await handleProcess(item.id, draft, item.audioUrl, autoApprove);
+          }
+        })();
       }
     }
-  }, [autoQueueItems, autoProcess, enqueueReviewItem]);
+  }, [autoQueueItems, autoProcess, autoApprove, enqueueReviewItem, handleProcess]);
 
   // Auto-process: promote complete pending items to Review
   useEffect(() => {
