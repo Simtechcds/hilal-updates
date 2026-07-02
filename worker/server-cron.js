@@ -19,6 +19,7 @@
 import { resolveFromRoot, readJson, writeJson } from "./captivate/shared.js";
 import { executeLocalPublish } from "./local-publish-service.js";
 import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
+import { log, logWarn, logError } from "./worker-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting. */
@@ -145,11 +146,11 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
   const publishCaptivate = process.env.AUTO_PUBLISH_CAPTIVATE !== "0";
 
   if (!publishDropbox && !publishCaptivate) {
-    console.log("[Auto-Scan] No publish destinations enabled, skipping.");
+    log("[Auto-Scan] No publish destinations enabled, skipping.");
     return;
   }
 
-  console.log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
+  log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
 
   const state = await readScanState();
   const processedTitles = new Set(state.processedTitles || []);
@@ -167,33 +168,33 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
 
     // 1. Masjid Site (priority source)
     try {
-      const { scanMasjidSiteSource } = await import("../src/lib/audio-sources/masjid-site.ts");
+      const { scanMasjidSiteSource } = await import("../src/lib/audio-sources/masjid-site.js");
       const masjidSummary = await scanMasjidSiteSource({ limit: 30 });
       const masjidItems = masjidSummary.items || [];
-      console.log(`[Auto-Scan] Masjid Site: ${masjidItems.length} items`);
+      log(`[Auto-Scan] Masjid Site: ${masjidItems.length} items`);
       for (const item of masjidItems) {
         allItems.push({ item, provider: "masjid-site" });
       }
     } catch (err) {
-      console.error(`[Auto-Scan] Masjid Site scan failed: ${err.message}`);
+      logError(`[Auto-Scan] Masjid Site scan failed: ${err.message}`);
     }
 
     // 2. MEGA Drive
     try {
-      const { scanMegaDriveSource } = await import("../src/lib/audio-sources/mega-drive.ts");
+      const { scanMegaDriveSource } = await import("../src/lib/audio-sources/mega-drive.js");
       const megaSummary = await scanMegaDriveSource({ limit: 30 });
       const megaItems = megaSummary.items || [];
-      console.log(`[Auto-Scan] MEGA Drive: ${megaItems.length} items`);
+      log(`[Auto-Scan] MEGA Drive: ${megaItems.length} items`);
       for (const item of megaItems) {
         allItems.push({ item, provider: "mega-drive" });
       }
     } catch (err) {
-      console.error(`[Auto-Scan] MEGA scan failed: ${err.message}`);
+      logError(`[Auto-Scan] MEGA scan failed: ${err.message}`);
     }
 
     // Deduplicate — prefer masjid site over MEGA
     const uniqueItems = deduplicateItems(allItems);
-    console.log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
+    log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
 
     for (const { item, provider } of uniqueItems) {
       const audioUrl = item.audioUrl;
@@ -209,7 +210,7 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
       const metadata = buildMetadataFromItem(item);
 
       if (!isMetadataComplete(metadata)) {
-        console.log(`[Auto-Scan] Skipped (incomplete metadata): ${item.title}`);
+        log(`[Auto-Scan] Skipped (incomplete metadata): ${item.title}`);
         skippedCount++;
         continue;
       }
@@ -220,7 +221,7 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
         ? `auto-${Date.now()}-khatani`
         : `auto-${Date.now()}`;
 
-      console.log(`[Auto-Scan] Publishing: ${metadata.title} [${isKhatani ? "Khatani" : "iHilal"}] (from ${provider})`);
+      log(`[Auto-Scan] Publishing: ${metadata.title} [${isKhatani ? "Khatani" : "iHilal"}] (from ${provider})`);
 
       try {
         const records = await executeLocalPublish({
@@ -245,13 +246,13 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
         publishedCount++;
         newProcessedTitles.push(dedupeKey);
         newProcessedUrls.push(audioUrl);
-        console.log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
+        log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
 
         // Log to Google Sheets
         logPublishRecordsToSheet(records, { metadata, audioUrl, source: isKhatani ? "Khatani" : "iHilal" })
-          .catch((err) => console.error(`[Auto-Scan] Sheets log failed: ${err.message}`));      } catch (err) {
+          .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));      } catch (err) {
         errorCount++;
-        console.error(`[Auto-Scan] ❌ Failed: ${metadata.title} — ${err.message}`);
+        logError(`[Auto-Scan] ❌ Failed: ${metadata.title} — ${err.message}`);
         // Still mark as processed to avoid retrying broken items forever
         newProcessedTitles.push(dedupeKey);
       }
@@ -260,7 +261,7 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
       await new Promise((resolve) => setTimeout(resolve, PUBLISH_DELAY_MS));
     }
   } catch (err) {
-    console.error(`[Auto-Scan] Scan cycle failed:`, err.message);
+    logError(`[Auto-Scan] Scan cycle failed:`, err.message);
   }
 
   // Persist state — keep last 500 entries to prevent unbounded growth
@@ -273,23 +274,23 @@ const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
     lastResult: { publishedCount, skippedCount, errorCount },
   });
 
-  console.log(`[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors`);
+  log(`[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors`);
 };
 
 export const startServerCron = () => {
   const enabled = process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) {
-    console.log("[Auto-Scan] Disabled (set AUTO_SCAN_ENABLED=1 to enable)");
+    log("[Auto-Scan] Disabled (set AUTO_SCAN_ENABLED=1 to enable)");
     return;
   }
 
   const intervalMinutes = Number(process.env.AUTO_SCAN_INTERVAL_MINUTES) || 60;
   const intervalMs = intervalMinutes * 60 * 1000;
 
-  console.log(`[Auto-Scan] Enabled — scanning every ${intervalMinutes} minutes`);
-  console.log(`[Auto-Scan] Dropbox: ${process.env.AUTO_PUBLISH_DROPBOX !== "0" ? "ON" : "OFF"}`);
-  console.log(`[Auto-Scan] Captivate: ${process.env.AUTO_PUBLISH_CAPTIVATE !== "0" ? "ON" : "OFF"}`);
-  console.log(`[Auto-Scan] Dedup priority: Masjid Site > Live Masjid > MEGA`);
+  log(`[Auto-Scan] Enabled — scanning every ${intervalMinutes} minutes`);
+  log(`[Auto-Scan] Dropbox: ${process.env.AUTO_PUBLISH_DROPBOX !== "0" ? "ON" : "OFF"}`);
+  log(`[Auto-Scan] Captivate: ${process.env.AUTO_PUBLISH_CAPTIVATE !== "0" ? "ON" : "OFF"}`);
+  log(`[Auto-Scan] Dedup priority: Masjid Site > Live Masjid > MEGA`);
 
   // Run first scan after 30 seconds (let server fully initialize)
   setTimeout(() => {

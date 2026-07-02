@@ -28,6 +28,51 @@ export const usePublishAudio = ({
 }) => {
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
 
+  /** Shared helper — builds and sends a local-publish API request. */
+  const sendPublishRequest = useCallback(
+    async (
+      reviewItemId: string,
+      metadata: PendingMetadataDraft,
+      audioUrl: string,
+      destinations: PublishDestinationSettings,
+    ) => {
+      const response = await apiFetch("/api/local-publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reviewItemId,
+          metadata,
+          audioUrl,
+          preparedAudioKey: reviewItemId,
+          destinations,
+          cloudDriveConfig,
+          podcastFeedConfig,
+        }),
+      });
+
+      const { payload, text } = await readJsonSafely(response);
+      const typedPayload = payload as {
+        ok?: boolean;
+        error?: string;
+        errorMessage?: string;
+        records?: PublishRecord[];
+      } | null;
+
+      if (!response.ok || !typedPayload?.ok || !typedPayload.records) {
+        throw new Error(
+          getPublishWorkerErrorMessage({
+            response,
+            text: typedPayload?.errorMessage || typedPayload?.error || text,
+            fallback: "Unable to complete publishing.",
+          }),
+        );
+      }
+
+      return typedPayload.records;
+    },
+    [cloudDriveConfig, podcastFeedConfig],
+  );
+
   const handlePublishPrepared = useCallback(
     async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
       const reviewId = String(id);
@@ -64,41 +109,10 @@ export const usePublishAudio = ({
       });
 
       try {
-        const response = await apiFetch("/api/local-publish", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            reviewItemId: reviewId,
-            metadata,
-            audioUrl,
-            preparedAudioKey: reviewId,
-            destinations: publishDestinations,
-            cloudDriveConfig,
-            podcastFeedConfig,
-          }),
-        });
-
-        const { payload, text } = await readJsonSafely(response);
-        const typedPayload = payload as {
-          ok?: boolean;
-          error?: string;
-          records?: PublishRecord[];
-        } | null;
-
-        if (!response.ok || !typedPayload?.ok || !typedPayload.records) {
-          throw new Error(
-            getPublishWorkerErrorMessage({
-              response,
-              text: typedPayload?.error || text,
-              fallback: "Unable to complete publishing.",
-            }),
-          );
-        }
+        const records = await sendPublishRequest(reviewId, metadata, audioUrl, publishDestinations);
 
         setPublishedItems((prev) => {
-          const updated = [...typedPayload.records, ...prev];
+          const updated = [...records, ...prev];
           persistPublishHistory(updated);
           return updated;
         });
@@ -217,53 +231,31 @@ export const usePublishAudio = ({
       });
 
       try {
-        const response = await apiFetch("/api/local-publish", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            reviewItemId: item.reviewItemId,
-            metadata: {
-              title: item.title,
-              speaker: item.speaker,
-              category: item.category,
-              album: item.album,
-              year: item.year,
-              genre: item.genre,
-              notes: "",
-              thumbnail: item.thumbnail,
-            },
-            audioUrl: item.audioUrl,
-            destinations: {
-              cloudDriveEnabled: item.destination === "cloudDrive",
-              podcastEnabled: item.destination === "podcast",
-            },
-            cloudDriveConfig,
-            podcastFeedConfig,
-          }),
-        });
+        const retryDestinations: PublishDestinationSettings = {
+          cloudDriveEnabled: item.destination === "cloudDrive",
+          podcastEnabled: item.destination === "podcast",
+        };
 
-        const { payload, text } = await readJsonSafely(response);
-        const typedPayload = payload as {
-          ok?: boolean;
-          error?: string;
-          records?: PublishRecord[];
-        } | null;
+        const metadata: PendingMetadataDraft = {
+          title: item.title ?? "",
+          speaker: item.speaker ?? "",
+          category: item.category ?? "",
+          album: item.album ?? "",
+          year: item.year ?? "",
+          genre: item.genre ?? "",
+          bitrate: "",
+          thumbnail: item.thumbnail,
+        };
 
-        if (!response.ok || !typedPayload?.ok || !typedPayload.records?.length) {
-          throw new Error(
-            getPublishWorkerErrorMessage({
-              response,
-              text: typedPayload?.error || text,
-              fallback: "Unable to retry publishing.",
-            }),
-          );
-        }
+        const records = await sendPublishRequest(
+          item.reviewItemId ?? item.id,
+          metadata,
+          item.audioUrl ?? "",
+          retryDestinations,
+        );
 
         const replacement =
-          typedPayload.records.find((record) => record.destination === item.destination) ??
-          typedPayload.records[0];
+          records.find((record) => record.destination === item.destination) ?? records[0];
 
         setPublishedItems((prev) => {
           const updated = prev.map((record) => (record.id === item.id ? replacement : record));
@@ -320,7 +312,7 @@ export const usePublishAudio = ({
         setRetryingPublishId(null);
       }
     },
-    [cloudDriveConfig, podcastFeedConfig, recordActivity, persistPublishHistory, setPublishedItems],
+    [sendPublishRequest, recordActivity, persistPublishHistory, setPublishedItems],
   );
 
   return { handlePublishPrepared, handleDeletePublished, handleRetryPublish, retryingPublishId };

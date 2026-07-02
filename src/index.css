@@ -132,9 +132,9 @@
       inset 0 1px 0 0 hsl(0 0% 100% / 0.2);
   }
 
-  .glass-subtle {
-    @apply bg-white/40 backdrop-blur-xl border border-white/30;
-    box-shadow: 0 2px 12px -2px hsl(var(--glass-shadow));
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent;
   }
 
   .glass-card {
@@ -155,44 +155,6 @@
     box-shadow: 
       4px 0 24px -1px hsl(var(--glass-shadow)),
       inset -1px 0 0 0 hsl(0 0% 100% / 0.15);
-  }
-
-  /* Gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent;
-  }
-
-  /* Status pill styles */
-  .status-pending {
-    @apply bg-warning/10 text-warning border-warning/20;
-  }
-
-  .status-review {
-    @apply bg-primary/10 text-primary border-primary/20;
-  }
-
-  .status-published {
-    @apply bg-success/10 text-success border-success/20;
-  }
-
-  .status-error {
-    @apply bg-destructive/10 text-destructive border-destructive/20;
-  }
-
-  /* Animated gradient background */
-  .gradient-mesh {
-    background: 
-      radial-gradient(ellipse at 20% 20%, hsl(142 55% 45% / 0.15) 0%, transparent 50%),
-      radial-gradient(ellipse at 80% 80%, hsl(142 55% 45% / 0.1) 0%, transparent 50%),
-      radial-gradient(ellipse at 50% 50%, hsl(140 20% 96%) 0%, hsl(140 15% 94%) 100%);
-  }
-
-  /* Pattern background for sidebar layout */
-  .pattern-bg {
-    background-color: hsl(var(--background));
-    background-image: 
-      radial-gradient(ellipse at 0% 0%, hsl(142 55% 45% / 0.08) 0%, transparent 50%),
-      radial-gradient(ellipse at 100% 100%, hsl(142 55% 45% / 0.05) 0%, transparent 50%);
   }
 }
 

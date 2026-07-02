@@ -1,10 +1,9 @@
-import { CheckCircle2, ChevronRight, Download, Eye, FileJson, LayoutDashboard, Rss, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Eye, FileJson, LayoutDashboard, RefreshCw, Rss, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
 import type { PublishRecord } from "@/lib/publish-history";
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { AudioCard } from "@/components/dashboard/AudioCard";
 import { formatPublishDate, formatPublishTime } from "@/lib/format-utils";
 
 type PublishedContentProps = {
@@ -14,9 +13,11 @@ type PublishedContentProps = {
   onDeletePublished?: (item: PublishRecord) => void;
 };
 
-const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: { 
+const JobRow = ({ item, onDeletePublished, onRetryPublish, retryingItem, forceExpanded, onExpanded }: { 
   item: PublishRecord; 
   onDeletePublished?: (item: PublishRecord) => void;
+  onRetryPublish?: (item: PublishRecord) => void;
+  retryingItem?: boolean;
   forceExpanded?: boolean;
   onExpanded?: (id: string) => void;
 }) => {
@@ -124,6 +125,18 @@ const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: {
           >
             <Download className="h-3.5 w-3.5" />
           </Button>
+          {isFailed && onRetryPublish && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-lg border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
+              onClick={() => onRetryPublish(item)}
+              disabled={retryingItem}
+              title="Retry Publish"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", retryingItem && "animate-spin")} />
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -139,17 +152,26 @@ const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: {
       {/* Accordion Content */}
       {isExpanded && (
         <div className="bg-muted/10 border-b border-border/40 p-4 pl-[calc(1rem+130px)]">
-          <AudioCard
-            id={item.id}
-            title={item.title}
-            speaker={item.speaker}
-            album={item.album}
-            category={item.category}
-            year={item.year}
-            audioUrl={item.audioUrl}
-            thumbnail={item.thumbnail}
-          />
-          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground rounded-xl border border-border/40 bg-background/60 p-3">
+          {/* Published audio summary — read-only, no edit/process buttons needed */}
+          <div className="flex items-center gap-3 rounded-xl border border-border/30 bg-background/60 px-3 py-2.5 mb-3">
+            {item.thumbnail && (
+              <img
+                src={item.thumbnail}
+                alt="Artwork"
+                className="h-10 w-10 rounded-lg object-cover shrink-0"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground truncate">{item.title}</p>
+              <p className="text-xs text-muted-foreground truncate">
+                {item.speaker} · {item.album} · {item.year}
+              </p>
+            </div>
+            <span className="text-[10px] font-medium text-muted-foreground shrink-0 border border-border/40 rounded px-2 py-0.5 bg-secondary/40">
+              {item.destination === "cloudDrive" ? "Dropbox" : "Captivate"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground rounded-xl border border-border/40 bg-background/60 p-3">
             <div className="flex items-center gap-2 mr-4">
               <span className="font-semibold text-foreground">Target:</span> {item.provider} / {item.targetLabel}
             </div>
@@ -175,7 +197,7 @@ const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: {
   );
 };
 
-export const PublishedContent = ({ items, onDeletePublished }: PublishedContentProps) => {
+export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDeletePublished }: PublishedContentProps) => {
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
 
   const categories = useMemo(() => {
@@ -386,9 +408,11 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
                 key={item.id}
                 item={item}
                 onDeletePublished={onDeletePublished}
+                onRetryPublish={onRetryPublish}
+                retryingItem={retryingItemId === item.id}
                 forceExpanded={expandedJobId === item.id}
                 onExpanded={(id) => setExpandedJobId(id)}
-              />              />
+              />
             ))}
           </div>
         )}

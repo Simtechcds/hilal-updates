@@ -204,8 +204,17 @@ const Index = () => {
   });
 
   const queuedSourceItemIds = useMemo(
-    () => [...pendingItemIds, ...reviewItems.map((item) => String(item.id))],
-    [pendingItemIds, reviewItems],
+    () => [
+      ...pendingItemIds,
+      ...reviewItems.map((item) => String(item.id)),
+      // Exclude all items in the publish pipeline (any status) so they immediately
+      // show as "in pipeline" in Sources New tab without waiting for RSS rescan.
+      // Use the stored provider field directly rather than inferring from destination.
+      ...publishedItems
+        .filter((r) => r.reviewItemId)
+        .map((r) => `${r.provider}:${r.reviewItemId}`),
+    ],
+    [pendingItemIds, reviewItems, publishedItems],
   );
 
   const unreadNotifications = useMemo(
@@ -514,7 +523,8 @@ const Index = () => {
           )}
 
           {/* Audio Queues */}
-          <DashboardQueues
+          <ErrorBoundary>
+            <DashboardQueues
             activeTab={activeTab}
             showPending={showPending}
             showReview={showReview}
@@ -539,6 +549,7 @@ const Index = () => {
             }}
             setReviewItems={setReviewItems}
           />
+          </ErrorBoundary>
         </div>
       </main>
     </div>

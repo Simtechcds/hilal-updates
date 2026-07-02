@@ -1,4 +1,5 @@
-import { Check, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SpeakerCombobox } from "@/components/dashboard/SpeakerCombobox";
@@ -209,13 +210,109 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
   );
 };
 
-// ─── Inline metadata edit form ───────────────────────────────────────────────
+// ─── Thumbnail picker ─────────────────────────────────────────────────────────
+
+export const IHILAL_THUMBNAILS = [
+  { path: "/audio/iHilal_webp/01iHilalJumuah.webp",       label: "Jumuah" },
+  { path: "/audio/iHilal_webp/02iHilalMorning.webp",      label: "Morning" },
+  { path: "/audio/iHilal_webp/03iHilalSpecial.webp",      label: "Special" },
+  { path: "/audio/iHilal_webp/04iHilalNikah.webp",        label: "Nikah" },
+  { path: "/audio/iHilal_webp/05iHilalShubguzari.webp",   label: "Shubguzari" },
+  { path: "/audio/iHilal_webp/06iHilalRamadaan.webp",     label: "Ramadaan" },
+  { path: "/audio/iHilal_webp/07iHilalTaraweeh.webp",     label: "Taraweeh" },
+  { path: "/audio/iHilal_webp/08iHilalJalsa.webp",        label: "Jalsa" },
+  { path: "/audio/iHilal_webp/09iHilalMiscellaneous.webp",label: "Misc" },
+] as const;
+
+export const KHATANI_THUMBNAILS = [
+  { path: "/audio/khatani_webp/01katJumuah.webp",         label: "Jumuah" },
+  { path: "/audio/khatani_webp/02katFajr Advices.webp",   label: "Fajr / Morning" },
+  { path: "/audio/khatani_webp/03katRamadaan.webp",       label: "Ramadaan" },
+  { path: "/audio/khatani_webp/04katSpecial.webp",        label: "Special" },
+  { path: "/audio/khatani_webp/05katIjtima.webp",         label: "Ijtima" },
+  { path: "/audio/khatani_webp/06katExclusive.webp",      label: "Exclusive" },
+] as const;
+
+type ThumbnailOption = { path: string; label: string };
+
+type ThumbnailPickerProps = {
+  current: string | undefined;
+  options: readonly ThumbnailOption[];
+  onChange: (path: string) => void;
+};
+
+export const ThumbnailPicker = ({ current, options, onChange }: ThumbnailPickerProps) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div>
+      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        Artwork
+      </label>
+      {/* Current selection */}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex items-center gap-2 w-full rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs transition-colors hover:bg-accent/40",
+          open && "border-primary/50 ring-1 ring-primary/30",
+        )}
+      >
+        {current ? (
+          <img src={current} alt="Current artwork" className="h-7 w-7 rounded object-cover shrink-0" />
+        ) : (
+          <div className="h-7 w-7 rounded bg-muted shrink-0" />
+        )}
+        <span className="flex-1 text-left truncate text-muted-foreground">
+          {options.find((o) => o.path === current)?.label ?? "Custom / unknown"}
+        </span>
+        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+
+      {/* Grid picker */}
+      {open && (
+        <div className="mt-1.5 rounded-xl border border-border/50 bg-background shadow-lg p-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            {options.map((opt) => (
+              <button
+                key={opt.path}
+                type="button"
+                title={opt.label}
+                onClick={() => { onChange(opt.path); setOpen(false); }}
+                className={cn(
+                  "group relative rounded-lg overflow-hidden border-2 transition-all hover:scale-105",
+                  current === opt.path
+                    ? "border-primary shadow-md"
+                    : "border-border/40 hover:border-primary/50",
+                )}
+              >
+                <img src={opt.path} alt={opt.label} className="aspect-square w-full object-cover" />
+                {current === opt.path && (
+                  <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                    <Check className="h-4 w-4 text-primary" />
+                  </div>
+                )}
+                <div className="absolute bottom-0 inset-x-0 bg-black/60 px-1 py-0.5 text-[9px] font-semibold text-white text-center truncate">
+                  {opt.label}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Inline metadata edit form ────────────────────────────────────────────────
 
 type MetadataEditFormProps = {
   draft: PendingMetadataDraft;
   onChange: (metadata: PendingMetadataDraft) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** When true, shows Khatani thumbnails instead of iHilal thumbnails */
+  isKhatani?: boolean;
   className?: string;
 };
 
@@ -224,6 +321,7 @@ export const MetadataEditForm = ({
   onChange,
   onSave,
   onCancel,
+  isKhatani = false,
   className,
 }: MetadataEditFormProps) => {
   const speakerRegistry = useSpeakerRegistry();
@@ -235,6 +333,8 @@ export const MetadataEditForm = ({
     { key: "genre", label: "Genre", placeholder: "Lecture" },
     { key: "bitrate", label: "Bitrate", placeholder: "64kbps" },
   ] as const;
+
+  const thumbnailOptions = isKhatani ? KHATANI_THUMBNAILS : IHILAL_THUMBNAILS;
 
   return (
     <div className={cn("flex-1 min-w-0 p-3 space-y-2.5", className)}>
@@ -277,6 +377,15 @@ export const MetadataEditForm = ({
             />
           </div>
         ))}
+
+        {/* Thumbnail picker — spans full row on small, fits grid on wider */}
+        <div className="sm:col-span-2 md:col-span-1">
+          <ThumbnailPicker
+            current={draft.thumbnail}
+            options={thumbnailOptions}
+            onChange={(path) => onChange({ ...draft, thumbnail: path })}
+          />
+        </div>
       </div>
 
       {/* Save / Cancel */}

@@ -59,17 +59,31 @@ interface ReviewCardProps {
 
 /** Khatani category → thumbnail mapping. Module-level constant — not recreated on every render. */
 const KHATANI_THUMB_MAP: Record<string, string> = {
-  "jumuah":       "/audio/khatani_webp/01katJumuah.webp",
-  "fajr advices": "/audio/khatani_webp/02katFajr Advices.webp",
-  "ramadaan":     "/audio/khatani_webp/03katRamadaan.webp",
-  "special":      "/audio/khatani_webp/04katSpecial.webp",
-  "ijtima":       "/audio/khatani_webp/05katIjtima.webp",
-  "exclusive":    "/audio/khatani_webp/06katExclusive.webp",
+  "jumuah":        "/audio/khatani_webp/01katJumuah.webp",
+  "fajr advices":  "/audio/khatani_webp/02katFajr Advices.webp",
+  // Morning discourses (Mufti Yusuf Desai) are closest to Fajr Advices
+  "morning":       "/audio/khatani_webp/02katFajr Advices.webp",
+  "morning program": "/audio/khatani_webp/02katFajr Advices.webp",
+  "fajr":          "/audio/khatani_webp/02katFajr Advices.webp",
+  "ramadaan":      "/audio/khatani_webp/03katRamadaan.webp",
+  "ramadan":       "/audio/khatani_webp/03katRamadaan.webp",
+  "special":       "/audio/khatani_webp/04katSpecial.webp",
+  "special program": "/audio/khatani_webp/04katSpecial.webp",
+  "ijtima":        "/audio/khatani_webp/05katIjtima.webp",
+  "exclusive":     "/audio/khatani_webp/06katExclusive.webp",
 };
 
-const getKhataniThumb = (category: string): string =>
-  KHATANI_THUMB_MAP[String(category).trim().toLowerCase()] ??
-  "/audio/khatani_webp/01katJumuah.webp";
+const getKhataniThumb = (category: string): string => {
+  const key = String(category).trim().toLowerCase();
+  // Direct match
+  if (KHATANI_THUMB_MAP[key]) return KHATANI_THUMB_MAP[key];
+  // Partial match (e.g. "Morning Program" hits "morning")
+  for (const [mapKey, path] of Object.entries(KHATANI_THUMB_MAP)) {
+    if (key.includes(mapKey) || mapKey.includes(key)) return path;
+  }
+  // No match — fall back to Jumuah as the default Khatani image
+  return "/audio/khatani_webp/01katJumuah.webp";
+};
 
 const getReviewRibbonClass = (value: string) => {
   const normalized = value.toLowerCase();
@@ -93,7 +107,60 @@ const draftsMatch = (left: PendingMetadataDraft, right: PendingMetadataDraft) =>
   left.bitrate === right.bitrate &&
   left.thumbnail === right.thumbnail;
 
-export const ReviewCard = ({
+/** Maps iHilal category names to their closest Khatani category equivalent. */
+const HILAL_TO_KHATANI_CATEGORY: Record<string, string> = {
+  "morning":          "Fajr Advices",
+  "morning program":  "Fajr Advices",
+  "fajr":             "Fajr Advices",
+  "fajr advices":     "Fajr Advices",
+  "jumuah":           "Jumuah",
+  "special":          "Special",
+  "special program":  "Special",
+  "ramadaan":         "Ramadaan",
+  "ramadan":          "Ramadaan",
+  "ijtima":           "Ijtima",
+  "exclusive":        "Exclusive",
+};
+
+/** Resolve the best Khatani category+album for a given iHilal category. */
+const resolveKhataniMatch = (
+  data: Array<{ Category: string; Albums: string }>,
+  hilalCategory: string,
+  hilalAlbum: string,
+): { Category: string; Albums: string } | null => {
+  const catKey = hilalCategory.trim().toLowerCase();
+  const albKey = hilalAlbum.trim().toLowerCase();
+
+  // 1. Direct match by category or album in the JSON
+  const direct = data.find((k) => {
+    const c = String(k.Category || "").trim().toLowerCase();
+    const a = String(k.Albums || "").trim().toLowerCase();
+    return (c && c === catKey) || (a && a === albKey);
+  });
+  if (direct) return direct;
+
+  // 2. Alias map — e.g. "morning" → "Fajr Advices"
+  const mappedCategory = HILAL_TO_KHATANI_CATEGORY[catKey] || HILAL_TO_KHATANI_CATEGORY[albKey];
+  if (mappedCategory) {
+    const aliased = data.find(
+      (k) => String(k.Category || "").trim().toLowerCase() === mappedCategory.toLowerCase(),
+    );
+    if (aliased) return aliased;
+  }
+
+  // 3. Partial match (e.g. "Morning Program" contains "morning")
+  for (const [mapKey, khataniCat] of Object.entries(HILAL_TO_KHATANI_CATEGORY)) {
+    if (catKey.includes(mapKey) || albKey.includes(mapKey)) {
+      const partial = data.find(
+        (k) => String(k.Category || "").trim().toLowerCase() === khataniCat.toLowerCase(),
+      );
+      if (partial) return partial;
+    }
+  }
+
+  // 4. Last resort fallback — Jumuah
+  return data[0] ?? null;
+};
   title,
   artist,
   album,
@@ -121,6 +188,9 @@ export const ReviewCard = ({
   const [preparedKhataniBlob, setPreparedKhataniBlob] = useState<Blob | null>(null);
   const [preparedForDraft, setPreparedForDraft] = useState<PendingMetadataDraft | null>(null);
   const [activeKhataniTab, setActiveKhataniTab] = useState<"hilal" | "khatani">("hilal");
+  // Per-feed enable/disable — both on by default when dual-feed is active
+  const [publishHilal, setPublishHilal] = useState(true);
+  const [publishKhatani, setPublishKhatani] = useState(true);
   const makeDraft = (): PendingMetadataDraft => ({
     title,
     speaker: artist,
@@ -146,29 +216,25 @@ export const ReviewCard = ({
       return;
     }
     
+    // Capture the current draft values at effect-trigger time via a snapshot
+    // rather than closing over the full `draft` object (which would cause
+    // re-triggers whenever any unrelated draft field changes).
+    const { title: draftTitle, speaker: draftSpeaker, year: draftYear, genre: draftGenre, bitrate: draftBitrate } = draft;
+
     fetch("/audio/khatani_json.json")
       .then((res) => res.json())
       .then((data) => {
         const metaCat = String(draft.category || "").trim().toLowerCase();
         const metaAlb = String(draft.album || "").trim().toLowerCase();
-        let match = data.find((k: any) => {
-          const c = String(k.Category || "").trim().toLowerCase();
-          const a = String(k.Albums || "").trim().toLowerCase();
-          return (c && c === metaCat) || (a && a === metaAlb);
-        });
-        
-        // Fallback so the dual card UI remains visible even if category is "Miscellaneous"
-        if (!match && data.length > 0) {
-          match = data[0];
-        }
+        const match = resolveKhataniMatch(data, metaCat, metaAlb);
 
         if (match) {
           const kd: PendingMetadataDraft = {
-            title: draft.title,
-            speaker: draft.speaker,
-            year: draft.year,
-            genre: draft.genre,
-            bitrate: draft.bitrate,
+            title: draftTitle,
+            speaker: draftSpeaker,
+            year: draftYear,
+            genre: draftGenre,
+            bitrate: draftBitrate,
             category: match.Category,
             album: match.Albums,
             thumbnail: getKhataniThumb(match.Category),
@@ -184,6 +250,9 @@ export const ReviewCard = ({
         console.error("Failed to load khatani_json:", err);
         setKhataniDraft(null);
       });
+  // Only re-run when the fields that drive the category/album lookup change,
+  // not on every keystroke in an unrelated field.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isKhatani, draft.category, draft.album]);
 
   useEffect(() => {
@@ -237,23 +306,17 @@ export const ReviewCard = ({
     };
   }, []);
 
-  // Revoke object URLs when blobs change or component unmounts to prevent memory leaks
-  useEffect(() => {
-    return () => {
-      if (preparedBlob) URL.revokeObjectURL(URL.createObjectURL(preparedBlob));
-    };
-  }, [preparedBlob]);
 
-  useEffect(() => {
-    return () => {
-      if (preparedKhataniBlob) URL.revokeObjectURL(URL.createObjectURL(preparedKhataniBlob));
-    };
-  }, [preparedKhataniBlob]);
+
+
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
   const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
   const artworkRibbonClass = getReviewRibbonClass(draft.category || draft.album || "miscellaneous");
-  const isPrepared = Boolean(preparedBlob);
+  // Ready to publish when every enabled feed has a prepared blob
+  const hilalReady = !publishHilal || Boolean(preparedBlob);
+  const khataniReady = !isKhatani || !publishKhatani || Boolean(preparedKhataniBlob);
+  const isPrepared = hilalReady && khataniReady && (Boolean(preparedBlob) || Boolean(preparedKhataniBlob));
   const canPublish =
     publishDestinations.cloudDriveEnabled || publishDestinations.podcastEnabled;
   const isBusy = isProcessing || isPublishing;
@@ -264,9 +327,15 @@ export const ReviewCard = ({
       toast.error("Cannot process", { description: "Audio URL is missing. Please scan for real audio from sources." });
       return;
     }
+
+    // At least one feed must be enabled
+    if (isKhatani && !publishHilal && !publishKhatani) {
+      toast.error("Cannot process", { description: "Enable at least one feed (Hilal or Khatani) before processing." });
+      return;
+    }
     
-    const missingHilal = getMissingRequiredMetadataFields(draft);
-    const missingKhatani = khataniDraft ? getMissingRequiredMetadataFields(khataniDraft) : [];
+    const missingHilal = publishHilal ? getMissingRequiredMetadataFields(draft) : [];
+    const missingKhatani = (khataniDraft && publishKhatani) ? getMissingRequiredMetadataFields(khataniDraft) : [];
     if (missingHilal.length > 0 || missingKhatani.length > 0) {
       toast.error("Cannot process", { description: `Please fill in all required fields.` });
       return;
@@ -274,9 +343,11 @@ export const ReviewCard = ({
 
     setIsProcessing(true);
     try {
-      // Process both in parallel — they use the same source audio
-      const hilalPromise = onPrepareAudio(id, draft, audioUrl);
-      const khataniPromise = khataniDraft
+      // Only process enabled feeds
+      const hilalPromise = publishHilal
+        ? onPrepareAudio(id, draft, audioUrl)
+        : Promise.resolve(null);
+      const khataniPromise = (khataniDraft && publishKhatani)
         ? onPrepareAudio(`${id}-khatani`, khataniDraft, audioUrl)
         : Promise.resolve(null);
 
@@ -329,17 +400,17 @@ export const ReviewCard = ({
 
     setIsPublishing(true);
     try {
-      // Publish both in parallel
-      const hilalPromise = onPublishPrepared(id, draft, audioUrl);
-      const khataniPromise = (khataniDraft && preparedKhataniBlob)
+      // Only publish enabled feeds — skip if the blob wasn't prepared for that feed
+      const hilalPromise = (publishHilal && preparedBlob)
+        ? onPublishPrepared(id, draft, audioUrl)
+        : Promise.resolve(true);
+      const khataniPromise = (khataniDraft && publishKhatani && preparedKhataniBlob)
         ? onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl)
         : Promise.resolve(true);
 
       const [success, khataniSuccess] = await Promise.all([hilalPromise, khataniPromise]);
 
       if (success !== false && khataniSuccess !== false) {
-        // Auto-dismiss — remove from Review immediately after successful publish
-        // instead of waiting for the user to click Dismiss
         onReject?.(id as string);
       }
     } finally {
@@ -459,6 +530,10 @@ export const ReviewCard = ({
               isEditingMetadata={isEditingMetadata}
               isBusy={isBusy}
               artworkUrl={artworkUrl}
+              publishHilal={publishHilal}
+              publishKhatani={publishKhatani}
+              onTogglePublishHilal={() => setPublishHilal((v) => !v)}
+              onTogglePublishKhatani={() => setPublishKhatani((v) => !v)}
               setActiveKhataniTab={setActiveKhataniTab}
               setIsEditingMetadata={setIsEditingMetadata}
               setDraft={setDraft}
@@ -554,7 +629,13 @@ export const ReviewCard = ({
                   {isProcessing
                     ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                     : <Cog className="mr-1.5 h-3.5 w-3.5" />}
-                  {khataniDraft ? "Process both" : processLabel}
+                  {(() => {
+                    if (!khataniDraft) return processLabel;
+                    if (publishHilal && publishKhatani) return "Process both";
+                    if (publishHilal) return "Process Hilal";
+                    if (publishKhatani) return "Process Khatani";
+                    return "Select a feed";
+                  })()}
                 </Button>
               ) : (
                 <>
@@ -575,7 +656,13 @@ export const ReviewCard = ({
                     {isPublishing
                       ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                       : <CheckCircle className="mr-1.5 h-3.5 w-3.5" />}
-                    {isPublishing ? "Publishing…" : canPublish ? (khataniDraft ? "Publish both" : "Publish") : "Publish (off)"}
+                    {isPublishing ? "Publishing…" : canPublish ? (() => {
+                      if (!khataniDraft) return "Publish";
+                      if (publishHilal && publishKhatani) return "Publish both";
+                      if (publishHilal) return "Publish Hilal";
+                      if (publishKhatani) return "Publish Khatani";
+                      return "Select a feed";
+                    })() : "Publish (off)"}
                   </Button>
                 </>
               )}

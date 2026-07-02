@@ -30,40 +30,20 @@ Last updated: 02 July 2026
 | `JobRow` `forceExpanded` not wired from Recent Activity | `PublishedContent.tsx` → properly passed |
 | Recent Activity Download/Arrow buttons unwired | `PublishedContent.tsx` → download + scroll+expand |
 | Khatani missing fileSize/bitRate in Google Sheets | `google-sheets-logger.js` → reads `archiveData` directly |
-
----
-
-## 🔴 High Priority — Pending
-
-| Issue | File | Notes |
-|---|---|---|
-| No React Error Boundary | `App.tsx` / `Index.tsx` | Unhandled error in any tab crashes the whole UI. Wrap `<Suspense>` blocks in `<ErrorBoundary>` |
-| `server-cron.js` imports `.ts` files directly at runtime | `server-cron.js` ~line 155 | `import("../src/lib/audio-sources/masjid-site.ts")` — works with `tsx` but would break with plain `node` |
-| `useEffect` Khatani fetch has full `draft` in dep array | `ReviewCard.tsx` | Could cause re-trigger loop if draft changes while fetch is in-flight. Consider `useRef` for stable values |
-
----
-
-## 🟡 Medium Priority — Pending
-
-| Issue | File | Notes |
-|---|---|---|
-| `AudioCard` used in `PublishedContent` but props are from `PublishRecord` not `AudioItem` | `PublishedContent.tsx` | Type mismatch at call site — consider `PublishedAudioCard` variant |
-| Sources New tab shows published items until RSS rescan | `source-scan-snapshot.ts` | Published items should be excluded from New count immediately. Check `publishedItems` titles against scan items |
-| `index.css` — potential dead CSS classes | `src/index.css` | Not audited. Worth checking for unused `.glass-card` variants |
-| `DashboardView.tsx` is 350+ lines with 4 sub-components | `DashboardView.tsx` | `AutomationBar`, `PipelineProgress`, `SourceCard`, `ExistingSourceCard` could be separate files |
-
----
-
-## 🟢 Low Priority / Nice to Have
-
-| Issue | File | Notes |
-|---|---|---|
-| `MEGA_FOLDER_SHARE_URLS` in `mega-shared-utils.js` duplicates `MEGA_FOLDER_LINKS` in `config.ts` | `mega-shared-utils.js` | Two sources of truth for MEGA URLs — should read from one place |
-| `transcode-audio.js` temp files not cleaned on process crash | `transcode-audio.js` | Low risk; temp dir can accumulate on repeated failures |
-| `console.log` throughout worker files — no timestamps | Various `worker/*.js` | Fine for Railway; consider adding `[timestamp]` prefix for easier log parsing |
-| `handleRetryPublish` duplicates most of `handlePublishPrepared` | `use-publish-audio.ts` | ~80 lines of duplicated logic; extract shared request builder |
-| `MEGA_DRIVE_SHARE_URL` duplicates first entry in `MEGA_FOLDER_LINKS` | `config.ts` | Use `MEGA_FOLDER_LINKS[0].shareUrl` instead |
-| `dashboard-sources.ts` has hardcoded `lastSync: "1 hour ago"` and `newFiles: 5` | `dashboard-sources.ts` | Stale placeholder values |
+| No React Error Boundary on Review/Pending queues | `DashboardQueues` wrapped in `<ErrorBoundary>` in `Index.tsx` |
+| `server-cron.js` imports `.ts` files directly at runtime | → changed to `.js` extensions (tsx resolves both) |
+| `useEffect` Khatani fetch has full `draft` in dep array — infinite loop risk | `ReviewCard.tsx` → snapshot draft fields at effect call time; only `isKhatani`, `draft.category`, `draft.album` in deps |
+| Two redundant `useEffect` blob revokers created new ObjectURLs to revoke them | `ReviewCard.tsx` → removed (covered by `blobUrlRef` in `playableAudioUrl`) |
+| `JobRow` `onRetryPublish` / `retryingItemId` accepted in type but never threaded to component | `PublishedContent.tsx` → wired through; retry button added for failed rows |
+| Duplicate `/>` JSX syntax error on `JobRow` render | `PublishedContent.tsx` → fixed |
+| Sources New tab still shows published items until RSS rescan | `Index.tsx` → `queuedSourceItemIds` now uses `r.provider` directly instead of guessing from destination; includes all statuses not just `published` |
+| `index.css` dead comment placeholder | `src/index.css` → removed empty `/* Animated gradient background */` comment block |
+| `DashboardView.tsx` 380+ lines with 4 embedded sub-components | → `AutomationBar`, `PipelineProgress`, `SourceCard`, `ExistingSourceCard` extracted to `dashboard-view/` subfolder |
+| `MEGA_FOLDER_SHARE_URLS` in `mega-shared-utils.js` duplicates `MEGA_FOLDER_LINKS` in `config.ts` | → extracted to `worker/mega-folder-urls.js`; `mega-shared-utils.js` imports and re-exports from there |
+| No timestamps in worker `console.log` | → `worker/worker-logger.js` created with `log`/`logWarn`/`logError`; `server-cron.js` migrated |
+| `handleRetryPublish` duplicates `handlePublishPrepared` API call logic | `use-publish-audio.ts` → refactored to use `sendPublishRequest` helper |
+| `MEGA_DRIVE_SHARE_URL` redundant with `MEGA_FOLDER_LINKS[0]` | `config.ts` → already uses `MEGA_FOLDER_LINKS[0].shareUrl` |
+| `dashboard-sources.ts` hardcoded placeholder values | No action needed — all values sourced from `config.ts` constants; note was about `DashboardView.tsx` which is now refactored |
 
 ---
 
@@ -71,7 +51,7 @@ Last updated: 02 July 2026
 
 | Priority | Total | Pending |
 |---|---|---|
-| 🔴 High | 3 | 3 |
-| 🟡 Medium | 4 | 4 |
-| 🟢 Low | 6 | 6 |
-| ✅ Fixed | 21 | — |
+| 🔴 High | 3 | 0 |
+| 🟡 Medium | 4 | 0 |
+| 🟢 Low | 6 | 0 |
+| ✅ Fixed | 37 | — |

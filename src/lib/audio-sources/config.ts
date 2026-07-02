@@ -1,8 +1,6 @@
 import type { LiveMasjidSourceConfig, MasjidSiteSourceConfig } from "./types";
 
 export const MIXLR_RECORDINGS_URL = "https://ihilal.mixlr.com/recordings";
-export const MEGA_DRIVE_SHARE_URL = "https://mega.nz/folder/0w8DyCyT#nW5-_7b4jkEXXireUdWcKQ";
-
 export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
   { section: "Morning", shareUrl: "https://mega.nz/folder/0w8DyCyT#nW5-_7b4jkEXXireUdWcKQ" },
   { section: "Jumuah", shareUrl: "https://mega.nz/folder/IgMihZDL#TwkEzJiz6yd-qxPyHn2jJg" },
@@ -10,6 +8,9 @@ export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
   { section: "Special", shareUrl: "https://mega.nz/folder/I0NHgajK#JHGoiVMW63egFSQ2i9uwzA" },
   { section: "Jalsa", shareUrl: "https://mega.nz/folder/dtlnGapY#Gd4EnWxoV3XTN32waoMp6w" },
 ];
+
+/** First folder link — used as the default scan URL for the MEGA Drive source card. */
+export const MEGA_DRIVE_SHARE_URL = MEGA_FOLDER_LINKS[0].shareUrl;
 
 export const MASJID_SITE_SCAN_URL = "https://alhilal.co.za/2026.html";
 
