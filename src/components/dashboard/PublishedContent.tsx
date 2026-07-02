@@ -14,9 +14,17 @@ type PublishedContentProps = {
   onDeletePublished?: (item: PublishRecord) => void;
 };
 
-const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePublished?: (item: PublishRecord) => void }) => {
+const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: { 
+  item: PublishRecord; 
+  onDeletePublished?: (item: PublishRecord) => void;
+  forceExpanded?: boolean;
+  onExpanded?: (id: string) => void;
+}) => {
   const [expanded, setExpanded] = useState(false);
   const isFailed = item.status === "failed";
+
+  // Allow Recent Activity arrow to expand this row
+  const isExpanded = expanded || forceExpanded;
 
   const handleDownload = () => {
     if (!item.audioUrl) return;
@@ -32,10 +40,12 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
 
   return (
     <>
-      <div className={cn(
-        "grid grid-cols-[1fr_2fr_1fr_1.5fr_1fr_1.5fr] items-center gap-4 border-b border-border/40 py-3 text-sm transition-colors",
-        expanded ? "bg-muted/30" : "hover:bg-muted/20"
-      )}>
+      <div
+        id={`job-row-${item.id}`}
+        className={cn(
+          "grid grid-cols-[1fr_2fr_1fr_1.5fr_1fr_1.5fr] items-center gap-4 border-b border-border/40 py-3 text-sm transition-colors",
+          isExpanded ? "bg-muted/30" : "hover:bg-muted/20"
+        )}>
         {/* Job ID — premium mono pill */}
         <div className="px-4">
           <span className={cn(
@@ -163,6 +173,8 @@ const JobRow = ({ item, onDeletePublished }: { item: PublishRecord; onDeletePubl
 };
 
 export const PublishedContent = ({ items, onDeletePublished }: PublishedContentProps) => {
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+
   const categories = useMemo(() => {
     // Derive unique categories from actual data — no hardcoded list
     const catSet = new Set(items.map(i => i.category).filter(Boolean));
@@ -304,10 +316,37 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
                   )}>
                     {event.status === "failed" ? "FAILED" : "DONE"}
                   </span>
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+                    title="Download audio"
+                    disabled={!event.audioUrl}
+                    onClick={() => {
+                      if (!event.audioUrl) return;
+                      const a = document.createElement("a");
+                      a.href = event.audioUrl;
+                      a.download = `${event.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, "");
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    }}
+                  >
                     <Download className="h-3 w-3" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-lg border-border/50 text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+                    title="View in Jobs table"
+                    onClick={() => {
+                      setExpandedJobId(event.id);
+                      setTimeout(() => {
+                        document.getElementById(`job-row-${event.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }, 50);
+                    }}
+                  >
                     <ChevronRight className="h-3 w-3" />
                   </Button>
                 </div>

@@ -202,26 +202,35 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
     }
   }
 
-  // Extract fileSize, bitrate, and duration from the Dropbox result file
+  // Extract fileSize, bitrate, and duration directly from the record's archive data
+  // (avoids reading from disk which may fail on ephemeral filesystems like Railway)
   let fileSize = "";
   let bitRate = "";
   let duration = "";
-  if (dropboxRecord) {
+
+  // First try from the in-memory record (fastest, no disk read)
+  if (dropboxRecord?.archiveData) {
+    if (dropboxRecord.archiveData.fileSize) {
+      const mb = (dropboxRecord.archiveData.fileSize / (1024 * 1024)).toFixed(2);
+      fileSize = `${mb} MB`;
+    }
+    if (dropboxRecord.archiveData.bitrate) bitRate = `${dropboxRecord.archiveData.bitrate}kbps`;
+    if (dropboxRecord.archiveData.duration) duration = dropboxRecord.archiveData.duration;
+  }
+
+  // Fallback: read from the result file on disk if in-memory data not available
+  if ((!fileSize || !bitRate) && dropboxRecord) {
     try {
       const resultPath = dropboxRecord?.resultFilePath;
       if (resultPath) {
         const resultData = await readJson(resolveFromRoot(resultPath));
         const archive = resultData?.archive;
-        if (archive?.fileSize) {
+        if (!fileSize && archive?.fileSize) {
           const mb = (archive.fileSize / (1024 * 1024)).toFixed(2);
           fileSize = `${mb} MB`;
         }
-        if (archive?.bitrate) {
-          bitRate = `${archive.bitrate}kbps`;
-        }
-        if (resultData?.duration) {
-          duration = resultData.duration;
-        }
+        if (!bitRate && archive?.bitrate) bitRate = `${archive.bitrate}kbps`;
+        if (!duration && resultData?.duration) duration = resultData.duration;
       }
     } catch {
       // Result file not readable — leave blank

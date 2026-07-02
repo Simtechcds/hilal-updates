@@ -323,6 +323,12 @@ const executeSinglePublish = async ({
         reviewItemId,
         jobFilePath: path.relative(resolveFromRoot(), cloudJobPath).replaceAll("\\", "/"),
         resultFilePath: path.relative(resolveFromRoot(), cloudResultPath).replaceAll("\\", "/"),
+        // Attach audio stats directly so sheets logger doesn't need to re-read the result file
+        archiveData: uploadResult ? {
+          fileSize: uploadResult.fileSize,
+          bitrate: uploadResult.bitrate,
+          duration: audioDuration,
+        } : null,
       }),
     );
   }
