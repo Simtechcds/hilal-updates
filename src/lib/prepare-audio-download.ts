@@ -7,8 +7,8 @@ export type PipelineProgressEvent = {
   percent?: number;
 };
 
-const BINARY_MARKER = new TextEncoder().encode("BINARY:\n");
 const BINARY_MARKER_TEXT = "BINARY:\n";
+const BINARY_MARKER_BYTE_LENGTH = new TextEncoder().encode(BINARY_MARKER_TEXT).length;
 const MAX_PENDING_PROGRESS_BYTES = 64 * 1024;
 
 const parseProgressLine = (line: string): PipelineProgressEvent | null => {
@@ -161,7 +161,7 @@ export const downloadPreparedAudio = async ({
       parseProgressText(progressText, onProgress);
 
       inBinaryMode = true;
-      const audioStart = markerIndex + BINARY_MARKER.length;
+      const audioStart = markerIndex + BINARY_MARKER_BYTE_LENGTH;
       if (audioStart < combined.length) {
         binaryChunks.push(combined.subarray(audioStart));
       }

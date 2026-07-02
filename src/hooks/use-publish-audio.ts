@@ -8,6 +8,7 @@ import type { PublishDestinationSettings } from "@/lib/publish-destinations";
 import type { CloudDriveConfig, PodcastFeedConfig } from "@/lib/publish-config";
 import type { PublishRecord } from "@/lib/publish-history";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
+import type { RecordActivityFn } from "@/hooks/use-app-activity";
 import type { ReviewQueueItem } from "@/lib/queue-workflow";
 import { getCategoryThumbnail } from "@/lib/constants";
 
@@ -16,6 +17,7 @@ export const usePublishAudio = ({
   cloudDriveConfig,
   podcastFeedConfig,
   setPublishedItems,
+  setReviewItems,
   persistPublishHistory,
   recordActivity,
 }: {
@@ -23,8 +25,9 @@ export const usePublishAudio = ({
   cloudDriveConfig: CloudDriveConfig;
   podcastFeedConfig: PodcastFeedConfig;
   setPublishedItems: React.Dispatch<React.SetStateAction<PublishRecord[]>>;
+  setReviewItems: React.Dispatch<React.SetStateAction<ReviewQueueItem[]>>;
   persistPublishHistory: (items: PublishRecord[]) => void;
-  recordActivity: any;
+  recordActivity: RecordActivityFn;
 }) => {
   const [retryingPublishId, setRetryingPublishId] = useState<string | null>(null);
 
@@ -117,6 +120,15 @@ export const usePublishAudio = ({
           return updated;
         });
 
+        // Remove the review item immediately — use the base ID (strip -khatani suffix
+        // so both the hilal and khatani passes resolve to the same review card).
+        const baseReviewId = reviewId.endsWith("-khatani")
+          ? reviewId.slice(0, -"-khatani".length)
+          : reviewId;
+        setReviewItems((prev) =>
+          prev.filter((item) => String(item.id ?? item.title) !== baseReviewId),
+        );
+
         const destinations = [
           publishDestinations.cloudDriveEnabled ? "Dropbox" : null,
           publishDestinations.podcastEnabled ? "Captivate" : null,
@@ -161,7 +173,7 @@ export const usePublishAudio = ({
         return false;
       }
     },
-    [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity, persistPublishHistory, setPublishedItems],
+    [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity, persistPublishHistory, setPublishedItems, setReviewItems],
   );
 
   const handleDeletePublished = useCallback(

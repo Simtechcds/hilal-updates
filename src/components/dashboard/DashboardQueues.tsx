@@ -7,22 +7,23 @@ import { reviewQueueItemFromDraft, type ReviewQueueItem } from "@/lib/queue-work
 import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 import type { ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
-import type { TabId } from "@/types/dashboard";
+import type { AudioItem, TabId } from "@/types/dashboard";
+import type { PublishDestinationSettings } from "@/lib/publish-destinations";
 
 interface DashboardQueuesProps {
   activeTab: TabId;
   showPending: boolean;
   showReview: boolean;
-  pendingItems: any[];
+  pendingItems: AudioItem[];
   reviewItems: ReviewQueueItem[];
-  queueSections: { key: string; visible: boolean; title: string; items: any[] }[];
+  queueSections: { key: string; visible: boolean; title: string; items: AudioItem[] }[];
   scanSnapshot: SourceScanSnapshot;
   automationSettings: { autoProcess: boolean };
   removePendingItem: (id: string | number) => void;
   handleSendToReviewFromPending: (id: string | number) => void;
   focusedReviewIndex: number;
-  publishDestinations: any;
-  handleTogglePublishDestination: (dest: any) => void;
+  publishDestinations: PublishDestinationSettings;
+  handleTogglePublishDestination: (dest: "podcastEnabled" | "cloudDriveEnabled") => void;
   handlePrepareAudio: (id: string | number, metadata: PendingMetadataDraft, audioUrl?: string) => Promise<Blob | null>;
   handlePublishPrepared: (id: string | number, metadata: PendingMetadataDraft, audioUrl?: string) => Promise<boolean>;
   onBindShortcutActions: (reviewCardId: string, actions: ReviewCardShortcutActions | null) => void;

@@ -23,14 +23,6 @@ export type ProgressToastState = {
 const downloadStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "download"];
 const processStepOrder: PipelineStepId[] = ["artwork", "extract", "transcode", "metadata", "publish"];
 
-export const createInitialPipelineSteps = (): PipelineStepState[] => [
-  { id: "artwork", label: "Loading artwork", status: "pending" },
-  { id: "extract", label: "Extracting source audio", status: "pending" },
-  { id: "transcode", label: "Transcoding to 64kbps stereo", status: "pending" },
-  { id: "metadata", label: "Embedding ID3 metadata", status: "pending" },
-  { id: "download", label: "Preparing download", status: "pending" },
-];
-
 export const createPreparePipelineSteps = (): PipelineStepState[] => [
   { id: "artwork", label: "Loading artwork", status: "pending" },
   { id: "extract", label: "Extracting source audio", status: "pending" },

@@ -44,6 +44,7 @@ export const usePublishHandlers = ({
     cloudDriveConfig,
     podcastFeedConfig,
     setPublishedItems,
+    setReviewItems,
     persistPublishHistory,
     recordActivity,
   });

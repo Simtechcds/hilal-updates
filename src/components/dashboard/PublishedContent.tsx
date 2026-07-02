@@ -246,9 +246,8 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
           
           <div className="flex items-center gap-4 text-xs font-medium mb-6">
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-green-500"></span> Done {doneCount}</span>
-            <span className="flex items-center gap-1.5 text-muted-foreground"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Processing 0</span>
-            <span className="flex items-center gap-1.5 text-muted-foreground"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending 0</span>
             <span className="flex items-center gap-1.5 text-red-600"><span className="w-2 h-2 rounded-full bg-red-500"></span> Failed {failCount}</span>
+            <span className="flex items-center gap-1.5 text-muted-foreground"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Total {items.length}</span>
           </div>
 
           {/* Category Grid */}
@@ -278,8 +277,9 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
                 </div>
                 <div className="flex items-center gap-3 text-[10px] font-medium text-muted-foreground">
                   <span className="text-emerald-500 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {cat.done} done</span>
-                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> 0 running</span>
-                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> 0 pending</span>
+                  {cat.total - cat.done > 0 && (
+                    <span className="text-red-500 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {cat.total - cat.done} failed</span>
+                  )}
                 </div>
               </div>
             ))}

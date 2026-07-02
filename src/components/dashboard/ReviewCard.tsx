@@ -265,7 +265,10 @@ export const ReviewCard = ({
     setPreparedBlob(null);
     setPreparedKhataniBlob(null);
     setPreparedForDraft(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Props changed — reset the card to a clean state. `makeDraft` is
+  // intentionally excluded because it's an inline function that changes
+  // on every render; the listed deps below are the actual signals.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [album, artist, bitrate, category, genre, thumbnail, title, year]);
 
   useEffect(() => {
@@ -413,6 +416,8 @@ export const ReviewCard = ({
       const [success, khataniSuccess] = await Promise.all([hilalPromise, khataniPromise]);
 
       if (success !== false && khataniSuccess !== false) {
+        // The review item was already removed by usePublishAudio on success.
+        // This call is a belt-and-suspenders fallback — a no-op if already gone.
         onReject?.(id as string);
       }
     } finally {
@@ -674,4 +679,4 @@ export const ReviewCard = ({
       </div>
     </div>
   );
-};;
+};

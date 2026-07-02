@@ -14,12 +14,10 @@ import { usePublishHandlers } from "@/hooks/use-publish-handlers";
 import { useQueueHandlers } from "@/hooks/use-queue-handlers";
 import { useScanActivityLog } from "@/hooks/use-scan-activity-log";
 import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
-import {
-  useReviewKeyboardShortcuts,
-  type ReviewCardShortcutActions,
-} from "@/hooks/use-review-keyboard-shortcuts";
+import { useReviewKeyboardShortcuts, type ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
 import { useConfiguredSourceScan } from "@/components/dashboard/source-monitor/hooks/use-configured-source-scan";
 import { useAppActivity } from "@/hooks/use-app-activity";
+import { useBackendStatus } from "@/hooks/use-backend-status";
 import {
   readCachedExistingAudioFeeds,
   readCachedExistingAudioResults,
@@ -98,6 +96,8 @@ const Index = () => {
     persistPublishHistory,
     persistPublishDestinationSettings,
   } = useDashboardSettings();
+
+  const backendStatus = useBackendStatus();
 
   const {
     registerRunScan,
@@ -254,7 +254,7 @@ const Index = () => {
   const showSettings = activeTab === "settings";
   const showPublished = activeTab === "published";
   const showAutomationIndicator =
-    !showDashboard && !showAutomation && (activeTab === "pending" || activeTab === "review" || activeTab === "published");
+    activeTab === "pending" || activeTab === "review" || activeTab === "published";
   const pageTitle = activeTab === "all" ? "All Stages" : PAGE_TITLES[activeTab];
 
   useEffect(() => {
@@ -386,6 +386,7 @@ const Index = () => {
             notificationCount={unreadNotifications}
             onNotificationsClick={() => setActiveTab("notifications")}
             onNavigate={(tab) => setActiveTab(tab as TabId)}
+            systemStatus={backendStatus}
           />
 
           {/* Dashboard view - automation + pipeline + sources */}

@@ -2,7 +2,7 @@ import { toast } from "@/components/ui/sonner";
 import {
   ProgressToastContent,
   applyPipelineProgressEvent,
-  createInitialPipelineSteps,
+  createPreparePipelineSteps,
   type PipelineStepState,
   type ProgressToastState,
 } from "@/components/dashboard/ProgressToastContent";
@@ -23,7 +23,7 @@ export const showProgressToast = (title: string, options?: ShowProgressToastOpti
   let state: ProgressToastState = {
     title,
     percent: 0,
-    steps: options?.steps ?? createInitialPipelineSteps(),
+    steps: options?.steps ?? createPreparePipelineSteps(),
     detail: "Starting…",
     onCancel: options?.onCancel,
     badge: options?.badge,
