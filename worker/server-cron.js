@@ -54,7 +54,7 @@ const normalizeDedupeKey = (title) =>
  * Titles come as: "Category • DD-Month-YYYY-Title-Speaker.mp3"
  */
 const buildMetadataFromItem = (item) => {
-  const rawTitle = item.title || item.audioUrl?.split("/").pop()?.replace(/\.mp3$/i, "").replace(/[-_]/g, " ") || "Unknown";
+  const rawTitle = item.title || item.audioUrl?.split("/").pop()?.replace(/\.mp3$/i, "") || "Unknown";
 
   let category = "";
   let workingTitle = rawTitle;
@@ -66,9 +66,13 @@ const buildMetadataFromItem = (item) => {
     workingTitle = bulletMatch[2].trim();
   }
 
-  // Extract speaker — look for honorific patterns (hyphens between words)
+  // Normalise separators: replace underscores and multiple spaces with a single space,
+  // but KEEP hyphens so "29 June 2026 - Morning Discourses - Speaker" stays intact.
+  const cleanTitle = workingTitle.replace(/\.mp3$/i, "").replace(/_/g, " ").replace(/\s{2,}/g, " ").trim();
+
+  // Extract speaker — look for honorific patterns
   let speaker = "";
-  const speakerMatch = workingTitle.replace(/\.mp3$/i, "").match(/(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)[-\s]+[\w.]+(?:[-\s]+[\w.]+){0,3}/i);
+  const speakerMatch = cleanTitle.match(/(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)[\s-]+[\w.]+(?:[\s-]+[\w.]+){0,3}/i);
   if (speakerMatch) {
     speaker = speakerMatch[0].trim().replace(/-/g, " ");
   }
@@ -87,14 +91,13 @@ const buildMetadataFromItem = (item) => {
     ];
 
     for (const { pattern, category: cat } of categoryPatterns) {
-      if (pattern.test(workingTitle) || pattern.test(item.source || "")) {
+      if (pattern.test(cleanTitle) || pattern.test(item.source || "")) {
         category = cat;
         break;
       }
     }
   }
 
-  const cleanTitle = workingTitle.replace(/\.mp3$/i, "").replace(/-/g, " ").trim();
   const yearMatch = cleanTitle.match(/\b(20\d{2})\b/);
   const year = yearMatch ? yearMatch[1] : new Date().getFullYear().toString();
 

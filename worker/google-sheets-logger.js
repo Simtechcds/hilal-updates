@@ -3,6 +3,23 @@
  * Appends a row to the configured sheet after each successful publish.
  *
  * Headers: YEAR | DATE | TOPIC | CATEGORY | TOPIC LINK | AUDIO LINK | CAPTIVATE FEED | CAPTIVATE EPISODE ID | SOURCE | DURATION | FILE SIZE | BIT RATE | STATUS
+ *
+ * Topic column rules
+ * ──────────────────
+ * Jumuah (Hilal or Khatani):
+ *   Strip date prefix if present, append "by {speaker}"
+ *   e.g. "The Season of Hajj by ML Suhayl Tootla"
+ *
+ * Morning / Fajr Advices — Hilal:
+ *   Full file-name title as-is (includes speaker)
+ *   e.g. "29 June 2026 - Morning Discourses - Moulana Obaidullah Rawat"
+ *
+ * Morning / Fajr Advices — Khatani:
+ *   Date + programme name only — no speaker
+ *   e.g. "21 June 2026 - Morning Discourses"
+ *
+ * All other categories (both):
+ *   Full title as-is
  */
 
 import { google } from "googleapis";
@@ -72,6 +89,48 @@ const resolveTabName = async (sheets, spreadsheetId, gid) => {
 };
 
 let cachedTabName = null;
+
+/**
+ * Build the value for the TOPIC column based on category and source.
+ *
+ * @param {string} title       - Full metadata title (matches MEGA/Dropbox filename)
+ * @param {string} category    - e.g. "Morning", "Jumuah", "Fajr Advices"
+ * @param {string} speaker     - e.g. "Mufti Yusuf Desai"
+ * @param {string} source      - "iHilal" | "Khatani"
+ * @returns {string}
+ */
+const buildSheetsTopic = (title, category, speaker, source) => {
+  const cat = String(category || "").trim().toLowerCase();
+  const isJumuah = cat === "jumuah" || cat === "jummah";
+  const isMorning = cat === "morning" || cat === "morning program" || cat === "fajr advices" || cat === "fajr";
+  const isKhatani = source === "Khatani";
+
+  if (isJumuah) {
+    // Strip any leading date pattern (e.g. "27 June 2026 - ") from the title
+    const withoutDate = title.replace(/^\d{1,2}\s+\w+\s+\d{4}\s*[-–]\s*/i, "").trim();
+    // Append "by {speaker}" if speaker is available and not already in the title
+    if (speaker && !withoutDate.toLowerCase().includes(speaker.toLowerCase())) {
+      return `${withoutDate} by ${speaker}`;
+    }
+    return withoutDate || title;
+  }
+
+  if (isMorning && isKhatani) {
+    // Keep only the date + programme name — strip speaker suffix
+    // Title format: "21 June 2026 - Morning Discourses - Moulana Obaidullah Rawat"
+    // Want:         "21 June 2026 - Morning Discourses"
+    const parts = title.split(/\s*[-–]\s*/);
+    // parts[0] = "21 June 2026", parts[1] = "Morning Discourses", parts[2] = speaker
+    if (parts.length >= 2) {
+      return `${parts[0].trim()} - ${parts[1].trim()}`;
+    }
+    // Fallback: strip speaker using honorific pattern
+    return title.replace(/\s*[-–]\s*(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)\b.+$/i, "").trim();
+  }
+
+  // Morning Hilal and all other categories: use the full title as-is
+  return title;
+};
 
 /**
  * Append a publish result to Google Sheets.
@@ -237,16 +296,23 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
     }
   }
 
+  const resolvedSource = source || (/khatani/i.test(metadata.speaker) ? "Khatani" : "iHilal");
+
   await logPublishToSheet({
     year: metadata.year || new Date().getFullYear().toString(),
     date: formatDate(new Date()),
-    topic: metadata.title || "",
+    topic: buildSheetsTopic(
+      metadata.title || "",
+      metadata.category || metadata.album || "",
+      metadata.speaker || "",
+      resolvedSource,
+    ),
     category: metadata.category || metadata.album || "",
     topicLink: dropboxRecord?.targetUrl || "",
     audioLink: captivatePlayerLink || "",
     captivateFeed: podcastRecord?.targetUrl || "",
     captivateEpisodeId: captivateEpisodeId,
-    source: source || (/khatani/i.test(metadata.speaker) ? "Khatani" : "iHilal"),
+    source: resolvedSource,
     duration,
     fileSize,
     bitRate,
