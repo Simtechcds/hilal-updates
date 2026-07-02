@@ -335,9 +335,8 @@ const executeSinglePublish = async ({
         resultFilePath: path.relative(resolveFromRoot(), cloudResultPath).replaceAll("\\", "/"),
         // Attach audio stats directly so sheets logger doesn't need to re-read the result file
         archiveData: {
-          // fileSize: prefer Dropbox API response size, fall back to the buffer we uploaded
-          fileSize: uploadResult?.fileSize ?? taggedAudioBuffer.length,
-          bitrate: uploadResult?.bitrate ?? detectedBitrate ?? AUDIO_OUTPUT_BITRATE_KBPS,
+          fileSize: uploadedFileSize || 0,
+          bitrate: uploadedBitrate || AUDIO_OUTPUT_BITRATE_KBPS,
           duration: audioDuration,
         },
       }),

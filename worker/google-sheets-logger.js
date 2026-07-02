@@ -238,7 +238,8 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
 
   // Only log if at least one destination succeeded
   if (!dropboxRecord && !podcastRecord) return;
-  const anySuccess = records.some((r) => r.status === "published");
+  // Log as long as at least one destination completed (published or dry-run counts — not failed)
+  const anySuccess = records.some((r) => r.status === "published" || r.status === "dry-run" || r.status === "queued");
   if (!anySuccess) return;
 
   // Extract the actual episode ID from the Captivate result file
@@ -316,6 +317,10 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
     duration,
     fileSize,
     bitRate,
-    status: anySuccess ? "Published" : "Failed",
+    status: records.some((r) => r.status === "published")
+      ? "Published"
+      : records.some((r) => r.status === "dry-run")
+        ? "Dry-run"
+        : "Failed",
   });
 };
