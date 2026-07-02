@@ -59,12 +59,12 @@ interface ReviewCardProps {
 
 /** Khatani category → thumbnail mapping. Module-level constant — not recreated on every render. */
 const KHATANI_THUMB_MAP: Record<string, string> = {
-  "jumuah":        "/audio/khatani_webp/01katJumuah.webp",
-  "fajr advices":  "/audio/khatani_webp/02katFajr Advices.webp",
+  "jumuah":          "/audio/khatani_webp/01katJumuah.webp",
+  "fajr advices":    "/audio/khatani_webp/02katFajrAdvices.webp",
   // Morning discourses (Mufti Yusuf Desai) are closest to Fajr Advices
-  "morning":       "/audio/khatani_webp/02katFajr Advices.webp",
-  "morning program": "/audio/khatani_webp/02katFajr Advices.webp",
-  "fajr":          "/audio/khatani_webp/02katFajr Advices.webp",
+  "morning":         "/audio/khatani_webp/02katFajrAdvices.webp",
+  "morning program": "/audio/khatani_webp/02katFajrAdvices.webp",
+  "fajr":            "/audio/khatani_webp/02katFajrAdvices.webp",
   "ramadaan":      "/audio/khatani_webp/03katRamadaan.webp",
   "ramadan":       "/audio/khatani_webp/03katRamadaan.webp",
   "special":       "/audio/khatani_webp/04katSpecial.webp",

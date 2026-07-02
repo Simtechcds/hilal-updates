@@ -225,8 +225,8 @@ export const IHILAL_THUMBNAILS = [
 ] as const;
 
 export const KHATANI_THUMBNAILS = [
-  { path: "/audio/khatani_webp/01katJumuah.webp",         label: "Jumuah" },
-  { path: "/audio/khatani_webp/02katFajr Advices.webp",   label: "Fajr / Morning" },
+  { path: "/audio/khatani_webp/01katJumuah.webp",        label: "Jumuah" },
+  { path: "/audio/khatani_webp/02katFajrAdvices.webp",   label: "Fajr / Morning" },
   { path: "/audio/khatani_webp/03katRamadaan.webp",       label: "Ramadaan" },
   { path: "/audio/khatani_webp/04katSpecial.webp",        label: "Special" },
   { path: "/audio/khatani_webp/05katIjtima.webp",         label: "Ijtima" },
