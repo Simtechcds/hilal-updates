@@ -316,7 +316,12 @@ export const ReviewCard = ({
 
   const missingFields = getMissingRequiredMetadataFields(draft);
   const missingCount = missingFields.length;
+  // Hilal artwork — always resolves to a valid path
   const artworkUrl = draft.thumbnail || getCategoryThumbnail(draft.album || draft.category || "miscellaneous");
+  // Khatani artwork — use khataniDraft thumbnail if available, fall back to Jumuah default (never empty)
+  const khataniArtworkUrl =
+    (khataniDraft?.thumbnail) ||
+    "/audio/khatani_webp/01katJumuah.webp";
   const artworkRibbonClass = getReviewRibbonClass(draft.category || draft.album || "miscellaneous");
   // Ready to publish when every enabled feed has a prepared blob
   const hilalReady = !publishHilal || Boolean(preparedBlob);
@@ -537,10 +542,22 @@ export const ReviewCard = ({
               isEditingMetadata={isEditingMetadata}
               isBusy={isBusy}
               artworkUrl={artworkUrl}
+              khataniArtworkUrl={khataniArtworkUrl}
+              isKhatani={isKhatani}
               publishHilal={publishHilal}
               publishKhatani={publishKhatani}
-              onTogglePublishHilal={() => setPublishHilal((v) => !v)}
-              onTogglePublishKhatani={() => setPublishKhatani((v) => !v)}
+              onTogglePublishHilal={() => {
+                const next = !publishHilal;
+                setPublishHilal(next);
+                // If turning Hilal off while on Hilal tab, switch to Khatani
+                if (!next && activeKhataniTab === "hilal") setActiveKhataniTab("khatani");
+              }}
+              onTogglePublishKhatani={() => {
+                const next = !publishKhatani;
+                setPublishKhatani(next);
+                // If turning Khatani off while on Khatani tab, switch to Hilal
+                if (!next && activeKhataniTab === "khatani") setActiveKhataniTab("hilal");
+              }}
               setActiveKhataniTab={setActiveKhataniTab}
               setIsEditingMetadata={setIsEditingMetadata}
               setDraft={setDraft}

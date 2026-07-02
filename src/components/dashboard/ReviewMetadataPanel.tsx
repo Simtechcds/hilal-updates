@@ -19,6 +19,8 @@ export interface ReviewMetadataPanelProps {
   isEditingMetadata: boolean;
   isBusy: boolean;
   artworkUrl: string;
+  khataniArtworkUrl?: string;
+  isKhatani?: boolean;
   publishHilal: boolean;
   publishKhatani: boolean;
   onTogglePublishHilal: () => void;
@@ -42,6 +44,8 @@ export const ReviewMetadataPanel = ({
   isEditingMetadata,
   isBusy,
   artworkUrl,
+  khataniArtworkUrl,
+  isKhatani = false,
   publishHilal,
   publishKhatani,
   onTogglePublishHilal,
@@ -135,19 +139,21 @@ export const ReviewMetadataPanel = ({
         {/* Artwork column — both images preloaded, only active one shown */}
         <div className="w-full sm:w-28 lg:w-32 shrink-0 overflow-hidden border-b sm:border-b-0 sm:border-r border-border/30 flex flex-row sm:flex-col items-stretch">
           <div className="relative aspect-square w-24 sm:w-full shrink-0">
-            {/* Hilal thumbnail — always rendered so it stays cached */}
+            {/* Hilal thumbnail — always rendered, hidden when Khatani tab is active */}
             <img
               src={artworkUrl}
               alt="Hilal Artwork"
               className={cn(
                 "absolute inset-0 w-full h-full object-cover transition-opacity duration-150",
-                khataniDraft && activeKhataniTab === "khatani" ? "opacity-0" : "opacity-100"
+                isKhatani && activeKhataniTab === "khatani" ? "opacity-0" : "opacity-100"
               )}
             />
-            {/* Khatani thumbnail — rendered as soon as khataniDraft exists, hidden until tab active */}
-            {khataniDraft && (
+            {/* Khatani thumbnail — rendered as soon as speaker is detected as Khatani so
+                it preloads immediately (no blank-artwork flash while JSON fetch completes).
+                khataniArtworkUrl always resolves to a valid path. */}
+            {isKhatani && (
               <img
-                src={khataniDraft.thumbnail || artworkUrl}
+                src={khataniArtworkUrl || artworkUrl}
                 alt="Khatani Artwork"
                 className={cn(
                   "absolute inset-0 w-full h-full object-cover transition-opacity duration-150",
