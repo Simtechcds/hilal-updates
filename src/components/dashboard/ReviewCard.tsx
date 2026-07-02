@@ -161,6 +161,8 @@ const resolveKhataniMatch = (
   // 4. Last resort fallback — Jumuah
   return data[0] ?? null;
 };
+
+export const ReviewCard = ({
   title,
   artist,
   album,
