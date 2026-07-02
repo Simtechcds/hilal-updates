@@ -102,11 +102,14 @@ const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: {
             size="sm"
             className={cn(
               "h-8 rounded-lg text-xs font-medium shadow-sm transition-colors",
-              expanded
+              isExpanded
                 ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                 : "border-blue-600/30 bg-blue-600/10 text-blue-400 hover:bg-blue-600/20"
             )}
-            onClick={() => setExpanded(!expanded)}
+            onClick={() => {
+              setExpanded(!expanded);
+              onExpanded?.(item.id);
+            }}
           >
             <Eye className="mr-1.5 h-3.5 w-3.5" />
             View
@@ -134,7 +137,7 @@ const JobRow = ({ item, onDeletePublished, forceExpanded, onExpanded }: {
       </div>
 
       {/* Accordion Content */}
-      {expanded && (
+      {isExpanded && (
         <div className="bg-muted/10 border-b border-border/40 p-4 pl-[calc(1rem+130px)]">
           <AudioCard
             id={item.id}
@@ -379,11 +382,13 @@ export const PublishedContent = ({ items, onDeletePublished }: PublishedContentP
         ) : (
           <div className="flex flex-col">
             {items.map((item) => (
-              <JobRow 
-                key={item.id} 
-                item={item} 
-                onDeletePublished={onDeletePublished} 
-              />
+              <JobRow
+                key={item.id}
+                item={item}
+                onDeletePublished={onDeletePublished}
+                forceExpanded={expandedJobId === item.id}
+                onExpanded={(id) => setExpandedJobId(id)}
+              />              />
             ))}
           </div>
         )}

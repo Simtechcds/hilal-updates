@@ -138,6 +138,7 @@ const toPublishedRecord = ({
   jobFilePath,
   resultFilePath,
   routeId,
+  archiveData,
 }) => ({
   id: `${destination}-${result.jobId}`,
   reviewItemId,
@@ -157,6 +158,7 @@ const toPublishedRecord = ({
   routeId,
   jobFilePath,
   resultFilePath,
+  archiveData: archiveData ?? null,
   createdAt: result.publishedAt,
   publishedAt: result.publishedAt,
 });

@@ -221,9 +221,22 @@ export const useQueueHandlers = ({
 
   // Auto-process: when autoProcess is on and new scan items arrive,
   // enqueue to Review AND prepare audio. Only publish if autoApprove is also on.
+  // Reset tracking when scan results change so removed items can be re-queued.
   const autoQueuedIdsRef = useRef(new Set<string>());
+  const prevAutoQueueItemsRef = useRef<AudioItem[]>([]);
+
   useEffect(() => {
     if (!autoProcess || autoQueueItems.length === 0) return;
+
+    // If the scan produced a completely new set of items, clear the tracking
+    // so items that were removed from Review can be re-queued on next scan
+    const currentIds = new Set(autoQueueItems.map((i) => String(i.id)));
+    const prevIds = new Set(prevAutoQueueItemsRef.current.map((i) => String(i.id)));
+    const isNewScan = [...prevIds].some((id) => !currentIds.has(id)) || prevIds.size === 0;
+    if (isNewScan) {
+      autoQueuedIdsRef.current = new Set();
+    }
+    prevAutoQueueItemsRef.current = autoQueueItems;
 
     for (const item of autoQueueItems) {
       const id = String(item.id);
@@ -234,7 +247,6 @@ export const useQueueHandlers = ({
         void (async () => {
           const added = await enqueueReviewItem(item, draft);
           if (added) {
-            // Prepare audio (transcode + tag). shouldPublish = autoApprove.
             await handleProcess(item.id, draft, item.audioUrl, autoApprove);
           }
         })();
