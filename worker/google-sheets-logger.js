@@ -4,22 +4,20 @@
  *
  * Headers: YEAR | DATE | TOPIC | CATEGORY | TOPIC LINK | AUDIO LINK | CAPTIVATE FEED | CAPTIVATE EPISODE ID | SOURCE | DURATION | FILE SIZE | BIT RATE | STATUS
  *
- * Topic column rules
- * ──────────────────
- * Jumuah (Hilal or Khatani):
- *   Strip date prefix if present, append "by {speaker}"
- *   e.g. "The Season of Hajj by ML Suhayl Tootla"
+ * Title formats by destination
+ * ────────────────────────────
+ * CAPTIVATE (episode title) — always uses metadata.title as-is:
+ *   "01 July 2026 - Morning Discourses - Moulana A.S Khatani"
+ *   "01 July 2026 - Morning Discourses - Moulana Obaidullah Rawat"
  *
- * Morning / Fajr Advices — Hilal:
- *   Full file-name title as-is (includes speaker)
- *   e.g. "29 June 2026 - Morning Discourses - Moulana Obaidullah Rawat"
- *
- * Morning / Fajr Advices — Khatani:
- *   Date + programme name only — no speaker
- *   e.g. "21 June 2026 - Morning Discourses"
- *
- * All other categories (both):
- *   Full title as-is
+ * GOOGLE SHEETS TOPIC — built by buildSheetsTopic():
+ *   Jumuah (Hilal or Khatani): strip date prefix → append "by {speaker}"
+ *     e.g. "The Season of Hajj by ML Suhayl Tootla"
+ *   Morning — Khatani: date + programme only, no speaker
+ *     e.g. "01 July 2026 - Morning Discourses"
+ *   Morning — Hilal: full title as-is (includes speaker)
+ *     e.g. "01 July 2026 - Morning Discourses - Moulana Obaidullah Rawat"
+ *   All other categories: full title as-is
  */
 
 import { google } from "googleapis";
@@ -116,15 +114,16 @@ const buildSheetsTopic = (title, category, speaker, source) => {
   }
 
   if (isMorning && isKhatani) {
-    // Keep only the date + programme name — strip speaker suffix
-    // Title format: "21 June 2026 - Morning Discourses - Moulana Obaidullah Rawat"
-    // Want:         "21 June 2026 - Morning Discourses"
-    const parts = title.split(/\s*[-–]\s*/);
-    // parts[0] = "21 June 2026", parts[1] = "Morning Discourses", parts[2] = speaker
-    if (parts.length >= 2) {
-      return `${parts[0].trim()} - ${parts[1].trim()}`;
+    // Want: "01 July 2026 - Morning Discourses"  (no speaker)
+    // Title arrives as: "01 July 2026 - Morning Discourses - Moulana A.S Khatani"
+    //
+    // Strategy: split on " - " and take first two segments (date + programme).
+    // Falls back to honorific-strip if the format isn't dash-separated.
+    const dashParts = title.split(" - ");
+    if (dashParts.length >= 2) {
+      return `${dashParts[0].trim()} - ${dashParts[1].trim()}`;
     }
-    // Fallback: strip speaker using honorific pattern
+    // Fallback for titles without " - " separators: strip speaker by honorific
     return title.replace(/\s*[-–]\s*(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)\b.+$/i, "").trim();
   }
 
