@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import masjidBackground from "@/assets/masjid-exterior.webp";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
@@ -415,21 +416,23 @@ const Index = () => {
 
           {showSources && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <SourceMonitor
-                  configuredScan={configuredScan}
-                  onSendToReview={handleSendToReviewFromSources}
-                  queuedItemIds={queuedSourceItemIds}
-                  sourceView={
-                    activeTab === "sources-existing"
-                      ? "existing"
-                      : activeTab === "sources" || activeTab === "sources-new"
-                        ? "new"
-                        : "review"
-                  }
-                  onScanSnapshotChange={handleScanSnapshotChange}
-                />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <SourceMonitor
+                    configuredScan={configuredScan}
+                    onSendToReview={handleSendToReviewFromSources}
+                    queuedItemIds={queuedSourceItemIds}
+                    sourceView={
+                      activeTab === "sources-existing"
+                        ? "existing"
+                        : activeTab === "sources" || activeTab === "sources-new"
+                          ? "new"
+                          : "review"
+                    }
+                    onScanSnapshotChange={handleScanSnapshotChange}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
@@ -450,55 +453,63 @@ const Index = () => {
 
           {showLogs && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <LogsContent entries={activityLogs} onClearLogs={clearActivityLogs} />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <LogsContent entries={activityLogs} onClearLogs={clearActivityLogs} />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
-          {/* Settings Content */}
           {showSettings && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <SettingsContent
-                  initialCloudDriveConfig={cloudDriveConfig}
-                  initialPublishDestinations={publishDestinations}
-                />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <SettingsContent
+                    initialCloudDriveConfig={cloudDriveConfig}
+                    initialPublishDestinations={publishDestinations}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
-          {/* Published Content */}
           {showPublished && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <PublishedContent
-                  items={publishedItems}
-                  retryingItemId={retryingPublishId}
-                  onRetryPublish={handleRetryPublish}
-                  onDeletePublished={handleDeletePublished}
-                />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <PublishedContent
+                    items={publishedItems}
+                    retryingItemId={retryingPublishId}
+                    onRetryPublish={handleRetryPublish}
+                    onDeletePublished={handleDeletePublished}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
           {showNotifications && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <NotificationsContent
-                  items={notifications}
-                  onMarkAllRead={markAllNotificationsRead}
-                  onClearAll={clearAllNotifications}
-                />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <NotificationsContent
+                    items={notifications}
+                    onMarkAllRead={markAllNotificationsRead}
+                    onClearAll={clearAllNotifications}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
           {showHelp && (
             <div className="mb-6 md:mb-7">
-              <Suspense fallback={<TabLoadingFallback />}>
-                <HelpContent />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <HelpContent />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 

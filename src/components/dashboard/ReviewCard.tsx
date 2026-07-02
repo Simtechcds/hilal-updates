@@ -164,7 +164,11 @@ export const ReviewCard = ({
 
         if (match) {
           const kd: PendingMetadataDraft = {
-            ...draft,
+            title: draft.title,
+            speaker: draft.speaker,
+            year: draft.year,
+            genre: draft.genre,
+            bitrate: draft.bitrate,
             category: match.Category,
             album: match.Albums,
             thumbnail: getKhataniThumb(match.Category),
@@ -180,7 +184,7 @@ export const ReviewCard = ({
         console.error("Failed to load khatani_json:", err);
         setKhataniDraft(null);
       });
-  }, [isKhatani, draft.category, draft.album, draft]);
+  }, [isKhatani, draft.category, draft.album]);
 
   useEffect(() => {
     const next = makeDraft();
