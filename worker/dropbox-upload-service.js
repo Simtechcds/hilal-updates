@@ -131,7 +131,7 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
     return {
       success: true,
       fileName: uploadResult.name,
-      fileSize: uploadResult.size,
+      fileSize: uploadResult.size ?? fileSize,  // upload response rarely has .size; use the buffer size we already know
       fileShareLink,
       folderShareLink: null,
       uploadedAt: new Date().toISOString(),

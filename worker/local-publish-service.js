@@ -233,6 +233,8 @@ const executeSinglePublish = async ({
     let uploadResult = null;
     let uploadErrorMessage = null;
     let audioDuration = "";
+    let uploadedFileSize = 0;
+    let uploadedBitrate = AUDIO_OUTPUT_BITRATE_KBPS;
 
     // Check if Dropbox credentials are available (either from .env or browser config)
     const dropboxEnvConfig = getDropboxRuntimeConfig();
@@ -256,7 +258,9 @@ const executeSinglePublish = async ({
         
         const taggedAudio = await resolveTaggedAudio({ audioUrl, metadata, preparedAudioKey });
         const taggedAudioBuffer = taggedAudio.audioBuffer;
-        const detectedBitrate = taggedAudio.bitrate;
+        const detectedBitrate = taggedAudio.bitrate ?? AUDIO_OUTPUT_BITRATE_KBPS;
+        uploadedBitrate = detectedBitrate;
+        uploadedFileSize = taggedAudioBuffer.length;
         if (taggedAudio.preparedAudioPath) {
           sharedPreparedAudioPath = taggedAudio.preparedAudioPath;
         }
@@ -289,6 +293,10 @@ const executeSinglePublish = async ({
           // Add bitrate info to upload result
           if (detectedBitrate) {
             uploadResult.bitrate = detectedBitrate;
+            uploadedBitrate = detectedBitrate;
+          }
+          if (uploadResult.fileSize) {
+            uploadedFileSize = uploadResult.fileSize;
           }
 
           console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
@@ -326,11 +334,12 @@ const executeSinglePublish = async ({
         jobFilePath: path.relative(resolveFromRoot(), cloudJobPath).replaceAll("\\", "/"),
         resultFilePath: path.relative(resolveFromRoot(), cloudResultPath).replaceAll("\\", "/"),
         // Attach audio stats directly so sheets logger doesn't need to re-read the result file
-        archiveData: uploadResult ? {
-          fileSize: uploadResult.fileSize,
-          bitrate: uploadResult.bitrate,
+        archiveData: {
+          // fileSize: prefer Dropbox API response size, fall back to the buffer we uploaded
+          fileSize: uploadResult?.fileSize ?? taggedAudioBuffer.length,
+          bitrate: uploadResult?.bitrate ?? detectedBitrate ?? AUDIO_OUTPUT_BITRATE_KBPS,
           duration: audioDuration,
-        } : null,
+        },
       }),
     );
   }
