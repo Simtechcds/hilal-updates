@@ -116,37 +116,37 @@
       "id": "shubguzari-after-asar",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-after-asr/",
       "match": {
-        "album": ["Shubguzari", "Shubguzari After Asar"],
-        "category": ["Shubguzari", "Shubguzari After Asar"]
+        "album": ["Shubguzari", "Shubguzari After Asar", "After Asr"],
+        "category": ["Shubguzari", "Shubguzari After Asar", "After Asr"]
       },
-      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+      "artwork": "/audio/iHilal_webp/11iHilalAfterAsr.webp"
     },
     {
       "id": "shubguzari-after-maghrib",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-after/",
       "match": {
-        "album": ["Shubguzari After Maghrib"],
-        "category": ["Shubguzari After Maghrib"]
+        "album": ["Shubguzari After Maghrib", "After Maghrib"],
+        "category": ["Shubguzari After Maghrib", "After Maghrib"]
       },
-      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+      "artwork": "/audio/iHilal_webp/12iHilalAfterMaghrib.webp"
     },
     {
       "id": "shubguzari-hayaatus-sahaba",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-hayaatus/",
       "match": {
-        "album": ["Shubguzari Hayaatus Sahaba"],
-        "category": ["Shubguzari Hayaatus Sahaba"]
+        "album": ["Shubguzari Hayaatus Sahaba", "Hayatus Sahaba"],
+        "category": ["Shubguzari Hayaatus Sahaba", "Hayatus Sahaba"]
       },
-      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+      "artwork": "/audio/iHilal_webp/13iHilalHayatus.webp"
     },
     {
       "id": "shubguzari-saturday",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-saturday/",
       "match": {
-        "album": ["Shubguzari Saturday"],
-        "category": ["Shubguzari Saturday"]
+        "album": ["Shubguzari Saturday", "Saturday Morning"],
+        "category": ["Shubguzari Saturday", "Saturday Morning"]
       },
-      "artwork": "/audio/iHilal_webp/05iHilalShubguzari.webp"
+      "artwork": "/audio/iHilal_webp/14iHilalSaturdayMorn.webp"
     }
   ]
 }

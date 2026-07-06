@@ -56,6 +56,15 @@ const CATEGORY_THUMBNAIL_MAP: Record<string, string> = {
   "jalsa collection": "08iHilalJalsa.webp",
   "jalsa": "08iHilalJalsa.webp",
   "miscellaneous": "09iHilalMiscellaneous.webp",
+  // Shubguzari sub-categories
+  "after asr": "11iHilalAfterAsr.webp",
+  "shubguzari after asar": "11iHilalAfterAsr.webp",
+  "after maghrib": "12iHilalAfterMaghrib.webp",
+  "shubguzari after maghrib": "12iHilalAfterMaghrib.webp",
+  "hayatus sahaba": "13iHilalHayatus.webp",
+  "shubguzari hayaatus sahaba": "13iHilalHayatus.webp",
+  "saturday morning": "14iHilalSaturdayMorn.webp",
+  "shubguzari saturday": "14iHilalSaturdayMorn.webp",
 };
 
 export const getCategoryThumbnail = (value: string | undefined) => {
