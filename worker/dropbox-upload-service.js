@@ -123,6 +123,30 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
       if (shareResponse.ok) {
         const shareResult = await shareResponse.json();
         fileShareLink = shareResult.url;
+      } else if (shareResponse.status === 409) {
+        // Shared link already exists — retrieve the existing one
+        try {
+          const listLinksResponse = await fetchWithTimeout(
+            'https://api.dropboxapi.com/2/sharing/list_shared_links',
+            {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                path: uploadResult.path_display,
+                direct_only: true,
+              }),
+            },
+          );
+          if (listLinksResponse.ok) {
+            const listResult = await listLinksResponse.json();
+            fileShareLink = listResult.links?.[0]?.url || null;
+          }
+        } catch (listErr) {
+          console.warn('[Dropbox Upload] Could not retrieve existing shared link:', listErr.message);
+        }
       }
     } catch (err) {
       console.warn('[Dropbox Upload] Could not create shared link:', err.message);

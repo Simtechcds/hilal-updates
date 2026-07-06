@@ -124,7 +124,8 @@ const buildSheetsTopic = (title, category, speaker, source) => {
       return `${dashParts[0].trim()} - ${dashParts[1].trim()}`;
     }
     // Fallback for titles without " - " separators: strip speaker by honorific
-    return title.replace(/\s*[-–]\s*(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)\b.+$/i, "").trim();
+    const honorificStripped = title.replace(/\s*[-–]?\s*(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)\b.+$/i, "").trim();
+    return honorificStripped || title;
   }
 
   // Morning Hilal and all other categories: use the full title as-is
@@ -298,6 +299,12 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
 
   const resolvedSource = source || (/khatani/i.test(metadata.speaker) ? "Khatani" : "iHilal");
 
+  // Resolve topic link: prefer targetUrl from record, fallback to archiveData or result file
+  let topicLink = dropboxRecord?.targetUrl || "";
+  if (!topicLink && dropboxRecord?.archiveData?.fileShareLink) {
+    topicLink = dropboxRecord.archiveData.fileShareLink;
+  }
+
   await logPublishToSheet({
     year: metadata.year || new Date().getFullYear().toString(),
     date: formatDate(new Date()),
@@ -308,7 +315,7 @@ export const logPublishRecordsToSheet = async (records, { metadata, audioUrl, so
       resolvedSource,
     ),
     category: metadata.category || metadata.album || "",
-    topicLink: dropboxRecord?.targetUrl || "",
+    topicLink,
     audioLink: captivatePlayerLink || "",
     captivateFeed: podcastRecord?.targetUrl || "",
     captivateEpisodeId: captivateEpisodeId,

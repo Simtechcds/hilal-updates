@@ -97,7 +97,7 @@ const createCloudResultPayload = ({ job, resultPath, uploadResult, duration }) =
   provider: job.archive.provider,
   destination: "cloudDrive",
   archive: {
-    targetUrl: uploadResult?.folderShareLink || job.archive.shareUrl,
+    targetUrl: uploadResult?.fileShareLink || uploadResult?.folderShareLink || job.archive.shareUrl,
     targetLabel: job.archive.archiveFolder,
     fileName: uploadResult?.fileName,
     fileSize: uploadResult?.fileSize,
@@ -338,44 +338,74 @@ const executeSinglePublish = async ({
           fileSize: uploadedFileSize || 0,
           bitrate: uploadedBitrate || AUDIO_OUTPUT_BITRATE_KBPS,
           duration: audioDuration,
+          fileShareLink: uploadResult?.fileShareLink || null,
         },
       }),
     );
   }
 
   if (destinations.podcastEnabled) {
-    const captivateRuntimeStatus = await validateCaptivateRuntime(configPath);
-    const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
-    const podcastJob = createPodcastJobPayload({
-      jobId: podcastJobId,
-      reviewItemId,
-      metadata,
-      audioUrl,
-      preparedAudioPath: sharedPreparedAudioPath,
-    });
-    const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
-    await writeJson(podcastJobPath, podcastJob);
-    const publishSummary = await runPublishJob({
-      jobPath: podcastJobPath,
-      configPath,
-      live: Boolean(captivateRuntimeStatus.credentialsValidated),
-    });
-
-    records.push(
-      toPublishedRecord({
-        result: publishSummary.resultPayload,
+    try {
+      const captivateRuntimeStatus = await validateCaptivateRuntime(configPath);
+      const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
+      const podcastJob = createPodcastJobPayload({
+        jobId: podcastJobId,
+        reviewItemId,
         metadata,
         audioUrl,
-        destination: "podcast",
-        provider: podcastFeedConfig.provider || "Podcast",
-        targetLabel: publishSummary.routeId,
-        targetUrl: publishSummary.feedUrl,
+        preparedAudioPath: sharedPreparedAudioPath,
+      });
+      const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
+      await writeJson(podcastJobPath, podcastJob);
+      const publishSummary = await runPublishJob({
+        jobPath: podcastJobPath,
+        configPath,
+        live: Boolean(captivateRuntimeStatus.credentialsValidated),
+      });
+
+      records.push(
+        toPublishedRecord({
+          result: publishSummary.resultPayload,
+          metadata,
+          audioUrl,
+          destination: "podcast",
+          provider: podcastFeedConfig.provider || "Podcast",
+          targetLabel: publishSummary.routeId,
+          targetUrl: publishSummary.feedUrl,
+          reviewItemId,
+          routeId: publishSummary.routeId,
+          jobFilePath: path.relative(resolveFromRoot(), podcastJobPath).replaceAll("\\", "/"),
+          resultFilePath: path.relative(resolveFromRoot(), publishSummary.resultPath).replaceAll("\\", "/"),
+        }),
+      );
+    } catch (podcastError) {
+      console.error(`[Podcast] Captivate publish failed: ${podcastError.message}`);
+      // Push a failed record so the UI can show the error and allow retry
+      records.push({
+        id: `podcast-failed-${Date.now()}`,
         reviewItemId,
-        routeId: publishSummary.routeId,
-        jobFilePath: path.relative(resolveFromRoot(), podcastJobPath).replaceAll("\\", "/"),
-        resultFilePath: path.relative(resolveFromRoot(), publishSummary.resultPath).replaceAll("\\", "/"),
-      }),
-    );
+        destination: "podcast",
+        status: "failed",
+        title: metadata.title,
+        speaker: metadata.speaker,
+        album: metadata.album,
+        category: metadata.category,
+        year: metadata.year,
+        genre: metadata.genre,
+        audioUrl,
+        thumbnail: metadata.thumbnail,
+        provider: podcastFeedConfig.provider || "Podcast",
+        targetLabel: "",
+        targetUrl: "",
+        routeId: null,
+        jobFilePath: null,
+        resultFilePath: null,
+        archiveData: null,
+        errorMessage: podcastError.message,
+        createdAt: getTimestamp(),
+        publishedAt: null,
+      });
+    }
   }
 
   return records;
