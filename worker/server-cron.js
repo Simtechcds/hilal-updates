@@ -80,6 +80,10 @@ const buildMetadataFromItem = (item) => {
   // If no category from bullet prefix, detect from title/source
   if (!category) {
     const categoryPatterns = [
+      { pattern: /after\s*as[ar]r?/i, category: "After Asr" },
+      { pattern: /after\s*maghrib/i, category: "After Maghrib" },
+      { pattern: /haya+tus/i, category: "Hayatus Sahaba" },
+      { pattern: /saturday\s*morning|shubguzar[iy]e?\s+saturday/i, category: "Saturday Morning" },
       { pattern: /jumuah|jummah|jummuah/i, category: "Jumuah" },
       { pattern: /morning|fajr/i, category: "Morning" },
       { pattern: /special/i, category: "Special" },
@@ -87,7 +91,7 @@ const buildMetadataFromItem = (item) => {
       { pattern: /taraweeh/i, category: "Taraweeh" },
       { pattern: /nikah/i, category: "Nikah" },
       { pattern: /jalsa/i, category: "Jalsa" },
-      { pattern: /shubguzari/i, category: "Shubguzari" },
+      { pattern: /shubguzar[iy]e?/i, category: "Shubguzari" },
     ];
 
     for (const { pattern, category: cat } of categoryPatterns) {

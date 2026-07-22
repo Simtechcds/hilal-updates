@@ -11,6 +11,9 @@ import { extractSpeakerXtract, normalizeSpeakerName } from "@/lib/speaker-xtract
 const SPEAKER_PREFIXES = ["moulana", "mufti", "sheikh", "shaykh", "imam", "hafiz", "qari",
   "hajee", "haji", "bhai", "dr", "molana", "shaikh"];
 
+const CATEGORY_WORD_PATTERN =
+  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|shubguzri|shubguzarie|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|eid|after\s*as[ar]r?|after\s*maghrib|haya+tus|saturday)\b/i;
+
 /**
  * Parses a structured audio filename into clean metadata fields.
  *
@@ -37,21 +40,56 @@ export function parseAudioTitle(raw: string): {
   // Strip .mp3 extension
   let name = raw.replace(/\.mp3$/i, "").trim();
 
-  // Strip source prefix before "•" (e.g. "Fajr • ...")
+  // Capture programme prefix before "•" (e.g. "Morning • 16-July-2026") then strip it.
+  // Date-only MEGA filenames rely on this hint for category/thumbnail.
+  let sectionHint = "";
   const bulletIdx = name.indexOf("•");
   if (bulletIdx !== -1) {
+    sectionHint = name.slice(0, bulletIdx).trim();
     name = name.slice(bulletIdx + 1).trim();
   }
+
+  const resolveCategory = (...candidates: string[]) => {
+    for (const candidate of candidates) {
+      if (!candidate?.trim()) continue;
+      const inferred = inferCategory(candidate);
+      if (inferred !== "Miscellaneous") return inferred;
+    }
+    return inferCategory(sectionHint || name);
+  };
 
   // Split on hyphens into individual tokens
   const tokens = name.split("-").map((t) => t.trim()).filter(Boolean);
 
-  if (tokens.length < 4) {
-    // Too short to parse — return as-is
+  // Space-separated short titles: "14 July Special" / "14 July 2026 Special"
+  if (tokens.length === 1 && /\s/.test(name)) {
+    const spaced = name.split(/\s+/).filter(Boolean);
+    const yearFromSpaced = spaced.find((part) => /^20\d{2}$/.test(part));
+    const category = resolveCategory(name, sectionHint);
+    const cleanTitle =
+      category !== "Miscellaneous" && !CATEGORY_WORD_PATTERN.test(name)
+        ? `${name} - ${category}`
+        : name;
     return {
-      cleanTitle: tokens.join(" "),
+      cleanTitle,
       speaker: "",
-      category: inferCategory(name),
+      category,
+      year: yearFromSpaced ?? (name.match(/\b(20\d{2})\b/)?.[1]) ?? new Date().getFullYear().toString(),
+    };
+  }
+
+  if (tokens.length < 4) {
+    // Too short for full parse (often date-only: 16-July-2026) — keep section hint.
+    const category = resolveCategory(sectionHint, name);
+    const dateLabel = tokens.join(" ") || name;
+    const cleanTitle =
+      category !== "Miscellaneous" && !CATEGORY_WORD_PATTERN.test(dateLabel)
+        ? `${dateLabel} - ${category}`
+        : dateLabel;
+    return {
+      cleanTitle,
+      speaker: "",
+      category,
       year: (name.match(/\b(20\d{2})\b/)?.[1]) ?? new Date().getFullYear().toString(),
     };
   }
@@ -99,16 +137,24 @@ export function parseAudioTitle(raw: string): {
   // the hyphen-token join for titles that were already split correctly.
   const hyphenSpeaker = normalizeSpeakerName(speakerWords.join(" "));
   const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
-  const category = inferCategory(categoryRaw || name);
+  const category = resolveCategory(categoryRaw, sectionHint, name);
 
   // Build clean title: "DD Month YYYY - Category - Speaker"
-  const titleParts = [dateStr, categoryRaw, speaker].filter(Boolean);
+  const displayCategory =
+    categoryRaw || (category !== "Miscellaneous" ? category : sectionHint) || "";
+  const titleParts = [dateStr, displayCategory, speaker].filter(Boolean);
   const cleanTitle = titleParts.join(" - ");
 
   return { cleanTitle, speaker, category, year };
 }
 
+// Shubguzari sub-programmes must be matched before the generic parent category.
+// Captivate only has feeds for these four — bare "Shubguzari" is not publishable.
 const CATEGORY_MAP: Array<[RegExp, string]> = [
+  [/after\s*as[ar]r?|shubguzar[iy]e?\s+after\s*as[ar]r?/i, "After Asr"],
+  [/after\s*maghrib|shubguzar[iy]e?\s+after\s*maghrib/i, "After Maghrib"],
+  [/haya+tus\s*sahaba|shubguzar[iy]e?\s+haya/i, "Hayatus Sahaba"],
+  [/saturday\s*morning|shubguzar[iy]e?\s+saturday/i, "Saturday Morning"],
   [/jumuah|jummah|jummuah/i, "Jumuah"],
   [/morning/i, "Morning"],
   [/taraweeh/i, "Taraweeh"],
@@ -116,7 +162,7 @@ const CATEGORY_MAP: Array<[RegExp, string]> = [
   [/nikah/i, "Nikah"],
   [/jalsa/i, "Jalsa"],
   [/special/i, "Special"],
-  [/shubguzari/i, "Shubguzari"],
+  [/shubguzar[iy]e?/i, "Shubguzari"],
   [/eid/i, "Special"],
   [/laylatul/i, "Special"],
   [/fajr/i, "Morning"],

@@ -8,12 +8,26 @@ const CATEGORY_THUMBNAIL_MAP = {
   "nikah collection": "04iHilalNikah.webp",
   nikah: "04iHilalNikah.webp",
   shubguzari: "05iHilalShubguzari.webp",
+  shubguzri: "05iHilalShubguzari.webp",
   ramadaan: "06iHilalRamadaan.webp",
   ramadan: "06iHilalRamadaan.webp",
   taraweeh: "07iHilalTaraweeh.webp",
   "jalsa collection": "08iHilalJalsa.webp",
   jalsa: "08iHilalJalsa.webp",
   miscellaneous: "09iHilalMiscellaneous.webp",
+  // Shubguzari sub-programmes (must be checked before generic shubguzari via exact/longer keys)
+  "after asr": "11iHilalAfterAsr.webp",
+  "after asar": "11iHilalAfterAsr.webp",
+  "shubguzari after asar": "11iHilalAfterAsr.webp",
+  "shubguzari after asr": "11iHilalAfterAsr.webp",
+  "after maghrib": "12iHilalAfterMaghrib.webp",
+  "shubguzari after maghrib": "12iHilalAfterMaghrib.webp",
+  "hayatus sahaba": "13iHilalHayatus.webp",
+  "hayaatus sahaba": "13iHilalHayatus.webp",
+  "shubguzari hayaatus sahaba": "13iHilalHayatus.webp",
+  "shubguzari hayatus sahaba": "13iHilalHayatus.webp",
+  "saturday morning": "14iHilalSaturdayMorn.webp",
+  "shubguzari saturday": "14iHilalSaturdayMorn.webp",
 };
 
 export const resolveCategoryThumbnailPath = (value) => {
@@ -27,9 +41,12 @@ export const resolveCategoryThumbnailPath = (value) => {
     return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[normalized]}`;
   }
 
-  for (const [key, file] of Object.entries(CATEGORY_THUMBNAIL_MAP)) {
+  // Prefer longer keys first so "saturday morning" wins over "morning",
+  // and "after asr" / sub-programmes win over bare "shubguzari".
+  const keysByLength = Object.keys(CATEGORY_THUMBNAIL_MAP).sort((a, b) => b.length - a.length);
+  for (const key of keysByLength) {
     if (normalized.includes(key)) {
-      return `/audio/iHilal_webp/${file}`;
+      return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[key]}`;
     }
   }
 

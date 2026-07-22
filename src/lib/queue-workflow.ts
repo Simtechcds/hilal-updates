@@ -42,19 +42,42 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
   const registry = buildSpeakerRegistry();
   const speaker = resolveCanonicalSpeaker(rawSpeaker || undefined, registry) ?? rawSpeaker ?? "";
 
-  const validCategories = ["Jumuah", "Morning", "Shubguzari", "Special", "Jalsa", "Ramadaan", "Taraweeh"];
-  const sourceCategory = validCategories.find(c => item.source?.toLowerCase().includes(c.toLowerCase()));
-  const category = parsedCategory || sourceCategory || "";
+  const validCategories = [
+    "After Asr",
+    "After Maghrib",
+    "Hayatus Sahaba",
+    "Saturday Morning",
+    "Jumuah",
+    "Morning",
+    "Shubguzari",
+    "Special",
+    "Jalsa",
+    "Ramadaan",
+    "Taraweeh",
+    "Nikah",
+  ];
+  const sourceCategory = validCategories.find(
+    (c) =>
+      item.source?.toLowerCase().includes(c.toLowerCase()) ||
+      item.title?.toLowerCase().includes(c.toLowerCase()),
+  );
+  // Prefer a real programme category over Miscellaneous from date-only filenames.
+  // Sub-programmes (After Asr, etc.) from the title beat a generic MEGA "Shubguzari" section.
+  const category =
+    (parsedCategory && parsedCategory !== "Miscellaneous" ? parsedCategory : undefined) ||
+    sourceCategory ||
+    parsedCategory ||
+    "";
 
   return {
-    title: cleanTitle,
+    title: cleanTitle || item.title,
     speaker,
     category,
     album: category,
     year,
     genre: "Lecture",
     bitrate: DEFAULT_OUTPUT_BITRATE,
-    thumbnail: getCategoryThumbnail(category),
+    thumbnail: getCategoryThumbnail(category || sourceCategory || "miscellaneous"),
   };
 };
 

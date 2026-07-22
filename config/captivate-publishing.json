@@ -116,8 +116,8 @@
       "id": "shubguzari-after-asar",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-after-asr/",
       "match": {
-        "album": ["Shubguzari", "Shubguzari After Asar", "After Asr"],
-        "category": ["Shubguzari", "Shubguzari After Asar", "After Asr"]
+        "album": ["After Asr", "After Asar", "Shubguzari After Asar", "Shubguzari After Asr"],
+        "category": ["After Asr", "After Asar", "Shubguzari After Asar", "Shubguzari After Asr"]
       },
       "artwork": "/audio/iHilal_webp/11iHilalAfterAsr.webp"
     },
@@ -125,8 +125,8 @@
       "id": "shubguzari-after-maghrib",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-after/",
       "match": {
-        "album": ["Shubguzari After Maghrib", "After Maghrib"],
-        "category": ["Shubguzari After Maghrib", "After Maghrib"]
+        "album": ["After Maghrib", "Shubguzari After Maghrib"],
+        "category": ["After Maghrib", "Shubguzari After Maghrib"]
       },
       "artwork": "/audio/iHilal_webp/12iHilalAfterMaghrib.webp"
     },
@@ -134,8 +134,8 @@
       "id": "shubguzari-hayaatus-sahaba",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-hayaatus/",
       "match": {
-        "album": ["Shubguzari Hayaatus Sahaba", "Hayatus Sahaba"],
-        "category": ["Shubguzari Hayaatus Sahaba", "Hayatus Sahaba"]
+        "album": ["Hayatus Sahaba", "Hayaatus Sahaba", "Shubguzari Hayaatus Sahaba", "Shubguzari Hayatus Sahaba"],
+        "category": ["Hayatus Sahaba", "Hayaatus Sahaba", "Shubguzari Hayaatus Sahaba", "Shubguzari Hayatus Sahaba"]
       },
       "artwork": "/audio/iHilal_webp/13iHilalHayatus.webp"
     },
@@ -143,8 +143,8 @@
       "id": "shubguzari-saturday",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-saturday/",
       "match": {
-        "album": ["Shubguzari Saturday", "Saturday Morning"],
-        "category": ["Shubguzari Saturday", "Saturday Morning"]
+        "album": ["Saturday Morning", "Shubguzari Saturday", "Shubguzari Saturday Morning"],
+        "category": ["Saturday Morning", "Shubguzari Saturday", "Shubguzari Saturday Morning"]
       },
       "artwork": "/audio/iHilal_webp/14iHilalSaturdayMorn.webp"
     }

@@ -28,7 +28,7 @@ const applyCors = (req, res, next) => {
   }
 
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,HEAD,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Range");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Range");
 
   if (req.method === "OPTIONS") {
     res.status(204).end();

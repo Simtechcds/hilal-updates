@@ -36,13 +36,32 @@ export const canQueueScanItem = (
   return item.state === "duplicate" && RERUNABLE_PROVIDERS.has(provider);
 };
 
-export const createPendingAudioItem = (result: SourceScanSummary, item: SourceScanItem): AudioItem => ({
-  id: `${result.provider}:${item.id}`,
-  title: item.title,
-  source: result.sourceName,
-  duration: item.duration ?? "—",
-  size: item.size ?? "—",
-  detectedTime: item.recordedAt ? `Recorded ${item.recordedAt}` : `Scanned ${formatScanTimestamp(result.scannedAt)}`,
-  status: "pending",
-  audioUrl: item.audioUrl,
-});
+const CATEGORY_WORD_PATTERN =
+  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|shubguzri|shubguzarie|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|eid|after\s*as[ar]r?|after\s*maghrib|haya+tus|saturday)\b/i;
+
+/**
+ * Keep MEGA programme section on the queued item so metadata/thumbs resolve
+ * correctly when the filename is date-only (e.g. 16-July-2026.mp3).
+ */
+export const createPendingAudioItem = (result: SourceScanSummary, item: SourceScanItem): AudioItem => {
+  const section = item.section?.trim();
+  const source = section ? `${result.sourceName} · ${section}` : result.sourceName;
+
+  let title = item.title?.trim() || "Untitled audio";
+  if (section && !title.includes("•") && !CATEGORY_WORD_PATTERN.test(title)) {
+    title = `${section} • ${title}`;
+  }
+
+  return {
+    id: `${result.provider}:${item.id}`,
+    title,
+    source,
+    duration: item.duration ?? "—",
+    size: item.size ?? "—",
+    detectedTime: item.recordedAt
+      ? `Recorded ${item.recordedAt}`
+      : `Scanned ${formatScanTimestamp(result.scannedAt)}`,
+    status: "pending",
+    audioUrl: item.audioUrl,
+  };
+};

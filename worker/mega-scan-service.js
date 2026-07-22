@@ -99,7 +99,12 @@ const collectAudioFiles = (node, folderNames = []) => {
 
 const inferMegaSection = ({ folderNames, title }) => {
   const value = [...folderNames, title].join(" ").toLowerCase();
-  if (value.includes("morning")) return "Morning";
+  // Shubguzari sub-programmes first — Captivate routes by these, not the parent folder.
+  if (/after\s*as[ar]r?/.test(value)) return "After Asr";
+  if (/after\s*maghrib/.test(value)) return "After Maghrib";
+  if (/haya+tus/.test(value)) return "Hayatus Sahaba";
+  if (/saturday/.test(value) && /shubg|morning/.test(value)) return "Saturday Morning";
+  if (value.includes("morning") && !/shubg/.test(value)) return "Morning";
   if (/jumu|jumuah|jummuah/.test(value)) return "Jumuah";
   if (/shubg/.test(value)) return "Shubguzari";
   if (value.includes("special")) return "Special";

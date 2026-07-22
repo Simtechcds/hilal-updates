@@ -56,5 +56,9 @@ export const resolvePublishingRoute = ({ config, metadata }) => {
     };
   }
 
-  throw new Error(`No Captivate feed mapping found for album "${album}" and category "${category}".`);
+  throw new Error(
+    /^shubguzar/i.test(String(album || category || ""))
+      ? `Shubguzari must be tagged with a sub-programme before Captivate publish: After Asr, After Maghrib, Hayatus Sahaba, or Saturday Morning (got album "${album}" / category "${category}").`
+      : `No Captivate feed mapping found for album "${album}" and category "${category}".`,
+  );
 };

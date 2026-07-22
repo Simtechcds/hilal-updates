@@ -58,11 +58,15 @@ const CATEGORY_THUMBNAIL_MAP: Record<string, string> = {
   "miscellaneous": "09iHilalMiscellaneous.webp",
   // Shubguzari sub-categories
   "after asr": "11iHilalAfterAsr.webp",
+  "after asar": "11iHilalAfterAsr.webp",
   "shubguzari after asar": "11iHilalAfterAsr.webp",
+  "shubguzari after asr": "11iHilalAfterAsr.webp",
   "after maghrib": "12iHilalAfterMaghrib.webp",
   "shubguzari after maghrib": "12iHilalAfterMaghrib.webp",
   "hayatus sahaba": "13iHilalHayatus.webp",
+  "hayaatus sahaba": "13iHilalHayatus.webp",
   "shubguzari hayaatus sahaba": "13iHilalHayatus.webp",
+  "shubguzari hayatus sahaba": "13iHilalHayatus.webp",
   "saturday morning": "14iHilalSaturdayMorn.webp",
   "shubguzari saturday": "14iHilalSaturdayMorn.webp",
 };
@@ -77,10 +81,11 @@ export const getCategoryThumbnail = (value: string | undefined) => {
     return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[normalized]}`;
   }
   
-  // Partial match (check if any key is contained in the value)
-  for (const [key, file] of Object.entries(CATEGORY_THUMBNAIL_MAP)) {
+  // Prefer longer keys so "saturday morning" wins over "morning"
+  const keysByLength = Object.keys(CATEGORY_THUMBNAIL_MAP).sort((a, b) => b.length - a.length);
+  for (const key of keysByLength) {
     if (normalized.includes(key)) {
-      return `/audio/iHilal_webp/${file}`;
+      return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[key]}`;
     }
   }
   
