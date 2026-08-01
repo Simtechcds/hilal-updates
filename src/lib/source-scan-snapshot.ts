@@ -3,6 +3,7 @@ import { REVIEW_READY_PROVIDERS } from "@/components/dashboard/source-monitor/qu
 import type {
   ExistingAudioFeed,
   ExistingAudioScanResult,
+  PipelineAudioRef,
 } from "@/components/dashboard/source-monitor/types";
 import {
   buildExistingAudioReference,
@@ -44,8 +45,10 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
 const buildMatchedScanResults = (
   scanResults: SourceScanSummary[],
   existingAudioResults: ExistingAudioScanResult[],
+  pipelineItems: PipelineAudioRef[] = [],
+  queuedItemIds: Set<string> = new Set(),
 ): SourceScanSummary[] => {
-  const { matchRecords } = buildExistingAudioReference(existingAudioResults);
+  const { matchRecords } = buildExistingAudioReference(existingAudioResults, pipelineItems);
 
   // Deduplicate items across ALL scan results by normalized title.
   // The same file can appear from multiple MEGA locations (different node IDs
@@ -56,11 +59,14 @@ const buildMatchedScanResults = (
     ...result,
     items: result.items
       .map((item) => {
+        const queueId = `${result.provider}:${item.id}`;
         const matchOutcome = getExistingAudioMatch(item, matchRecords);
+        const inPipeline = queuedItemIds.has(queueId);
+        const matched = matchOutcome.matched || inPipeline;
         return {
           ...item,
-          state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
-          matchReason: matchOutcome.reason,
+          state: matched ? ("duplicate" as const) : ("new" as const),
+          matchReason: matchOutcome.reason ?? (inPipeline ? ("pipeline" as const) : undefined),
         };
       })
       .filter((item) => {
@@ -116,6 +122,7 @@ export const buildSourceScanSnapshot = ({
   isScanning = false,
   lastScanError = null,
   queuedItemIds = [],
+  pipelineItems = [],
 }: {
   scanResults: SourceScanSummary[];
   existingAudioResults: ExistingAudioScanResult[];
@@ -124,8 +131,15 @@ export const buildSourceScanSnapshot = ({
   isScanning?: boolean;
   lastScanError?: string | null;
   queuedItemIds?: string[];
+  pipelineItems?: PipelineAudioRef[];
 }): SourceScanSnapshot => {
-  const matchedScanResults = buildMatchedScanResults(scanResults, existingAudioResults);
+  const queuedSet = new Set(queuedItemIds.map(String));
+  const matchedScanResults = buildMatchedScanResults(
+    scanResults,
+    existingAudioResults,
+    pipelineItems,
+    queuedSet,
+  );
   const existingMatchCounts: Record<string, number> = {};
   let newSourceCount = 0;
 
@@ -136,7 +150,6 @@ export const buildSourceScanSnapshot = ({
     newSourceCount += newCount;
   });
 
-  const queuedSet = new Set(queuedItemIds.map(String));
   const { csvItemCount, rssItemCount, enabledRssFeedCount } = computeExistingAudioCounts(
     existingAudioResults,
     existingAudioFeeds,

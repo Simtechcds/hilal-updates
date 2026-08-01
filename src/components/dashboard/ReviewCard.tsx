@@ -47,6 +47,7 @@ interface ReviewCardProps {
     id: string | number,
     metadata: PendingMetadataDraft,
     audioUrl?: string,
+    options?: { keepInReview?: boolean },
   ) => Promise<boolean>;
   publishDestinations?: {
     cloudDriveEnabled: boolean;
@@ -376,7 +377,7 @@ export const ReviewCard = ({
   };
 
   const handleDownload = () => {
-    if (!preparedBlob) return;
+    if (!preparedBlob && !preparedKhataniBlob) return;
 
     const triggerDownload = (blob: Blob, filename: string) => {
       const url = URL.createObjectURL(blob);
@@ -389,41 +390,76 @@ export const ReviewCard = ({
       URL.revokeObjectURL(url);
     };
 
-    triggerDownload(preparedBlob, `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+    if (preparedBlob) {
+      triggerDownload(preparedBlob, `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+    }
 
     if (preparedKhataniBlob && khataniDraft) {
       setTimeout(() => {
         triggerDownload(preparedKhataniBlob, `${khataniDraft.title || "khatani"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
-      }, 500);
+      }, preparedBlob ? 500 : 0);
     }
 
     toast.success("Download Complete", {
-      description: khataniDraft && preparedKhataniBlob 
+      description: khataniDraft && preparedKhataniBlob && preparedBlob
         ? `Both audio files saved as MP3 with metadata.`
-        : `${draft.title} saved as MP3 with metadata and artwork.`,
+        : `${(preparedBlob ? draft.title : khataniDraft?.title) || "Audio"} saved as MP3 with metadata and artwork.`,
       duration: 5000,
     });
   };
 
   const handlePublish = async () => {
-    if (id === undefined || !onPublishPrepared || !preparedBlob) return;
+    if (id === undefined || !onPublishPrepared) return;
+
+    const willPublishHilal = Boolean(publishHilal && preparedBlob);
+    const willPublishKhatani = Boolean(khataniDraft && publishKhatani && preparedKhataniBlob);
+
+    if (!willPublishHilal && !willPublishKhatani) {
+      toast.error("Cannot publish", {
+        description: "Process at least one enabled feed (Hilal and/or Khatani) before publishing.",
+      });
+      return;
+    }
+
+    // Dual publish: keep card until both Dropbox + sheet writes finish.
+    const isDual = willPublishHilal && willPublishKhatani;
+    const keepInReview = isDual;
 
     setIsPublishing(true);
     try {
-      // Only publish enabled feeds — skip if the blob wasn't prepared for that feed
-      const hilalPromise = (publishHilal && preparedBlob)
-        ? onPublishPrepared(id, draft, audioUrl)
-        : Promise.resolve(true);
-      const khataniPromise = (khataniDraft && publishKhatani && preparedKhataniBlob)
-        ? onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl)
-        : Promise.resolve(true);
+      let hilalOk = true;
+      let khataniOk = true;
 
-      const [success, khataniSuccess] = await Promise.all([hilalPromise, khataniPromise]);
+      // Sequential so Dropbox + Sheets for each feed complete without racing the card away.
+      if (willPublishHilal) {
+        hilalOk =
+          (await onPublishPrepared(id, draft, audioUrl, { keepInReview })) !== false;
+      }
 
-      if (success !== false && khataniSuccess !== false) {
-        // The review item was already removed by usePublishAudio on success.
-        // This call is a belt-and-suspenders fallback — a no-op if already gone.
+      if (willPublishKhatani && khataniDraft) {
+        khataniOk =
+          (await onPublishPrepared(`${id}-khatani`, khataniDraft, audioUrl, {
+            keepInReview: false,
+          })) !== false;
+      }
+
+      if (hilalOk && khataniOk) {
         onReject?.(id as string);
+        if (isDual) {
+          toast.success("Dual publish complete", {
+            description: "iHilal and Khatani were both sent to Dropbox / Captivate and logged to the sheet.",
+            duration: 7000,
+          });
+        }
+      } else if (hilalOk || khataniOk) {
+        onReject?.(id as string);
+        toast.warning("Partial publish", {
+          description: [
+            hilalOk ? "iHilal OK" : "iHilal failed",
+            khataniOk ? "Khatani OK" : "Khatani failed",
+          ].join(" · "),
+          duration: 8000,
+        });
       }
     } finally {
       setIsPublishing(false);

@@ -77,7 +77,12 @@ export const usePublishAudio = ({
   );
 
   const handlePublishPrepared = useCallback(
-    async (id: number | string, metadata: PendingMetadataDraft, audioUrl?: string) => {
+    async (
+      id: number | string,
+      metadata: PendingMetadataDraft,
+      audioUrl?: string,
+      options?: { keepInReview?: boolean },
+    ) => {
       const reviewId = String(id);
 
       if (!publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
@@ -107,7 +112,7 @@ export const usePublishAudio = ({
       progressToast.updateFromEvent({
         step: "download",
         status: "active",
-        message: "Uploading prepared audio to enabled destinations…",
+        message: `Uploading ${badge} audio to Dropbox / Captivate…`,
         percent: 80,
       });
 
@@ -120,14 +125,15 @@ export const usePublishAudio = ({
           return updated;
         });
 
-        // Remove the review item immediately — use the base ID (strip -khatani suffix
-        // so both the hilal and khatani passes resolve to the same review card).
-        const baseReviewId = reviewId.endsWith("-khatani")
-          ? reviewId.slice(0, -"-khatani".length)
-          : reviewId;
-        setReviewItems((prev) =>
-          prev.filter((item) => String(item.id ?? item.title) !== baseReviewId),
-        );
+        // Dual publish: keep the card until both Hilal + Khatani finishes.
+        if (!options?.keepInReview) {
+          const baseReviewId = reviewId.endsWith("-khatani")
+            ? reviewId.slice(0, -"-khatani".length)
+            : reviewId;
+          setReviewItems((prev) =>
+            prev.filter((item) => String(item.id ?? item.title) !== baseReviewId),
+          );
+        }
 
         const destinations = [
           publishDestinations.cloudDriveEnabled ? "Dropbox" : null,
@@ -137,19 +143,19 @@ export const usePublishAudio = ({
         recordActivity({
           category: "publish",
           level: "success",
-          title: "Published successfully",
-          message: `${metadata.title} sent to ${destinations.join(" and ")}.`,
+          title: `${badge} published`,
+          message: `${metadata.title} (${badge}) sent to ${destinations.join(" and ")}.`,
         });
 
         progressToast.updateFromEvent({
           step: "download",
           status: "done",
-          message: `Sent to ${destinations.join(" and ")}.`,
+          message: `${badge}: sent to ${destinations.join(" and ")}.`,
           percent: 100,
         });
         progressToast.dismiss();
-        toast.success("Published Successfully", {
-          description: `${metadata.title} was published to ${destinations.join(" and ")}.`,
+        toast.success(`${badge} published`, {
+          description: `${metadata.title} → ${destinations.join(" and ")}.`,
           duration: 6000,
         });
         return true;
@@ -159,14 +165,14 @@ export const usePublishAudio = ({
         recordActivity({
           category: "publish",
           level: "error",
-          title: "Publish failed",
+          title: `${badge} publish failed`,
           message: `${metadata.title}: ${errorMsg}`,
           notify: true,
           notificationCategory: "system",
-          notificationTitle: "Publish failed",
+          notificationTitle: `${badge} publish failed`,
           notificationDescription: `${metadata.title}: ${errorMsg}`,
         });
-        toast.error("Publish Failed", {
+        toast.error(`${badge} publish failed`, {
           description: `${metadata.title}: ${errorMsg}`,
           duration: 8000,
         });

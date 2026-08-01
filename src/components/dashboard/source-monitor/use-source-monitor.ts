@@ -10,6 +10,7 @@ import { useSourceQueueSelection } from "./hooks/use-source-queue-selection";
 export function useSourceMonitor({
   onSendToReview,
   queuedItemIds = [],
+  pipelineItems = [],
   sourceView = "review",
   configuredScan,
   onScanSnapshotChange,
@@ -33,6 +34,7 @@ export function useSourceMonitor({
   const derivedData = useScanDerivedData({
     scanResults: configuredScan.scanResults,
     existingAudioResults: existingAudio.existingAudioResults,
+    pipelineItems,
     queuedItemIds,
     filters,
   });
@@ -57,6 +59,7 @@ export function useSourceMonitor({
       isScanning: configuredScan.isScanning,
       lastScanError: configuredScan.scanError,
       queuedItemIds,
+      pipelineItems,
     });
 
     onScanSnapshotChange(snapshot);
@@ -68,6 +71,7 @@ export function useSourceMonitor({
     existingAudio.existingAudioResults,
     existingAudio.existingAudioFeeds,
     onScanSnapshotChange,
+    pipelineItems,
     queuedItemIds,
   ]);
 

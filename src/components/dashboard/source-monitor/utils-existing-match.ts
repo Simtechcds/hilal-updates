@@ -3,6 +3,7 @@ import type {
   ExistingAudioMatchOutcome,
   ExistingAudioScanResult,
   ExistingMatchRecord,
+  PipelineAudioRef,
   SpeakerMatchProfile,
 } from "./types";
 import {
@@ -15,6 +16,30 @@ import {
   stripCategoryPrefix,
   stripProgrammePrefix,
 } from "./utils";
+
+const CATEGORY_HINT_PATTERN =
+  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr)\b/i;
+
+const extractCategoryHint = (...values: Array<string | undefined>) => {
+  for (const value of values) {
+    if (!value) continue;
+    const match = value.match(CATEGORY_HINT_PATTERN);
+    if (match) {
+      return normalizeCategoryForMatch(match[1]);
+    }
+  }
+  return "";
+};
+
+const normalizeAudioUrlForMatch = (value?: string) => {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname}`.toLowerCase().replace(/\/+$/, "");
+  } catch {
+    return value.trim().toLowerCase().replace(/\/+$/, "");
+  }
+};
 
 export const createSpeakerMatchProfile = (value?: string): SpeakerMatchProfile => {
   const normalized = normalizeSpeakerForMatch(value);
@@ -136,11 +161,44 @@ export const buildExistingMatchRecords = (results: ExistingAudioScanResult[]): E
         ),
         dateToken: normalizeDateForMatch(item.date) ?? normalizeDateForMatch(item.title),
         speakerToken: normalizeSpeakerForMatch(item.speaker ?? extractSpeakerFromText(topicOrTitle)),
-        categoryToken: normalizeCategoryForMatch(item.category),
+        categoryToken:
+          normalizeCategoryForMatch(item.category) || extractCategoryHint(item.category, item.title, item.topic),
         episodeId: item.episodeId ?? extractCaptivateEpisodeId(item.audioUrl),
+        audioUrl: normalizeAudioUrlForMatch(item.audioUrl) || undefined,
       };
     }),
   );
+
+/** Build match records from pending / review / published pipeline items. */
+export const buildPipelineMatchRecords = (items: PipelineAudioRef[]): ExistingMatchRecord[] =>
+  items
+    .filter((item) => Boolean(item.title?.trim() || item.audioUrl?.trim()))
+    .map((item) => {
+      const topicOrTitle = item.title;
+      return {
+        variants: buildMatchVariants(
+          item.title,
+          item.category ? `${item.category} ${topicOrTitle}` : undefined,
+          item.speaker ? `${item.speaker} ${topicOrTitle}` : undefined,
+          item.album ? `${item.album} ${topicOrTitle}` : undefined,
+          item.source,
+        ),
+        dateToken: normalizeDateForMatch(item.title),
+        speakerToken: normalizeSpeakerForMatch(
+          item.speaker ?? extractSpeakerFromText(topicOrTitle),
+        ),
+        categoryToken:
+          normalizeCategoryForMatch(item.category) ||
+          normalizeCategoryForMatch(item.album) ||
+          extractCategoryHint(item.category, item.album, item.source, item.title),
+        episodeId: extractCaptivateEpisodeId(item.audioUrl),
+        audioUrl: normalizeAudioUrlForMatch(item.audioUrl) || undefined,
+      };
+    });
+
+export const mergeMatchRecords = (
+  ...groups: ExistingMatchRecord[][]
+): ExistingMatchRecord[] => groups.flat().filter(Boolean);
 
 export const getLatestCsvExistingAudioDate = (results: ExistingAudioScanResult[]) =>
   results
@@ -150,8 +208,14 @@ export const getLatestCsvExistingAudioDate = (results: ExistingAudioScanResult[]
     .filter((value): value is string => Boolean(value))
     .sort((left, right) => right.localeCompare(left))[0];
 
-export const buildExistingAudioReference = (results: ExistingAudioScanResult[]) => ({
-  matchRecords: buildExistingMatchRecords(results),
+export const buildExistingAudioReference = (
+  results: ExistingAudioScanResult[],
+  pipelineItems: PipelineAudioRef[] = [],
+) => ({
+  matchRecords: mergeMatchRecords(
+    buildExistingMatchRecords(results),
+    buildPipelineMatchRecords(pipelineItems),
+  ),
   latestCsvDate: getLatestCsvExistingAudioDate(results),
 });
 
@@ -166,6 +230,16 @@ export const getExistingAudioMatch = (
 ): ExistingAudioMatchOutcome => {
   if (existingMatchRecords.length === 0) {
     return { matched: false };
+  }
+
+  const sourceAudioUrl = normalizeAudioUrlForMatch(item.audioUrl);
+  if (sourceAudioUrl) {
+    const urlMatch = existingMatchRecords.find(
+      (record) => record.audioUrl && record.audioUrl === sourceAudioUrl,
+    );
+    if (urlMatch) {
+      return { matched: true, reason: urlMatch.episodeId ? "episode-id" : "pipeline" };
+    }
   }
 
   const sourceEpisodeId = extractCaptivateEpisodeId(item.audioUrl);
@@ -185,7 +259,35 @@ export const getExistingAudioMatch = (
   const sourceSpeakerToken = normalizeSpeakerForMatch(
     extractSpeakerFromText(item.title) ?? extractSpeakerFromText(extractFileName(item.audioUrl)),
   );
-  const sourceCategoryToken = normalizeCategoryForMatch(item.section);
+  const sourceCategoryToken =
+    normalizeCategoryForMatch(item.section) ||
+    extractCategoryHint(item.section, item.title, extractFileName(item.audioUrl));
+
+  // Date + category alone is enough for programme folders (Morning/Special date-only MEGA names).
+  if (sourceDateToken && sourceCategoryToken) {
+    const dateCategoryMatch = existingMatchRecords.find(
+      (existingRecord) =>
+        existingRecord.dateToken === sourceDateToken &&
+        existingRecord.categoryToken &&
+        (sourceCategoryToken === existingRecord.categoryToken ||
+          sourceCategoryToken.includes(existingRecord.categoryToken) ||
+          existingRecord.categoryToken.includes(sourceCategoryToken)),
+    );
+    if (dateCategoryMatch) {
+      return { matched: true, reason: "date-category-name" };
+    }
+  }
+
+  // Date-only MEGA files with no category still match pipeline/CSV by same calendar day
+  // when the existing record also has no conflicting different category required.
+  if (sourceDateToken && !sourceCategoryToken) {
+    const sameDayRecords = existingMatchRecords.filter(
+      (record) => record.dateToken === sourceDateToken,
+    );
+    if (sameDayRecords.length === 1) {
+      return { matched: true, reason: "date-category-name" };
+    }
+  }
 
   if (sourceCandidates.length === 0) {
     return { matched: false };
@@ -193,10 +295,11 @@ export const getExistingAudioMatch = (
 
   for (const existingRecord of existingMatchRecords) {
     const hasVariantMatch = sourceCandidates.some((candidate) =>
-      existingRecord.variants.some((existingValue) =>
-        candidate === existingValue ||
-        (candidate.length >= 18 && candidate.includes(existingValue)) ||
-        (existingValue.length >= 18 && existingValue.includes(candidate)),
+      existingRecord.variants.some(
+        (existingValue) =>
+          candidate === existingValue ||
+          (candidate.length >= 12 && existingValue.length >= 12 && candidate.includes(existingValue)) ||
+          (existingValue.length >= 12 && candidate.length >= 12 && existingValue.includes(candidate)),
       ),
     );
 
@@ -213,11 +316,11 @@ export const getExistingAudioMatch = (
 
     const hasDateSpeakerMatch = Boolean(
       sourceSpeakerToken &&
-      sourceDateToken &&
-      existingRecord.speakerToken &&
-      existingRecord.dateToken &&
-      hasSpeakerIdentityMatch(sourceSpeakerToken, existingRecord.speakerToken) &&
-      sourceDateToken === existingRecord.dateToken,
+        sourceDateToken &&
+        existingRecord.speakerToken &&
+        existingRecord.dateToken &&
+        hasSpeakerIdentityMatch(sourceSpeakerToken, existingRecord.speakerToken) &&
+        sourceDateToken === existingRecord.dateToken,
     );
 
     if (hasDateSpeakerMatch) {
@@ -226,13 +329,13 @@ export const getExistingAudioMatch = (
 
     const hasDateCategoryMatch = Boolean(
       sourceDateToken &&
-      existingRecord.dateToken &&
-      sourceDateToken === existingRecord.dateToken &&
-      sourceCategoryToken &&
-      existingRecord.categoryToken &&
-      (sourceCategoryToken === existingRecord.categoryToken ||
-        sourceCategoryToken.includes(existingRecord.categoryToken) ||
-        existingRecord.categoryToken.includes(sourceCategoryToken)),
+        existingRecord.dateToken &&
+        sourceDateToken === existingRecord.dateToken &&
+        sourceCategoryToken &&
+        existingRecord.categoryToken &&
+        (sourceCategoryToken === existingRecord.categoryToken ||
+          sourceCategoryToken.includes(existingRecord.categoryToken) ||
+          existingRecord.categoryToken.includes(sourceCategoryToken)),
     );
 
     if (hasDateCategoryMatch) {

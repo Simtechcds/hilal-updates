@@ -53,6 +53,7 @@ export const sourceMatchReasonLabels: Record<NonNullable<SourceScanItem["matchRe
   "date-speaker": "matched by date + speaker",
   "date-category-name": "matched by date + title",
   name: "matched by title",
+  pipeline: "already in review / published",
 };
 
 export const sourceFilterTabs = [

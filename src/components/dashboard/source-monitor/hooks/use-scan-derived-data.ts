@@ -21,11 +21,12 @@ import {
 } from "../utils-existing-match";
 import { canQueueScanItem, REVIEW_READY_PROVIDERS } from "../queue-helpers";
 import type { SourceFilterState } from "./use-source-filter-state";
-import type { ExistingAudioScanResult } from "../types";
+import type { ExistingAudioScanResult, PipelineAudioRef } from "../types";
 
 type UseScanDerivedDataOptions = {
   scanResults: SourceScanSummary[];
   existingAudioResults: ExistingAudioScanResult[];
+  pipelineItems?: PipelineAudioRef[];
   queuedItemIds: string[];
   filters: SourceFilterState;
 };
@@ -33,6 +34,7 @@ type UseScanDerivedDataOptions = {
 export const useScanDerivedData = ({
   scanResults,
   existingAudioResults,
+  pipelineItems = [],
   queuedItemIds,
   filters,
 }: UseScanDerivedDataOptions) => {
@@ -53,27 +55,35 @@ export const useScanDerivedData = ({
   } = filters;
 
   const existingAudioReference = useMemo(
-    () => buildExistingAudioReference(existingAudioResults),
-    [existingAudioResults],
+    () => buildExistingAudioReference(existingAudioResults, pipelineItems),
+    [existingAudioResults, pipelineItems],
   );
   const existingMatchRecords = existingAudioReference.matchRecords;
   const existingCsvLatestDate = existingAudioReference.latestCsvDate;
+
+  const queuedPipelineItemIds = useMemo(
+    () => new Set(queuedItemIds.map((id) => String(id))),
+    [queuedItemIds],
+  );
 
   const matchedScanResults = useMemo(
     () =>
       scanResults.map((result) => ({
         ...result,
         items: result.items.map((item) => {
+          const queueId = `${result.provider}:${item.id}`;
           const matchOutcome = getExistingAudioMatch(item, existingMatchRecords);
+          const inPipeline = queuedPipelineItemIds.has(queueId);
+          const matched = matchOutcome.matched || inPipeline;
 
           return {
             ...item,
-            state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
-            matchReason: matchOutcome.reason,
+            state: matched ? ("duplicate" as const) : ("new" as const),
+            matchReason: matchOutcome.reason ?? (inPipeline ? ("pipeline" as const) : undefined),
           };
         }),
       })),
-    [existingMatchRecords, scanResults],
+    [existingMatchRecords, queuedPipelineItemIds, scanResults],
   );
 
   const liveMasjidAvailableDates = useMemo(() => {
@@ -121,10 +131,12 @@ export const useScanDerivedData = ({
     const megaResult = matchedScanResults.find((result) => result.provider === "mega-drive");
     const counts = new Map<string, number>();
 
-    megaResult?.items.forEach((item) => {
-      const section = getMegaSection(item);
-      counts.set(section, (counts.get(section) ?? 0) + 1);
-    });
+    megaResult?.items
+      .filter((item) => item.state === "new")
+      .forEach((item) => {
+        const section = getMegaSection(item);
+        counts.set(section, (counts.get(section) ?? 0) + 1);
+      });
 
     return new Map(
       [...counts.entries()].sort(([leftLabel], [rightLabel]) => {
@@ -139,30 +151,36 @@ export const useScanDerivedData = ({
     );
   }, [matchedScanResults]);
 
-  const displayScanResults = useMemo(
-    () =>
-      applySourceDisplayFilters(matchedScanResults, {
-        selectedMasjidSiteSection,
-        masjidSiteLookbackDays,
-        selectedMasjidSiteDate,
-        liveMasjidLookbackDays,
-        selectedLiveMasjidDate,
-        selectedMegaSection,
-        megaLookback,
-        mixlrLookback,
-      }),
-    [
-      liveMasjidLookbackDays,
-      matchedScanResults,
+  const displayScanResults = useMemo(() => {
+    const filtered = applySourceDisplayFilters(matchedScanResults, {
+      selectedMasjidSiteSection,
       masjidSiteLookbackDays,
+      selectedMasjidSiteDate,
+      liveMasjidLookbackDays,
+      selectedLiveMasjidDate,
+      selectedMegaSection,
       megaLookback,
       mixlrLookback,
-      selectedLiveMasjidDate,
-      selectedMasjidSiteDate,
-      selectedMasjidSiteSection,
-      selectedMegaSection,
-    ],
-  );
+    });
+
+    // New sources tab: only truly new items — hide Exists / already-in-review.
+    return filtered
+      .map((result) => ({
+        ...result,
+        items: result.items.filter((item) => item.state === "new"),
+      }))
+      .filter((result) => result.items.length > 0);
+  }, [
+    liveMasjidLookbackDays,
+    matchedScanResults,
+    masjidSiteLookbackDays,
+    megaLookback,
+    mixlrLookback,
+    selectedLiveMasjidDate,
+    selectedMasjidSiteDate,
+    selectedMasjidSiteSection,
+    selectedMegaSection,
+  ]);
 
   const visibleNewSources = useMemo(
     () =>
@@ -180,11 +198,6 @@ export const useScanDerivedData = ({
   const totalScanItems = useMemo(
     () => displayScanResults.reduce((total, result) => total + result.items.length, 0),
     [displayScanResults],
-  );
-
-  const queuedPipelineItemIds = useMemo(
-    () => new Set(queuedItemIds.map((id) => String(id))),
-    [queuedItemIds],
   );
 
   const reviewScanResults = useMemo(

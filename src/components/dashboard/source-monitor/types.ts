@@ -42,6 +42,17 @@ export type ExistingMatchRecord = {
   speakerToken?: string;
   categoryToken?: string;
   episodeId?: string;
+  audioUrl?: string;
+};
+
+/** Pending / review / published items used to suppress false "New" badges. */
+export type PipelineAudioRef = {
+  title: string;
+  speaker?: string;
+  category?: string;
+  album?: string;
+  audioUrl?: string;
+  source?: string;
 };
 
 export type ExistingAudioMatchOutcome = {
@@ -71,6 +82,8 @@ export type SourcePreviewItem = {
 export type SourceMonitorProps = {
   onSendToReview?: (items: import("@/types/dashboard").AudioItem[]) => void | Promise<void>;
   queuedItemIds?: string[];
+  /** Pending + review + published metadata for deep "already exists" matching. */
+  pipelineItems?: PipelineAudioRef[];
   sourceView?: "review" | "new" | "existing";
   configuredScan: ConfiguredSourceScanApi;
   onScanSnapshotChange?: (snapshot: SourceScanSnapshot) => void;

@@ -34,7 +34,12 @@ export interface MasjidSiteSourceConfig {
   pages: MasjidSitePageConfig[];
 }
 
-export type ExistingAudioMatchReason = "episode-id" | "date-speaker" | "date-category-name" | "name";
+export type ExistingAudioMatchReason =
+  | "episode-id"
+  | "date-speaker"
+  | "date-category-name"
+  | "name"
+  | "pipeline";
 
 export interface SourceScanItem {
   id: string;

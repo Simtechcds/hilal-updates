@@ -217,6 +217,31 @@ const Index = () => {
     [pendingItemIds, reviewItems, publishedItems],
   );
 
+  const pipelineAudioRefs = useMemo(
+    () => [
+      ...pendingItems.map((item) => ({
+        title: item.title,
+        source: item.source,
+        audioUrl: item.audioUrl,
+      })),
+      ...reviewItems.map((item) => ({
+        title: item.title,
+        speaker: item.artist,
+        category: item.category ?? item.album,
+        album: item.album,
+        audioUrl: item.audioUrl,
+      })),
+      ...publishedItems.map((item) => ({
+        title: item.title,
+        speaker: item.speaker,
+        category: item.category || item.album,
+        album: item.album,
+        audioUrl: item.audioUrl,
+      })),
+    ],
+    [pendingItems, publishedItems, reviewItems],
+  );
+
   const unreadNotifications = useMemo(
     () => notifications.filter((item) => item.unread).length,
     [notifications],
@@ -271,6 +296,7 @@ const Index = () => {
         isScanning: configuredScan.isScanning,
         lastScanError: configuredScan.scanError,
         queuedItemIds: queuedSourceItemIds,
+        pipelineItems: pipelineAudioRefs,
       }),
     );
   }, [
@@ -280,6 +306,7 @@ const Index = () => {
     configuredScan.isScanning,
     configuredScan.scanError,
     queuedSourceItemIds,
+    pipelineAudioRefs,
   ]);
 
   const queueSections = useMemo(() => {
@@ -432,6 +459,7 @@ const Index = () => {
                     configuredScan={configuredScan}
                     onSendToReview={handleSendToReviewFromSources}
                     queuedItemIds={queuedSourceItemIds}
+                    pipelineItems={pipelineAudioRefs}
                     sourceView={
                       activeTab === "sources-existing"
                         ? "existing"
