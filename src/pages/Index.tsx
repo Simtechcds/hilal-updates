@@ -1,4 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import masjidBackground from "@/assets/masjid-exterior.webp";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -28,6 +38,8 @@ import {
   type SourceScanSnapshot,
 } from "@/lib/source-scan-snapshot";
 import type { TabId } from "@/types/dashboard";
+import { cn } from "@/lib/utils";
+import type { PipelineAudioRef } from "@/components/dashboard/source-monitor/types";
 
 const SettingsContent = lazy(() =>
   import("@/components/dashboard/SettingsContent").then((module) => ({
@@ -66,10 +78,22 @@ const TabLoadingFallback = () => (
   </div>
 );
 
+const isSourcesTab = (tab: TabId) =>
+  tab === "sources" ||
+  tab === "sources-new" ||
+  tab === "sources-review" ||
+  tab === "sources-existing";
+
 const Index = () => {
-  const [activeTab, setActiveTab] = useState<TabId>("all");
+  // Dashboard first — "all" mounts every ReviewCard and feels much slower.
+  const [activeTab, setActiveTab] = useState<TabId>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);
+  const [sourcesMounted, setSourcesMounted] = useState(false);
+  const [publishedMounted, setPublishedMounted] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  const frozenSourcesPipelineRef = useRef<PipelineAudioRef[]>([]);
+  const frozenSourcesViewRef = useRef<"existing" | "new" | "review">("new");
   const reviewShortcutActionsRef = useRef<Map<string, ReviewCardShortcutActions>>(new Map());
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
   const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(readCachedSourceScanSnapshot);
@@ -166,8 +190,12 @@ const Index = () => {
     recordActivity,
   });
 
-  const handleNavigateToAllStages = useCallback(() => {
-    setActiveTab("all");
+  const handleTabChange = useCallback((tab: TabId) => {
+    startTransition(() => setActiveTab(tab));
+  }, []);
+
+  const handleNavigateAfterQueue = useCallback(() => {
+    startTransition(() => setActiveTab("review"));
   }, []);
 
   const { handleSendToReviewFromPending, handleSendToReviewFromSources } = useQueueHandlers({
@@ -179,7 +207,7 @@ const Index = () => {
     autoProcess: automationSettings.autoProcess,
     handleProcess,
     recordActivity,
-    onAfterQueueFromSources: handleNavigateToAllStages,
+    onAfterQueueFromSources: handleNavigateAfterQueue,
     // Feed new scan items so autoProcess can queue them after scan completes
     autoQueueItems: useMemo(
       () =>
@@ -241,6 +269,8 @@ const Index = () => {
     ],
     [pendingItems, publishedItems, reviewItems],
   );
+  // Defer heavy matching so tab switches stay responsive while counts catch up.
+  const deferredPipelineAudioRefs = useDeferredValue(pipelineAudioRefs);
 
   const unreadNotifications = useMemo(
     () => notifications.filter((item) => item.unread).length,
@@ -265,13 +295,10 @@ const Index = () => {
   );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
-  const showSources =
-    activeTab === "sources" ||
-    activeTab === "sources-new" ||
-    activeTab === "sources-review" ||
-    activeTab === "sources-existing";
-  const showPending = activeTab === "all" || activeTab === "pending";
-  const showReview = activeTab === "all" || activeTab === "review";
+  const showSources = isSourcesTab(activeTab);
+  // Full queue cards only on their own tabs — "all" used to mount every ReviewCard.
+  const showPending = activeTab === "pending";
+  const showReview = activeTab === "review";
   const showAutomation = activeTab === "automation";
   const showLogs = activeTab === "logs";
   const showNotifications = activeTab === "notifications";
@@ -281,6 +308,31 @@ const Index = () => {
   const showAutomationIndicator =
     activeTab === "pending" || activeTab === "review" || activeTab === "published";
   const pageTitle = activeTab === "all" ? "All Stages" : PAGE_TITLES[activeTab];
+
+  useEffect(() => {
+    if (showSources) setSourcesMounted(true);
+    if (showPublished) setPublishedMounted(true);
+    if (showSettings) setSettingsMounted(true);
+  }, [showSources, showPublished, showSettings]);
+
+  const sourcesView: "existing" | "new" | "review" =
+    activeTab === "sources-existing"
+      ? "existing"
+      : activeTab === "sources" || activeTab === "sources-new"
+        ? "new"
+        : "review";
+
+  if (showSources) {
+    frozenSourcesPipelineRef.current = deferredPipelineAudioRefs;
+    frozenSourcesViewRef.current = sourcesView;
+  }
+
+  const sourcesPipelineItems = showSources
+    ? deferredPipelineAudioRefs
+    : frozenSourcesPipelineRef.current;
+  const sourcesViewForMonitor = showSources
+    ? sourcesView
+    : frozenSourcesViewRef.current;
 
   useEffect(() => {
     if (showSources) {
@@ -296,7 +348,7 @@ const Index = () => {
         isScanning: configuredScan.isScanning,
         lastScanError: configuredScan.scanError,
         queuedItemIds: queuedSourceItemIds,
-        pipelineItems: pipelineAudioRefs,
+        pipelineItems: deferredPipelineAudioRefs,
       }),
     );
   }, [
@@ -306,7 +358,7 @@ const Index = () => {
     configuredScan.isScanning,
     configuredScan.scanError,
     queuedSourceItemIds,
-    pipelineAudioRefs,
+    deferredPipelineAudioRefs,
   ]);
 
   const queueSections = useMemo(() => {
@@ -383,7 +435,6 @@ const Index = () => {
           backgroundImage: `url(${masjidBackground})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
-          backgroundAttachment: "fixed",
         }}
       >
         <div className="absolute inset-0 bg-background/15" />
@@ -391,7 +442,7 @@ const Index = () => {
       {/* Sidebar */}
       <Sidebar
         activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab as TabId)}
+        onTabChange={(tab) => handleTabChange(tab as TabId)}
         counts={counts}
         sourceBadges={{
           reviewSources: scanSnapshot.reviewSourceCount,
@@ -411,8 +462,8 @@ const Index = () => {
             title={pageTitle}
             subtitle="Manage and process audio files for podcast distribution"
             notificationCount={unreadNotifications}
-            onNotificationsClick={() => setActiveTab("notifications")}
-            onNavigate={(tab) => setActiveTab(tab as TabId)}
+            onNotificationsClick={() => handleTabChange("notifications")}
+            onNavigate={(tab) => handleTabChange(tab as TabId)}
             systemStatus={backendStatus}
           />
 
@@ -436,7 +487,7 @@ const Index = () => {
                 enabledRssFeedCount={scanSnapshot.enabledRssFeedCount}
                 isScanning={configuredScan.isScanning}
                 showSources={activeTab === "dashboard"}
-                onTabChange={(tab) => setActiveTab(tab as TabId)}
+                onTabChange={(tab) => handleTabChange(tab as TabId)}
               />
             </div>
           )}
@@ -451,22 +502,17 @@ const Index = () => {
             </div>
           )}
 
-          {showSources && (
-            <div className="mb-6 md:mb-7">
+          {/* Keep SourceMonitor mounted after first visit so tab switches stay instant. */}
+          {sourcesMounted && (
+            <div className={cn("mb-6 md:mb-7", !showSources && "hidden")}>
               <ErrorBoundary>
                 <Suspense fallback={<TabLoadingFallback />}>
                   <SourceMonitor
                     configuredScan={configuredScan}
                     onSendToReview={handleSendToReviewFromSources}
                     queuedItemIds={queuedSourceItemIds}
-                    pipelineItems={pipelineAudioRefs}
-                    sourceView={
-                      activeTab === "sources-existing"
-                        ? "existing"
-                        : activeTab === "sources" || activeTab === "sources-new"
-                          ? "new"
-                          : "review"
-                    }
+                    pipelineItems={sourcesPipelineItems}
+                    sourceView={sourcesViewForMonitor}
                     onScanSnapshotChange={handleScanSnapshotChange}
                   />
                 </Suspense>
@@ -481,7 +527,7 @@ const Index = () => {
                 onChange={handleAutomationSettingsChange}
                 onScanNow={() => void triggerScanNow()}
                 onTogglePause={toggleScanPaused}
-                onOpenLogs={() => setActiveTab("logs")}
+                onOpenLogs={() => handleTabChange("logs")}
                 isScanning={configuredScan.isScanning}
                 scanPaused={scanPaused}
                 nextScanAt={nextScanAt}
@@ -499,8 +545,8 @@ const Index = () => {
             </div>
           )}
 
-          {showSettings && (
-            <div className="mb-6 md:mb-7">
+          {settingsMounted && (
+            <div className={cn("mb-6 md:mb-7", !showSettings && "hidden")}>
               <ErrorBoundary>
                 <Suspense fallback={<TabLoadingFallback />}>
                   <SettingsContent
@@ -512,8 +558,8 @@ const Index = () => {
             </div>
           )}
 
-          {showPublished && (
-            <div className="mb-6 md:mb-7">
+          {publishedMounted && (
+            <div className={cn("mb-6 md:mb-7", !showPublished && "hidden")}>
               <ErrorBoundary>
                 <Suspense fallback={<TabLoadingFallback />}>
                   <PublishedContent

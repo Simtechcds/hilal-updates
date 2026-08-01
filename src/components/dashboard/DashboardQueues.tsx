@@ -49,6 +49,10 @@ export const DashboardQueues = ({
   onBindShortcutActions,
   setReviewItems,
 }: DashboardQueuesProps) => {
+  if (!showPending && !showReview) {
+    return null;
+  }
+
   return (
     <div className="space-y-6">
       {activeTab === "pending" && pendingItems.length === 0 && (

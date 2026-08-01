@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { memo, useState, useRef, useEffect, useMemo } from "react";
 import {
   Cog,
   XCircle,
@@ -123,6 +123,26 @@ const HILAL_TO_KHATANI_CATEGORY: Record<string, string> = {
   "exclusive":        "Exclusive",
 };
 
+type KhataniJsonRow = { Category: string; Albums: string };
+
+/** Shared across ReviewCards so each card doesn't refetch the same JSON. */
+let khataniJsonPromise: Promise<KhataniJsonRow[]> | null = null;
+
+const loadKhataniJson = (): Promise<KhataniJsonRow[]> => {
+  if (!khataniJsonPromise) {
+    khataniJsonPromise = fetch("/audio/khatani_json.json")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load khatani_json (${res.status})`);
+        return res.json() as Promise<KhataniJsonRow[]>;
+      })
+      .catch((err) => {
+        khataniJsonPromise = null;
+        throw err;
+      });
+  }
+  return khataniJsonPromise;
+};
+
 /** Resolve the best Khatani category+album for a given iHilal category. */
 const resolveKhataniMatch = (
   data: Array<{ Category: string; Albums: string }>,
@@ -163,7 +183,7 @@ const resolveKhataniMatch = (
   return data[0] ?? null;
 };
 
-export const ReviewCard = ({
+export const ReviewCard = memo(function ReviewCard({
   title,
   artist,
   album,
@@ -224,9 +244,10 @@ export const ReviewCard = ({
     // re-triggers whenever any unrelated draft field changes).
     const { title: draftTitle, speaker: draftSpeaker, year: draftYear, genre: draftGenre, bitrate: draftBitrate } = draft;
 
-    fetch("/audio/khatani_json.json")
-      .then((res) => res.json())
+    let cancelled = false;
+    void loadKhataniJson()
       .then((data) => {
+        if (cancelled) return;
         const metaCat = String(draft.category || "").trim().toLowerCase();
         const metaAlb = String(draft.album || "").trim().toLowerCase();
         const match = resolveKhataniMatch(data, metaCat, metaAlb);
@@ -250,9 +271,14 @@ export const ReviewCard = ({
         }
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Failed to load khatani_json:", err);
         setKhataniDraft(null);
       });
+
+    return () => {
+      cancelled = true;
+    };
   // Only re-run when the fields that drive the category/album lookup change,
   // not on every keystroke in an unrelated field.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -732,4 +758,4 @@ export const ReviewCard = ({
       </div>
     </div>
   );
-};
+});
