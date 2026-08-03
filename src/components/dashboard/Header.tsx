@@ -105,7 +105,7 @@ export const Header = ({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-48 rounded-xl bg-popover border-border shadow-lg z-50"
+                className="z-[200] w-48 rounded-xl border-border bg-popover shadow-lg"
               >
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Quick access</DropdownMenuLabel>
                 <DropdownMenuSeparator />

@@ -10,8 +10,7 @@ import { grantAuth, isAuthed } from "@/lib/auth";
 import { useLoginHandoff } from "@/lib/login-handoff";
 
 const ACCESS_WORD = "updates";
-/** Green accent — readable on the dark waterfall backdrop */
-const LOAD_BAR = "#22C55E";
+/** Soft light accent for the login progress bar */
 const SHELL_GRADIENT = "linear-gradient(180deg, #0d2818 0%, #12331d 50%, #163d22 100%)";
 
 function easeOutCubic(t: number) {
@@ -116,20 +115,20 @@ export default function Login() {
     setBooting(true);
     setLoadPct(0);
 
-    const progress = animateProgress(0, 88, 650, setLoadPct, cancelRef.current);
-    await Promise.all([progress, waitMs(380, cancelRef.current)]);
+    const progress = animateProgress(0, 88, 420, setLoadPct, cancelRef.current);
+    await Promise.all([progress, waitMs(260, cancelRef.current)]);
     if (cancelRef.current.cancelled) return;
 
-    await animateProgress(88, 100, 200, setLoadPct, cancelRef.current);
+    await animateProgress(88, 100, 140, setLoadPct, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
-    // Soft exit, then cover + green bar wipe into Import
+    // Fade login away, light-green cover, then fade into Import.
     setExiting(true);
-    await waitMs(420, cancelRef.current);
+    await waitMs(260, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
     handoff.setPhase("cover");
-    await waitMs(120, cancelRef.current);
+    await waitMs(40, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
     grantAuth(remember);
@@ -199,13 +198,13 @@ export default function Login() {
         aria-valuenow={displayPct}
         aria-label="Loading workspace"
       >
-        <div className="h-[3px] w-full bg-black/25">
+        <div className="h-[3px] w-full bg-black/20">
           <div
             className="h-full origin-left"
             style={{
               width: `${loadPct}%`,
-              background: `linear-gradient(90deg, #86EFAC 0%, ${LOAD_BAR} 55%, #15803D 100%)`,
-              boxShadow: booting || loadPct > 0 ? `0 0 12px ${LOAD_BAR}` : "none",
+              background: "linear-gradient(90deg, #FDE68A 0%, #FACC15 45%, #EAB308 100%)",
+              boxShadow: booting || loadPct > 0 ? "0 0 14px rgba(234,179,8,0.55)" : "none",
               transition: booting ? "none" : "width 200ms ease-out",
             }}
           />
@@ -215,12 +214,14 @@ export default function Login() {
       {booting && (
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-end pb-10 pointer-events-none">
           <div
-            className="rounded-full px-4 py-1.5 text-[12px] font-semibold tracking-wide text-white tabular-nums"
+            className="rounded-full px-4 py-1.5 text-[12px] font-semibold tracking-wide tabular-nums"
             style={{
-              background: "#15803D",
-              boxShadow: "0 8px 24px rgba(21,128,61,0.35)",
+              background: "linear-gradient(180deg, #FACC15 0%, #EAB308 100%)",
+              color: "#422006",
+              border: "1px solid rgba(161,98,7,0.35)",
+              boxShadow: "0 8px 24px rgba(234,179,8,0.35)",
               opacity: exiting ? 0 : 1,
-              transition: "opacity 280ms ease-out",
+              transition: "opacity 220ms ease-out",
             }}
           >
             Opening workspace · {displayPct}%

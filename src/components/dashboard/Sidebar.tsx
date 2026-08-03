@@ -1,13 +1,15 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox, LogOut,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
+import { revokeAuth } from "@/lib/auth";
 
 interface SidebarProps {
   activeTab: string;
@@ -186,10 +188,17 @@ function SidebarContent({
   showCollapseButton?: boolean; onClose?: () => void;
   notificationCount?: number;
 }) {
+  const navigate = useNavigate();
   const go = (tabId: string) => { onTabChange(tabId); onClose?.(); };
   const reviewSourcesBadge = sourceBadges?.reviewSources ?? 0;
   const newSourcesBadge = sourceBadges?.newSources ?? 0;
   const existingSourcesBadge = sourceBadges?.existingSources ?? 0;
+
+  const handleLogout = () => {
+    revokeAuth();
+    onClose?.();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <>
@@ -269,6 +278,34 @@ function SidebarContent({
           <FooterButton id="help" label="Help" icon={HelpCircle}
             isActive={activeTab === "help"} onClick={() => go("help")} collapsed={collapsed} />
         </div>
+
+        {collapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                aria-label="Log out"
+                className="mt-1 w-full rounded-xl px-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Log out</TooltipContent>
+          </Tooltip>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            className="mt-1 w-full justify-start gap-2 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Log out</span>
+          </Button>
+        )}
+
         {showCollapseButton && onCollapsedChange && (
           <Button variant="ghost" size="sm"
             onClick={() => onCollapsedChange(!collapsed)}

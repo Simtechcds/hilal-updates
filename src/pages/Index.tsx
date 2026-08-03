@@ -28,6 +28,7 @@ import { useReviewKeyboardShortcuts, type ReviewCardShortcutActions } from "@/ho
 import { useConfiguredSourceScan } from "@/components/dashboard/source-monitor/hooks/use-configured-source-scan";
 import { useAppActivity } from "@/hooks/use-app-activity";
 import { isIssueNotification } from "@/lib/notifications";
+import { usePageEnterAnimation } from "@/hooks/use-page-enter-animation";
 import { useBackendStatus } from "@/hooks/use-backend-status";
 import {
   readCachedExistingAudioFeeds,
@@ -110,6 +111,7 @@ const Index = () => {
 
   // After login handoff, open Import; otherwise start on Dashboard.
   const [activeTab, setActiveTab] = useState<TabId>(loginLanding ?? "dashboard");
+  const [fromLoginEnter] = useState(() => Boolean(loginLanding));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);
   const [sourcesMounted, setSourcesMounted] = useState(false);
@@ -340,6 +342,7 @@ const Index = () => {
   const showAutomationIndicator =
     activeTab === "pending" || activeTab === "review" || activeTab === "published";
   const pageTitle = activeTab === "all" ? "All Stages" : PAGE_TITLES[activeTab];
+  const pageEnterRef = usePageEnterAnimation(activeTab, { skipInitial: fromLoginEnter });
 
   useEffect(() => {
     if (showSources) setSourcesMounted(true);
@@ -461,7 +464,7 @@ const Index = () => {
   }, [focusedReviewIndex, reviewItems, showReview]);
 
   return (
-    <div className="min-h-screen relative">
+    <div className={cn("min-h-screen relative", fromLoginEnter && "login-app-enter")}>
       {/* Background Image */}
       <div
         className="fixed inset-0 z-0"
@@ -501,6 +504,7 @@ const Index = () => {
             systemStatus={backendStatus}
           />
 
+          <div ref={pageEnterRef} className="page-transition-enter">
           {/* Dashboard view - automation + pipeline + sources */}
           {showDashboard && (
             <div className="mb-6 md:mb-8">
@@ -677,6 +681,7 @@ const Index = () => {
             setReviewItems={setReviewItems}
           />
           </ErrorBoundary>
+          </div>
         </div>
       </main>
     </div>

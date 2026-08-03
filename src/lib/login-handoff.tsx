@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-export type HandoffPhase = "idle" | "cover" | "wipe";
+export type HandoffPhase = "idle" | "cover" | "reveal";
 
 type LoginHandoffContextValue = {
   phase: HandoffPhase;
