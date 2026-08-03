@@ -6,10 +6,10 @@ export const getPendingEmptyStateDetail = (scanSnapshot: SourceScanSnapshot) => 
   }
 
   if (scanSnapshot.lastScanLabel) {
-    return `Last scan at ${scanSnapshot.lastScanLabel}. Send new recordings from Sources, or enable auto-process in Rules & triggers.`;
+    return `Last scan at ${scanSnapshot.lastScanLabel}. Send new recordings from Sources, or enable auto-scan in Rules & triggers.`;
   }
 
-  return "Run a scan and send audio to process, or enable auto-process in Rules & triggers.";
+  return "Run a scan and send audio to process, or enable auto-scan in Rules & triggers.";
 };
 
 export const getReviewEmptyStateDetail = (scanSnapshot: SourceScanSnapshot) => {

@@ -25,13 +25,13 @@ export const getAutomationIndicators = (settings: AutomationSettings): Automatio
   },
   {
     key: "autoProcess",
-    label: "Auto-Process",
+    label: "Auto-Scan",
     value: settings.autoProcess ? "On" : "Off",
     active: settings.autoProcess,
   },
   {
     key: "autoApprove",
-    label: "Auto-Approve",
+    label: "Auto-Process",
     value: settings.autoApprove ? "On" : "Off",
     active: settings.autoApprove,
   },

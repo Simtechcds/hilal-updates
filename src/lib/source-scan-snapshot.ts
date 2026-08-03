@@ -10,10 +10,12 @@ import {
   getExistingAudioMatch,
 } from "@/components/dashboard/source-monitor/utils-existing-match";
 import {
+  persistNewSourceItems,
   readCachedExistingAudioFeeds,
   readCachedExistingAudioResults,
   readCachedSourceScanMeta,
   readCachedSourceScanResults,
+  type CachedNewSourceItem,
 } from "@/lib/source-scan-cache";
 
 export type SourceScanSnapshot = {
@@ -167,6 +169,36 @@ export const buildSourceScanSnapshot = ({
     isScanning,
     lastScanError,
   };
+};
+
+/** Flatten matched "new" items that have a playable URL — saved for instant Import/New hydrate. */
+export const collectNewSourceItems = (
+  matchedScanResults: SourceScanSummary[],
+  scannedAt = new Date().toISOString(),
+): CachedNewSourceItem[] => {
+  const items: CachedNewSourceItem[] = [];
+  for (const result of matchedScanResults) {
+    for (const item of result.items) {
+      if (item.state !== "new" || !item.audioUrl) continue;
+      items.push({
+        id: item.id,
+        provider: result.provider,
+        title: item.title,
+        audioUrl: item.audioUrl,
+        section: item.section,
+        recordedAt: item.recordedAt,
+        size: item.size,
+        duration: item.duration,
+        scannedAt: result.scannedAt || scannedAt,
+      });
+    }
+  }
+  return items;
+};
+
+/** Persist the current new-files JSON so cold loads show the same processable list. */
+export const syncPersistedNewSourceItems = (matchedScanResults: SourceScanSummary[]) => {
+  persistNewSourceItems(collectNewSourceItems(matchedScanResults));
 };
 
 export const readCachedSourceScanSnapshot = (): SourceScanSnapshot => {

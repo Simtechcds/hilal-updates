@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER, SCAN_INTERVALS } from "@/lib/constants";
 import { BUTTON_STYLES } from "@/lib/button-styles";
 import type { AutomationSettings } from "@/lib/automation-settings";
-import { formatScanLabel, formatCountdownMs } from "@/lib/automation-ui";
+import { formatScanLabel, formatCountdownMs, isAutomationActive } from "@/lib/automation-ui";
 
 type AutomationControlsProps = {
   settings: AutomationSettings;
@@ -45,7 +45,9 @@ export const AutomationControls = ({
     return () => window.clearInterval(timer);
   }, [isScanDisabled, nextScanAt, scanPaused]);
 
-  const formatCountdown = (ms: number) => formatCountdownMs(ms);
+  const isAutoMode = isAutomationActive(settings);
+  const showCountdown = !isScanDisabled && !scanPaused && countdown !== null;
+  const showPaused = scanPaused && !isScanDisabled;
 
   return (
     <div className="glass-card">
@@ -54,20 +56,34 @@ export const AutomationControls = ({
           <Power className="h-4 w-4 text-primary" />
         </div>
         <h2 className="text-base sm:text-lg font-semibold text-foreground">Automation Controls</h2>
-        {!isScanDisabled && !scanPaused && countdown !== null && (
+        {showCountdown && (
           <div className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20">
             <Clock className="h-3.5 w-3.5 text-primary" />
             <span className="text-xs font-semibold text-primary">Next scan: {formatCountdownMs(countdown)}</span>
           </div>
         )}
-        {scanPaused && !isScanDisabled && (
+        {showPaused && (
           <div className="ml-auto px-3 py-1.5 rounded-full bg-amber-100 border border-amber-300/60">
             <span className="text-xs font-semibold text-amber-800">Scans paused</span>
           </div>
         )}
-        {isScanDisabled && (
-          <div className="ml-auto px-3 py-1.5 rounded-full bg-slate-100 border border-slate-300/60">
-            <span className="text-xs font-semibold text-slate-600">Manual mode</span>
+        {!showCountdown && !showPaused && (
+          <div
+            className={cn(
+              "ml-auto px-3 py-1.5 rounded-full border",
+              isAutoMode
+                ? "border-primary/25 bg-primary/10"
+                : "border-slate-300/60 bg-slate-100",
+            )}
+          >
+            <span
+              className={cn(
+                "text-xs font-semibold",
+                isAutoMode ? "text-primary" : "text-slate-600",
+              )}
+            >
+              {isAutoMode ? "Auto mode" : "Manual mode"}
+            </span>
           </div>
         )}
       </div>
@@ -76,7 +92,7 @@ export const AutomationControls = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-primary/5", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
-              <p className="text-sm font-medium text-foreground">Auto-Process</p>
+              <p className="text-sm font-medium text-foreground">Auto-Scan</p>
               <p className="text-xs text-muted-foreground truncate">Scan first, then move new items to Approve automatically</p>
             </div>
             <Switch
@@ -87,7 +103,7 @@ export const AutomationControls = ({
 
           <div className={cn("flex items-center justify-between p-3 sm:p-4 rounded-2xl bg-secondary/50", GLASS_BORDER)}>
             <div className="flex-1 min-w-0 mr-3">
-              <p className="text-sm font-medium text-foreground">Auto-Approve</p>
+              <p className="text-sm font-medium text-foreground">Auto-Process</p>
               <p className="text-xs text-muted-foreground truncate">Publish items in Approve without manual approval</p>
             </div>
             <Switch

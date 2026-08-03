@@ -36,7 +36,7 @@ const helpSections = [
       "Select New audio in Audio Sources and click Send to process to queue it immediately when metadata parses cleanly.",
       "Items with missing title, speaker, or category land in Tagging until you fix and send them to Approve.",
       "Approve is where admins confirm final title, speaker, album, bitrate, and release metadata before publishing.",
-      "Turn on Auto-approve in Automation to publish complete items without opening Approve.",
+      "Turn on Auto-process in Automation to publish complete items without opening Approve.",
     ],
   },
   {

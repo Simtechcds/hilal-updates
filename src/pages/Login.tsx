@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import masjidLogo from "@/assets/masjid-logo.jpg";
+import masjidLogo from "@/assets/hilal_app_logo_lg.webp";
 import waterfallVideo from "@/assets/waterfall-intro.webm";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -123,17 +123,17 @@ export default function Login() {
     await animateProgress(88, 100, 200, setLoadPct, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
-    // Slide login left first (visible), then cover + green bar wipe into the dashboard
+    // Soft exit, then cover + green bar wipe into Import
     setExiting(true);
-    await waitMs(320, cancelRef.current);
+    await waitMs(420, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
     handoff.setPhase("cover");
-    await waitMs(90, cancelRef.current);
+    await waitMs(120, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
     grantAuth(remember);
-    navigate("/", { replace: true });
+    navigate("/", { replace: true, state: { fromLogin: true, landingTab: "import" } });
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -237,13 +237,15 @@ export default function Login() {
           pointerEvents: booting ? "none" : "auto",
         }}
       >
-        <div className="text-center mb-8">
-          <img
-            src={masjidLogo}
-            alt="Masjid Al Hilal"
-            className="w-16 h-16 rounded-full mx-auto ring-2 ring-white/25 shadow-lg object-cover"
-          />
-          <h1 className="mt-4 text-[28px] font-semibold tracking-tight text-white">
+        <div className="mb-8 text-center">
+          <div className="mx-auto h-[5.25rem] w-[5.25rem]">
+            <img
+              src={masjidLogo}
+              alt="Masjid Al Hilal"
+              className="h-full w-full object-contain drop-shadow-[0_12px_28px_rgba(6,36,20,0.4)]"
+            />
+          </div>
+          <h1 className="mt-5 text-[28px] font-semibold tracking-tight text-white">
             Masjid Al Hilal
           </h1>
           <p className="mt-1.5 text-[14px] text-white/65">
@@ -253,23 +255,30 @@ export default function Login() {
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl p-6 md:p-7 border shadow-2xl"
+          className="rounded-3xl p-6 md:p-7 border backdrop-blur-3xl"
           style={{
-            background: "rgba(255,255,255,0.96)",
-            borderColor: "rgba(255,255,255,0.35)",
-            boxShadow: "0 24px 60px rgba(6,36,20,0.35)",
+            background:
+              "linear-gradient(165deg, rgba(255,255,255,0.88) 0%, rgba(248,252,249,0.78) 55%, rgba(255,255,255,0.72) 100%)",
+            borderColor: "rgba(0,0,0,0.85)",
+            boxShadow:
+              "0 28px 70px rgba(6,36,20,0.42), 0 0 0 1px rgba(255,255,255,0.35), inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(21,128,61,0.06)",
           }}
         >
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-primary mb-1">Workspace</div>
-          <h2 className="text-[18px] font-semibold text-foreground tracking-tight">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-green-700">
+            Workspace
+          </div>
+          <h2 className="text-[18px] font-semibold tracking-tight text-slate-900">
             Enter the Updates workspace
           </h2>
-          <p className="mt-1 text-[13px] text-muted-foreground leading-relaxed">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
             No password yet — just type &quot;updates&quot; below to continue.
           </p>
 
           <div className="mt-5 space-y-2">
-            <label htmlFor="login-access-word" className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <label
+              htmlFor="login-access-word"
+              className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500"
+            >
               Access word
             </label>
             <Input
@@ -283,23 +292,29 @@ export default function Login() {
               autoComplete="off"
               autoFocus
               disabled={booting}
-              className={`h-12 rounded-xl bg-muted/40 text-[14px] font-medium shadow-none focus-visible:ring-primary/30 ${
-                error ? "border-destructive focus-visible:ring-destructive/30" : "border-black/10"
+              className={`h-12 rounded-xl border bg-white/95 text-[14px] font-medium text-slate-900 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 focus-visible:ring-green-700/25 ${
+                error
+                  ? "border-destructive focus-visible:ring-destructive/30"
+                  : "border-slate-200/80 focus-visible:border-green-700/40"
               }`}
             />
-            {error && <p className="text-[12px] text-destructive">Type &quot;updates&quot; to continue.</p>}
+            {error && (
+              <p className="text-[12px] font-medium text-red-600">
+                Type &quot;updates&quot; to continue.
+              </p>
+            )}
           </div>
 
-          <label className="mt-4 flex items-start gap-2.5 text-[12.5px] leading-snug text-muted-foreground">
+          <label className="mt-4 flex items-start gap-2.5 text-[12.5px] leading-snug text-slate-700">
             <Checkbox
               checked={remember}
               onCheckedChange={(checked) => setRemember(checked === true)}
               disabled={booting}
-              className="mt-0.5"
+              className="mt-0.5 border-slate-300 data-[state=checked]:border-green-700 data-[state=checked]:bg-green-700"
             />
             <span>
               Save on this PC for faster login next time
-              <span className="block text-[11px] text-muted-foreground/70">
+              <span className="mt-0.5 block text-[11px] text-slate-500">
                 Unchecked, you&apos;ll need to sign in again after closing the browser.
               </span>
             </span>
@@ -307,11 +322,11 @@ export default function Login() {
 
           <Button
             type="submit"
-            className="w-full mt-6 h-11 rounded-full text-primary-foreground text-[14px] font-semibold shadow-md disabled:opacity-40 bg-primary hover:bg-primary/90"
+            className="mt-6 h-11 w-full rounded-full bg-green-700 text-[14px] font-semibold text-white shadow-[0_10px_28px_rgba(21,128,61,0.35)] hover:bg-green-800 disabled:opacity-40"
             disabled={!value || booting}
           >
             {booting ? `Loading ${displayPct}%` : "Continue"}
-            {!booting && <ArrowRight className="w-4 h-4 ml-2" />}
+            {!booting && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
         </form>
 

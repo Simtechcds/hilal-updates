@@ -36,11 +36,14 @@ import {
 import {
   buildSourceScanSnapshot,
   readCachedSourceScanSnapshot,
+  syncPersistedNewSourceItems,
   type SourceScanSnapshot,
 } from "@/lib/source-scan-snapshot";
+import { pruneNewSourceItems } from "@/lib/source-scan-cache";
 import type { TabId } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 import type { PipelineAudioRef } from "@/components/dashboard/source-monitor/types";
+import { useLocation } from "react-router-dom";
 
 const SettingsContent = lazy(() =>
   import("@/components/dashboard/SettingsContent").then((module) => ({
@@ -100,8 +103,13 @@ const isSourcesTab = (tab: TabId) =>
   tab === "sources-existing";
 
 const Index = () => {
-  // Dashboard first — "all" mounts every ReviewCard and feels much slower.
-  const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const location = useLocation();
+  const loginLanding = (location.state as { fromLogin?: boolean; landingTab?: TabId } | null)?.fromLogin
+    ? ((location.state as { landingTab?: TabId }).landingTab ?? "import")
+    : null;
+
+  // After login handoff, open Import; otherwise start on Dashboard.
+  const [activeTab, setActiveTab] = useState<TabId>(loginLanding ?? "dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);
   const [sourcesMounted, setSourcesMounted] = useState(false);
@@ -151,31 +159,9 @@ const Index = () => {
 
   const configuredScan = useConfiguredSourceScan({ onRegisterRunScan: registerRunScan });
 
-  // Keep scanSnapshot in sync with configuredScan results even when SourceMonitor
-  // is NOT yet mounted (e.g. user stays on Dashboard tab and never visits Sources).
-  // SourceMonitor's onScanSnapshotChange also calls setScanSnapshot — the two are
-  // additive and the last writer wins, which is fine since they produce the same value.
-  useEffect(() => {
-    const existingAudioResults = readCachedExistingAudioResults();
-    const existingAudioFeeds = readCachedExistingAudioFeeds();
-    const snapshot = buildSourceScanSnapshot({
-      scanResults: configuredScan.scanResults,
-      existingAudioResults,
-      existingAudioFeeds,
-      lastScanLabel: configuredScan.lastScanLabel,
-      isScanning: configuredScan.isScanning,
-      lastScanError: configuredScan.scanError,
-    });
-    setScanSnapshot(snapshot);
-  }, [
-    configuredScan.scanResults,
-    configuredScan.isScanning,
-    configuredScan.lastScanLabel,
-    configuredScan.scanError,
-  ]);
-
   const handleScanSnapshotChange = useCallback((snapshot: SourceScanSnapshot) => {
     setScanSnapshot(snapshot);
+    syncPersistedNewSourceItems(snapshot.scanResults);
   }, []);
 
 
@@ -380,25 +366,23 @@ const Index = () => {
     ? sourcesView
     : frozenSourcesViewRef.current;
 
+  // Keep scanSnapshot in sync with live scan + queue/pipeline matching so New and
+  // Import hide items as soon as they enter processing. Persist new-files JSON for
+  // same-time hydrate on the next site load.
   useEffect(() => {
-    if (showSources) {
-      return;
-    }
-
-    setScanSnapshot(
-      buildSourceScanSnapshot({
-        scanResults: configuredScan.scanResults,
-        existingAudioResults: readCachedExistingAudioResults(),
-        existingAudioFeeds: readCachedExistingAudioFeeds(),
-        lastScanLabel: configuredScan.lastScanLabel,
-        isScanning: configuredScan.isScanning,
-        lastScanError: configuredScan.scanError,
-        queuedItemIds: queuedSourceItemIds,
-        pipelineItems: deferredPipelineAudioRefs,
-      }),
-    );
+    const snapshot = buildSourceScanSnapshot({
+      scanResults: configuredScan.scanResults,
+      existingAudioResults: readCachedExistingAudioResults(),
+      existingAudioFeeds: readCachedExistingAudioFeeds(),
+      lastScanLabel: configuredScan.lastScanLabel,
+      isScanning: configuredScan.isScanning,
+      lastScanError: configuredScan.scanError,
+      queuedItemIds: queuedSourceItemIds,
+      pipelineItems: deferredPipelineAudioRefs,
+    });
+    setScanSnapshot(snapshot);
+    syncPersistedNewSourceItems(snapshot.scanResults);
   }, [
-    showSources,
     configuredScan.scanResults,
     configuredScan.lastScanLabel,
     configuredScan.isScanning,
@@ -406,6 +390,10 @@ const Index = () => {
     queuedSourceItemIds,
     deferredPipelineAudioRefs,
   ]);
+
+  useEffect(() => {
+    pruneNewSourceItems(queuedSourceItemIds);
+  }, [queuedSourceItemIds]);
 
   const queueSections = useMemo(() => {
     if (!showPending || pendingItems.length === 0) return [];

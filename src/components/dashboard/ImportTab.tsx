@@ -245,12 +245,13 @@ function InboxPanel({ files, importing, onImport, onDelete }: {
 
 // ─── Shared: Source Item Row ───────────────────────────────────────────────
 
-function SourceItemRow({ title, subtitle, category, importing, ready, onImport }: {
+function SourceItemRow({ title, subtitle, category, importing, ready, isNew, onImport }: {
   title: string;
   subtitle: string;
   category?: string;
   importing: boolean;
   ready: boolean;
+  isNew?: boolean;
   onImport: () => void;
 }) {
   return (
@@ -258,6 +259,11 @@ function SourceItemRow({ title, subtitle, category, importing, ready, onImport }
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[13px] font-medium truncate">{title}</span>
+          {isNew && (
+            <span className="rounded-full border border-success/30 bg-success/10 px-1.5 py-0.5 text-[9px] font-semibold text-success shrink-0">
+              New
+            </span>
+          )}
           {category && (
             <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{category}</span>
           )}
@@ -291,7 +297,11 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
   ];
   const [source, setSource] = useState<"mega" | "masjid-site">("mega");
   const active = sources.find((s) => s.id === source)!;
-  const items = active.result?.items ?? [];
+  // Always show the latest 10 recordings; New badge only for unprocessed (not in RSS/existing/queue).
+  const items = (active.result?.items ?? []).slice(0, 10);
+  const newCountBySource = Object.fromEntries(
+    sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
+  );
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
@@ -312,6 +322,9 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
             className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
               source === s.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {s.label}
+            {newCountBySource[s.id] > 0 ? (
+              <span className="ml-1 text-[10px] opacity-80">({newCountBySource[s.id]})</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -321,11 +334,11 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
           style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
           <Cloud className="w-5 h-5 text-muted-foreground" />
           <p className="text-[13px] font-semibold">No recordings found</p>
-          <p className="text-[11px] text-muted-foreground">Run a scan from Audio Sources to load latest recordings.</p>
+          <p className="text-[11px] text-muted-foreground">Run a scan to load the latest MEGA and Masjid Site files.</p>
         </div>
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
-          {items.slice(0, 10).map((item) => {
+          {items.map((item) => {
             const audioItem = scanItemToAudioItem(item, active.provider);
             return (
               <SourceItemRow key={item.id}
@@ -334,6 +347,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
                 category={item.section}
                 importing={importing === String(item.id)}
                 ready={isItemReady(audioItem)}
+                isNew={item.state === "new"}
                 onImport={() => onImport(audioItem)} />
             );
           })}
@@ -359,7 +373,11 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
   ];
   const [source, setSource] = useState<"livemasjid" | "mixlr">("livemasjid");
   const active = sources.find((s) => s.id === source)!;
-  const items = active.result?.items ?? [];
+  // Always show the latest 10; New badge only for unprocessed files.
+  const items = (active.result?.items ?? []).slice(0, 10);
+  const newCountBySource = Object.fromEntries(
+    sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
+  );
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
@@ -388,6 +406,9 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
             className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
               source === s.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {s.label}
+            {newCountBySource[s.id] > 0 ? (
+              <span className="ml-1 text-[10px] opacity-80">({newCountBySource[s.id]})</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -397,11 +418,11 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
           style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
           {source === "mixlr" ? <Radio className="w-5 h-5 text-muted-foreground" /> : <Building2 className="w-5 h-5 text-muted-foreground" />}
           <p className="text-[13px] font-semibold">No recordings found</p>
-          <p className="text-[11px] text-muted-foreground">Run a scan to load latest live recordings.</p>
+          <p className="text-[11px] text-muted-foreground">Run a scan to load the latest Live Masjid and Mixlr files.</p>
         </div>
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
-          {items.slice(0, 10).map((item) => {
+          {items.map((item) => {
             const audioItem = scanItemToAudioItem(item, active.provider);
             return (
               <SourceItemRow key={item.id}
@@ -410,6 +431,7 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
                 category={item.section}
                 importing={importing === String(item.id)}
                 ready={isItemReady(audioItem)}
+                isNew={item.state === "new"}
                 onImport={() => onImport(audioItem)} />
             );
           })}

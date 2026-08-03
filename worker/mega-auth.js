@@ -18,12 +18,29 @@ export const getAuthenticatedStorage = async () => {
   if (_session) return _session;
 
   if (!_sessionPromise) {
-    _sessionPromise = new Storage({
+    const storageInstance = new Storage({
       email: config.email,
       password: config.password,
-    }).ready
+    });
+
+    // Suppress uncaught EventEmitter errors from background MEGA network drops/timeouts
+    storageInstance.on("error", (err) => {
+      console.warn("[MEGA] Background storage network glitch:", err?.message || err);
+    });
+    if (storageInstance.api) {
+      storageInstance.api.on("error", (err) => {
+        console.warn("[MEGA] Background API network glitch:", err?.message || err);
+      });
+    }
+
+    _sessionPromise = storageInstance.ready
       .then((storage) => {
         _session = storage;
+        if (storage.api) {
+          storage.api.on("error", (err) => {
+            console.warn("[MEGA] Background API network glitch:", err?.message || err);
+          });
+        }
         console.log(`[MEGA] Authenticated session opened for ${config.email}`);
         return storage;
       })
@@ -36,3 +53,4 @@ export const getAuthenticatedStorage = async () => {
 
   return _sessionPromise;
 };
+
