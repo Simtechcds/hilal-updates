@@ -11,11 +11,7 @@ export const resolveSourceTab = (sourceView: SourceMonitorProps["sourceView"]) =
     return "existing";
   }
 
-  if (sourceView === "new") {
-    return "new";
-  }
-
-  return "review";
+  return "new";
 };
 
 export const canQueueScanItem = (
