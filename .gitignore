@@ -47,6 +47,3 @@ data/publish-results/*
 # Vite bundled config cache
 vite.config.ts.timestamp*
 
-# Subproject / local reference repo
-mip-updates/
-
