@@ -137,7 +137,17 @@ export function parseAudioTitle(raw: string): {
   // the hyphen-token join for titles that were already split correctly.
   const hyphenSpeaker = normalizeSpeakerName(speakerWords.join(" "));
   const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
-  const category = resolveCategory(categoryRaw, sectionHint, name);
+  let category = resolveCategory(categoryRaw, sectionHint, name);
+
+  // Saturday Morning Rule: Saturday morning recordings default to "Saturday Morning"
+  // (Shubguzari Fajr Program) when date is a Saturday or title contains "saturday".
+  const parsedDateObj = new Date(dateStr);
+  const isSaturday = !Number.isNaN(parsedDateObj.getTime()) && parsedDateObj.getDay() === 6;
+  const hasSaturdayText = /\bsaturday\b/i.test(raw);
+
+  if ((isSaturday || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
+    category = "Saturday Morning";
+  }
 
   // Build clean title: "DD Month YYYY - Category - Speaker"
   const displayCategory =

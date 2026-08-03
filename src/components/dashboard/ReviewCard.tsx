@@ -8,6 +8,7 @@ import {
   Edit3,
   Download,
   CheckCircle,
+  Repeat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -590,6 +591,32 @@ export const ReviewCard = memo(function ReviewCard({
                 {draft.speaker && `${draft.speaker} · `}{duration}
               </p>
             </div>
+            {(draft.category === "Saturday Morning" || draft.category === "Morning" || /saturday/i.test(title || "")) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextCat = draft.category === "Saturday Morning" ? "Morning" : "Saturday Morning";
+                  const nextThumb = getCategoryThumbnail(nextCat);
+                  const nextDraft = {
+                    ...draft,
+                    category: nextCat,
+                    album: nextCat,
+                    thumbnail: nextThumb,
+                  };
+                  setDraft(nextDraft);
+                  setSavedDraft(nextDraft);
+                  onMetadataChange?.(id as string, nextDraft);
+                  toast.success(`Switched program to ${nextCat === "Saturday Morning" ? "Saturday Morning (Shubguzari Fajr)" : "Normal Morning Program"}`);
+                }}
+                className="shrink-0 inline-flex items-center gap-1 rounded-full border border-purple-600/40 bg-purple-600/15 px-2.5 py-1 text-xs font-semibold text-purple-900 hover:bg-purple-600/25 transition-all shadow-xs"
+                title="Click to toggle between Saturday Morning (Shubguzari Fajr) and Normal Morning Program"
+              >
+                <Repeat className="h-3 w-3 text-purple-700" />
+                {draft.category === "Saturday Morning"
+                  ? "⇄ Switch to Normal Morning"
+                  : "⇄ Switch to Shubguzari Saturday"}
+              </button>
+            )}
             {isKhatani && (
               <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-purple-500/15 border border-purple-500/30 px-2 py-0.5 text-[9px] font-bold text-purple-400">
                 <span className="w-1 h-1 rounded-full bg-purple-400" />

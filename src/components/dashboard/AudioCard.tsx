@@ -1,4 +1,4 @@
-import { AlertTriangle, Edit3, Music, Trash2 } from "lucide-react";
+import { AlertTriangle, Edit3, Music, Repeat, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -198,6 +198,23 @@ export const AudioCard = ({
                   {source ? ` · ${source}` : ""}
                 </p>
               </div>
+              {(draft.category === "Saturday Morning" || draft.category === "Morning" || /saturday/i.test(title || source || "")) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextCat = draft.category === "Saturday Morning" ? "Morning" : "Saturday Morning";
+                    handleQuickSetCategory(nextCat);
+                    toast.success(`Switched program to ${nextCat === "Saturday Morning" ? "Saturday Morning (Shubguzari Fajr)" : "Normal Morning Program"}`);
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-full border border-purple-600/40 bg-purple-600/15 px-2.5 py-1 text-xs font-semibold text-purple-900 hover:bg-purple-600/25 transition-all shadow-xs"
+                  title="Click to toggle between Saturday Morning (Shubguzari Fajr) and Normal Morning Program"
+                >
+                  <Repeat className="h-3 w-3 text-purple-700" />
+                  {draft.category === "Saturday Morning"
+                    ? "⇄ Switch to Normal Morning"
+                    : "⇄ Switch to Shubguzari Saturday"}
+                </button>
+              )}
               <StatusBadge status="pending" className="shrink-0" />
             </div>
 

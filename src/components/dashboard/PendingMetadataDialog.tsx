@@ -347,7 +347,44 @@ export const MetadataEditForm = ({
           />
         </div>
 
-        {otherFields.map((field) => (
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Category
+          </label>
+          <select
+            value={draft.category ?? ""}
+            onChange={(e) => onChange(updatePendingMetadata(draft, "category", e.target.value))}
+            className="h-8 w-full rounded-lg border border-border/50 bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            {[
+              "Saturday Morning",
+              "Morning",
+              "After Asr",
+              "After Maghrib",
+              "Hayatus Sahaba",
+              "Jumuah",
+              "Shubguzari",
+              "Special",
+              "Nikah",
+              "Ramadaan",
+              "Taraweeh",
+              "Jalsa",
+              "Miscellaneous",
+            ].map((cat) => (
+              <option key={cat} value={cat}>
+                {cat} {cat === "Saturday Morning" ? "(Shubguzari Fajr)" : cat === "Morning" ? "(Normal Morning)" : ""}
+              </option>
+            ))}
+            {draft.category && ![
+              "Saturday Morning", "Morning", "After Asr", "After Maghrib", "Hayatus Sahaba",
+              "Jumuah", "Shubguzari", "Special", "Nikah", "Ramadaan", "Taraweeh", "Jalsa", "Miscellaneous"
+            ].includes(draft.category) && (
+              <option value={draft.category}>{draft.category} (Custom)</option>
+            )}
+          </select>
+        </div>
+
+        {otherFields.filter((f) => f.key !== "category").map((field) => (
           <div key={field.key}>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               {field.label}
