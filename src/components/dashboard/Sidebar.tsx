@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox,
 } from "lucide-react";
 import masjidLogo from "@/assets/masjid-logo.jpg";
 import { cn } from "@/lib/utils";
@@ -219,6 +219,8 @@ function SidebarContent({
         {/* Dashboard — always first */}
         <NavItem id="dashboard" label="Dashboard" icon={LayoutDashboard}
           isActive={isTabActive(activeTab, "dashboard")} onClick={() => go("dashboard")} collapsed={collapsed} />
+        <NavItem id="import" label="Import" icon={Inbox}
+          isActive={isTabActive(activeTab, "import")} onClick={() => go("import")} collapsed={collapsed} />
 
         {/* Audio Sources */}
         {!collapsed && <SectionLabel>Audio Sources</SectionLabel>}

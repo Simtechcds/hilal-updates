@@ -1,0 +1,468 @@
+import { useState, useRef, useCallback } from "react";
+import {
+  Upload, Inbox, Radio, Building2, RefreshCw,
+  Loader2, CheckCircle2, FolderOpen, Link2, AlertCircle, Cloud,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { GLASS_BORDER } from "@/lib/constants";
+import { toast } from "@/components/ui/sonner";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import type { AudioItem } from "@/types/dashboard";
+import {
+  buildMetadataFromAudioItem,
+  isMetadataComplete,
+  reviewMetadataFromDraft,
+} from "@/lib/queue-workflow";
+import { parseAudioTitle } from "@/lib/audio-utils";
+
+
+// ─── Types ─────────────────────────────────────────────────────────────────
+
+interface ImportTabProps {
+  scanResults: SourceScanSummary[];
+  isScanning: boolean;
+  onRunScan: () => Promise<void>;
+  onImport: (items: AudioItem[]) => Promise<void>;
+}
+
+interface InboxFile {
+  id: string;
+  name: string;
+  size: number;
+  audioUrl?: string;
+}
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+const formatFileSize = (bytes: number) => {
+  if (bytes <= 0) return "URL source";
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+};
+
+const titleFromFilename = (name: string) =>
+  name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+
+const scanItemToAudioItem = (
+  item: { id: string; title?: string; audioUrl?: string; size?: string; duration?: string; recordedAt?: string; section?: string },
+  provider: string,
+): AudioItem => ({
+  id: item.id,
+  title: item.title ?? "",
+  source: provider,
+  duration: item.duration ?? "",
+  size: item.size ?? "",
+  detectedTime: item.recordedAt ?? new Date().toISOString(),
+  status: "pending" as const,
+  audioUrl: item.audioUrl,
+});
+
+const isItemReady = (item: AudioItem): boolean => {
+  const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+  return isMetadataComplete(draft);
+};
+
+// ─── Panel: Local / URL ────────────────────────────────────────────────────
+
+function LocalPanel({ onAddToInbox }: { onAddToInbox: (f: InboxFile) => void }) {
+  const [tab, setTab] = useState<"drop" | "url">("drop");
+  const [dropState, setDropState] = useState<"idle" | "over" | "ready">("idle");
+  const [stagedFile, setStagedFile] = useState<File | null>(null);
+  const [urlInput, setUrlInput] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const stageFile = (file: File | undefined | null) => {
+    if (!file) return;
+    const ok = file.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|mpeg|aac|flac)$/i.test(file.name);
+    if (!ok) { toast.error("Please choose an audio file (MP3, WAV, M4A…)"); return; }
+    setStagedFile(file);
+    setDropState("ready");
+  };
+
+  const addFileToInbox = () => {
+    if (!stagedFile) return;
+    setUploading(true);
+    const audioUrl = URL.createObjectURL(stagedFile);
+    setTimeout(() => {
+      onAddToInbox({ id: `local-${Date.now()}`, name: stagedFile.name, size: stagedFile.size, audioUrl });
+      setStagedFile(null);
+      setDropState("idle");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setUploading(false);
+      toast.success(`Added to inbox: ${stagedFile.name}`);
+    }, 200);
+  };
+
+  const addUrlToInbox = () => {
+    const url = urlInput.trim();
+    if (!url) { toast.warning("Paste a direct audio URL first"); return; }
+    try { new URL(url); } catch { toast.error("That doesn't look like a valid URL"); return; }
+    const name = (() => {
+      try { const u = new URL(url); return u.pathname.split("/").filter(Boolean).pop() || "audio.mp3"; }
+      catch { return "audio.mp3"; }
+    })();
+    onAddToInbox({ id: `url-${Date.now()}`, name, size: 0, audioUrl: url });
+    setUrlInput("");
+    toast.success(`Added to inbox: ${name}`);
+  };
+
+  return (
+    <div className={cn("glass-card p-5 flex flex-col", GLASS_BORDER)}>
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-green-600">
+          <Upload className="w-4 h-4 text-white" />
+        </div>
+        <div>
+          <p className="font-semibold text-[15px]">Local / URL</p>
+          <p className="text-[12px] text-muted-foreground">Drop a file or paste a direct link</p>
+        </div>
+      </div>
+
+      <div className="flex gap-1 bg-muted/50 rounded-lg p-1 max-w-fit mb-3">
+        {([{ id: "drop" as const, label: "Drop File", Icon: Upload }, { id: "url" as const, label: "Paste URL", Icon: Link2 }]).map((t) => (
+          <button key={t.id} type="button" onClick={() => setTab(t.id)}
+            className={cn("px-3 h-8 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 transition-all",
+              tab === t.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            <t.Icon className="w-3.5 h-3.5" />{t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "drop" ? (
+        <>
+          <div onDragOver={(e) => { e.preventDefault(); setDropState("over"); }}
+            onDragLeave={() => setDropState(stagedFile ? "ready" : "idle")}
+            onDrop={(e) => { e.preventDefault(); stageFile(e.dataTransfer.files?.[0]); }}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-6 text-center transition-all cursor-pointer flex-1"
+            style={{ borderColor: dropState === "over" ? "hsl(var(--primary))" : "hsl(var(--border))", background: dropState === "over" ? "hsl(var(--primary)/0.04)" : "hsl(var(--muted)/0.3)" }}
+            onClick={() => !stagedFile && fileInputRef.current?.click()}>
+            {stagedFile ? (
+              <>
+                <CheckCircle2 className="w-5 h-5 text-green-600" />
+                <div className="text-[12px] font-semibold px-2 break-all">{stagedFile.name}</div>
+                <div className="text-[10px] text-muted-foreground">{formatFileSize(stagedFile.size)} · ready for inbox</div>
+              </>
+            ) : (
+              <>
+                <div className="text-[13px] font-semibold">Drag &amp; drop audio here</div>
+                <div className="text-[11px] text-muted-foreground mt-1">.mp3 · .wav · .m4a · .ogg · .mpeg</div>
+              </>
+            )}
+          </div>
+          <input ref={fileInputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.mpeg,.aac,.flac" className="hidden"
+            onChange={(e) => { stageFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => fileInputRef.current?.click()}
+              className="flex-1 h-9 rounded-full border border-border/60 bg-muted/60 text-[12px] font-medium flex items-center justify-center gap-1.5 hover:bg-muted transition-all">
+              <FolderOpen className="w-3.5 h-3.5" />Browse
+            </button>
+            <button type="button" disabled={!stagedFile || uploading} onClick={addFileToInbox}
+              className="flex-1 h-9 rounded-full text-[12px] font-medium flex items-center justify-center gap-1.5 text-white disabled:opacity-50 transition-all"
+              style={{ background: stagedFile ? "hsl(var(--primary))" : "#9ca3af" }}>
+              {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Inbox className="w-3.5 h-3.5" />}
+              {uploading ? "Saving…" : "Add to Inbox"}
+            </button>
+          </div>
+          <div className="mt-3 text-[11px] text-muted-foreground space-y-0.5">
+            <p className="font-medium">Supported: MP3, WAV, M4A, OGG, MPEG</p>
+            <p>Files are staged to Inbox until you Import.</p>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <input type="url" value={urlInput} onChange={(e) => setUrlInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addUrlToInbox()}
+            placeholder="https://example.com/file.mp3"
+            className="w-full h-10 rounded-lg border border-border/60 bg-muted/40 px-3 text-[13px] outline-none focus:ring-2 focus:ring-primary/30" />
+          <button type="button" onClick={addUrlToInbox}
+            className="w-full h-10 rounded-full text-[12px] font-medium text-white flex items-center justify-center gap-1.5 transition-all"
+            style={{ background: "hsl(var(--primary))" }}>
+            <Inbox className="w-3.5 h-3.5" />Add to Inbox
+          </button>
+          <p className="text-[11px] text-muted-foreground">Paste a direct MP3/audio URL — saves to Inbox.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Panel: Inbox ──────────────────────────────────────────────────────────
+
+function InboxPanel({ files, importing, onImport, onDelete }: {
+  files: InboxFile[];
+  importing: string | null;
+  onImport: (f: InboxFile) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <div className={cn("glass-card p-5", GLASS_BORDER)}>
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-green-600">
+          <Inbox className="w-4 h-4 text-white" />
+        </div>
+        <div>
+          <p className="font-semibold text-[15px]">Inbox</p>
+          <p className="text-[12px] text-muted-foreground">
+            {files.length === 0 ? "Waiting files appear here" : `${files.length} waiting`}
+          </p>
+        </div>
+      </div>
+
+      {files.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
+          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
+          <Inbox className="w-5 h-5 text-muted-foreground" />
+          <p className="text-[13px] font-semibold">Inbox is empty</p>
+          <p className="text-[11px] text-muted-foreground">Drop a file or paste a URL on the left to add files here.</p>
+        </div>
+      ) : (
+        <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-0.5">
+          {files.map((f) => (
+            <div key={f.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-background/60 hover:bg-background/80 transition-all">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium truncate">{f.name}</p>
+                <p className="text-[11px] text-muted-foreground font-mono">{formatFileSize(f.size)}</p>
+              </div>
+              <div className="flex items-center gap-1.5 ml-2 shrink-0">
+                <button type="button" onClick={() => onImport(f)} disabled={importing === f.id}
+                  className="rounded-full h-8 px-3 text-white text-[12px] font-medium flex items-center gap-1.5 disabled:opacity-60 transition-all"
+                  style={{ background: "hsl(var(--primary))" }}>
+                  {importing === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Import"}
+                </button>
+                <button type="button" onClick={() => onDelete(f.id)}
+                  className="w-8 h-8 rounded-full text-muted-foreground hover:text-destructive hover:bg-muted flex items-center justify-center transition-all text-[14px]">
+                  ✕
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Shared: Source Item Row ───────────────────────────────────────────────
+
+function SourceItemRow({ title, subtitle, category, importing, ready, onImport }: {
+  title: string;
+  subtitle: string;
+  category?: string;
+  importing: boolean;
+  ready: boolean;
+  onImport: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-background/50 hover:bg-background/70 transition-all">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[13px] font-medium truncate">{title}</span>
+          {category && (
+            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{category}</span>
+          )}
+        </div>
+        <p className="text-[11px] text-muted-foreground font-mono mt-0.5">{subtitle}</p>
+      </div>
+      <button type="button" disabled={importing || !ready} onClick={onImport}
+        title={!ready ? "Missing title, speaker or category" : "Import and send to process"}
+        className={cn(
+          "rounded-full h-8 px-3 text-[12px] font-medium flex items-center gap-1.5 ml-2 shrink-0 transition-all",
+          ready ? "text-white disabled:opacity-60" : "bg-amber-500/15 text-amber-700 border border-amber-500/30 cursor-not-allowed",
+        )}
+        style={ready ? { background: "hsl(var(--primary))" } : {}}>
+        {importing ? <Loader2 className="w-3 h-3 animate-spin" /> : ready ? "Import" : <><AlertCircle className="w-3 h-3" />Review</>}
+      </button>
+    </div>
+  );
+}
+
+// ─── Panel: Mixlr ─────────────────────────────────────────────────────────
+
+function MixlrPanel({ result, isScanning, onRunScan, importing, onImport }: {
+  result?: SourceScanSummary;
+  isScanning: boolean;
+  onRunScan: () => Promise<void>;
+  importing: string | null;
+  onImport: (item: AudioItem) => void;
+}) {
+  const items = result?.items ?? [];
+  return (
+    <div className={cn("glass-card p-5", GLASS_BORDER)}>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: "#f97316" }}>
+            <Radio className="w-4 h-4" />
+          </div>
+          <div>
+            <p className="font-semibold text-[15px]">Mixlr</p>
+            <p className="text-[12px] text-muted-foreground">Live broadcasts · Al-Muthakkir channel</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => void onRunScan()} disabled={isScanning}
+          className="rounded-full h-8 px-3.5 text-[12px] font-medium text-white flex items-center gap-1.5 disabled:opacity-60 transition-all"
+          style={{ background: "hsl(var(--primary))" }}>
+          {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          {isScanning ? "Scanning…" : "Scan"}
+        </button>
+      </div>
+
+      {!result ? (
+        <p className="text-center py-6 text-[12px] text-muted-foreground">No scan yet — click Scan to load recordings.</p>
+      ) : items.length === 0 ? (
+        <p className="text-center py-6 text-[12px] text-muted-foreground">No recordings found. Try scanning.</p>
+      ) : (
+        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
+          {items.slice(0, 10).map((item) => {
+            const audioItem = scanItemToAudioItem(item, "mixlr");
+            return (
+              <SourceItemRow key={item.id}
+                title={item.title ?? item.id}
+                subtitle={[item.duration, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
+                category={item.section}
+                importing={importing === String(item.id)}
+                ready={isItemReady(audioItem)}
+                onImport={() => onImport(audioItem)} />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Panel: Live Sources (MEGA + LiveMasjid + MasjidSite) ─────────────────
+
+function LiveSourcePanel({ megaResult, liveMasjidResult, masjidSiteResult, importing, onImport }: {
+  megaResult?: SourceScanSummary;
+  liveMasjidResult?: SourceScanSummary;
+  masjidSiteResult?: SourceScanSummary;
+  importing: string | null;
+  onImport: (item: AudioItem) => void;
+}) {
+  const sources = [
+    { id: "mega" as const, label: "MEGA", provider: "mega-drive", result: megaResult, Icon: Cloud },
+    { id: "livemasjid" as const, label: "Live Masjid", provider: "livemasjid", result: liveMasjidResult, Icon: Building2 },
+    { id: "masjid-site" as const, label: "Masjid Site", provider: "masjid-site", result: masjidSiteResult, Icon: Building2 },
+  ];
+  const [source, setSource] = useState<"mega" | "livemasjid" | "masjid-site">("mega");
+  const active = sources.find((s) => s.id === source)!;
+  const items = active.result?.items ?? [];
+
+  return (
+    <div className={cn("glass-card p-5", GLASS_BORDER)}>
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: "#1B4D7A" }}>
+          <Building2 className="w-4 h-4" />
+        </div>
+        <div>
+          <p className="font-semibold text-[15px]">Live Sources</p>
+          <p className="text-[12px] text-muted-foreground">MEGA Drive · Live Masjid · Masjid Site</p>
+        </div>
+      </div>
+
+      {/* Source tabs */}
+      <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-3">
+        {sources.map((s) => (
+          <button key={s.id} type="button" onClick={() => setSource(s.id)}
+            className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
+              source === s.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
+          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
+          <Building2 className="w-5 h-5 text-muted-foreground" />
+          <p className="text-[13px] font-semibold">No recordings found</p>
+          <p className="text-[11px] text-muted-foreground">Run a scan from Audio Sources to load latest recordings.</p>
+        </div>
+      ) : (
+        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
+          {items.slice(0, 10).map((item) => {
+            const audioItem = scanItemToAudioItem(item, active.provider);
+            return (
+              <SourceItemRow key={item.id}
+                title={item.title ?? item.id}
+                subtitle={[item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
+                category={item.section}
+                importing={importing === String(item.id)}
+                ready={isItemReady(audioItem)}
+                onImport={() => onImport(audioItem)} />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main ImportTab ────────────────────────────────────────────────────────
+
+export function ImportTab({ scanResults, isScanning, onRunScan, onImport }: ImportTabProps) {
+  const [inboxFiles, setInboxFiles] = useState<InboxFile[]>([]);
+  const [importing, setImporting] = useState<string | null>(null);
+
+  const mixlrResult = scanResults.find((r) => r.provider === "mixlr");
+  const megaResult = scanResults.find((r) => r.provider === "mega-drive");
+  const liveMasjidResult = scanResults.find((r) => r.provider === "livemasjid");
+  const masjidSiteResult = scanResults.find((r) => r.provider === "masjid-site");
+
+  const handleAddToInbox = useCallback((f: InboxFile) => {
+    setInboxFiles((prev) => [f, ...prev.filter((x) => x.id !== f.id)]);
+  }, []);
+
+  const handleDeleteFromInbox = useCallback((id: string) => {
+    setInboxFiles((prev) => prev.filter((f) => f.id !== id));
+    toast.success("Removed from inbox");
+  }, []);
+
+  const handleImportFromInbox = useCallback(async (f: InboxFile) => {
+    setImporting(f.id);
+    try {
+      const titleRaw = titleFromFilename(f.name);
+      const parsed = parseAudioTitle(f.name);
+      const audioItem: AudioItem = {
+        id: f.id,
+        title: titleRaw,
+        source: "local",
+        duration: "",
+        size: formatFileSize(f.size),
+        detectedTime: new Date().toISOString(),
+        status: "pending",
+        audioUrl: f.audioUrl,
+      };
+      await onImport([audioItem]);
+      setInboxFiles((prev) => prev.filter((x) => x.id !== f.id));
+    } finally {
+      setImporting(null);
+    }
+  }, [onImport]);
+
+  const handleImportScanItem = useCallback(async (item: AudioItem) => {
+    setImporting(String(item.id));
+    try {
+      await onImport([item]);
+    } finally {
+      setImporting(null);
+    }
+  }, [onImport]);
+
+  return (
+    <div className="space-y-4">
+      {/* Row 1: Local / URL  +  Inbox */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <LocalPanel onAddToInbox={handleAddToInbox} />
+        <InboxPanel files={inboxFiles} importing={importing} onImport={handleImportFromInbox} onDelete={handleDeleteFromInbox} />
+      </div>
+
+      {/* Row 2: Mixlr  +  Live Sources */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <MixlrPanel result={mixlrResult} isScanning={isScanning} onRunScan={onRunScan} importing={importing} onImport={handleImportScanItem} />
+        <LiveSourcePanel megaResult={megaResult} liveMasjidResult={liveMasjidResult} masjidSiteResult={masjidSiteResult} importing={importing} onImport={handleImportScanItem} />
+      </div>
+    </div>
+  );
+}

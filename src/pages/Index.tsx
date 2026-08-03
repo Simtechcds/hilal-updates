@@ -71,6 +71,8 @@ const SourceMonitor = lazy(() =>
     default: module.SourceMonitor,
   })),
 );
+import { ImportTab } from "@/components/dashboard/ImportTab";
+
 
 const TabLoadingFallback = () => (
   <div className="space-y-4 py-4 animate-pulse">
@@ -333,6 +335,7 @@ const Index = () => {
   );
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
+  const showImport = activeTab === "import";
   const showSources = isSourcesTab(activeTab);
   // Full queue cards only on their own tabs — "all" used to mount every ReviewCard.
   const showPending = activeTab === "pending";
@@ -537,6 +540,19 @@ const Index = () => {
                 nextScanAt={nextScanAt}
                 scanPaused={scanPaused}
               />
+            </div>
+          )}
+
+          {showImport && (
+            <div className="mb-6 md:mb-7">
+              <ErrorBoundary>
+                <ImportTab
+                  scanResults={scanSnapshot.scanResults}
+                  isScanning={configuredScan.isScanning}
+                  onRunScan={configuredScan.runScan}
+                  onImport={handleSendToReviewFromSources}
+                />
+              </ErrorBoundary>
             </div>
           )}
 
