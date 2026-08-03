@@ -81,8 +81,16 @@ export const isTransientError = (error) => {
   // Node's generic "fetch failed" with no useful code — likely transient
   if (/fetch failed/i.test(msg) || /network error/i.test(msg)) return true;
 
-  // HTTP-level timeouts we produced above
-  if (/timed out/i.test(msg)) return true;
+  // HTTP-level timeouts or rate-limiting (429 / 503 / rate limit)
+  if (
+    /timed out/i.test(msg) ||
+    /429/i.test(msg) ||
+    /503/i.test(msg) ||
+    /rate limit/i.test(msg) ||
+    /too many requests/i.test(msg)
+  ) {
+    return true;
+  }
 
   return false;
 };

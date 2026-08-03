@@ -130,6 +130,15 @@ export const DashboardQueues = ({
           if (success) {
             publishedCount += 1;
             setReviewItems((prev) => prev.filter((it) => (it.id ?? it.title) !== itemId));
+
+            // Pause 5 seconds before processing the next item to allow Dropbox API buffers to settle
+            if (readyReviewItems.indexOf(item) < readyReviewItems.length - 1) {
+              toast.info("Pausing 5s for Dropbox API...", {
+                description: "Waiting 5 seconds before uploading next file to prevent rate limits.",
+                duration: 5000,
+              });
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+            }
           }
         }
       }
