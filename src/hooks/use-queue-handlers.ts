@@ -274,8 +274,49 @@ export const useQueueHandlers = ({
     });
   }, [pendingItems, autoProcess, handleSendToReviewFromPending]);
 
+  const handleSendAllReadyFromPending = useCallback(async () => {
+    let movedCount = 0;
+    const readyItems: Array<{ item: AudioItem; draft: PendingMetadataDraft }> = [];
+
+    for (const item of pendingItems) {
+      const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+      if (isMetadataComplete(draft)) {
+        readyItems.push({ item, draft });
+      }
+    }
+
+    if (readyItems.length === 0) {
+      toast.info("No ready items", { description: "Complete title, speaker, and category first." });
+      return;
+    }
+
+    for (const { item, draft } of readyItems) {
+      removePendingItem(item.id);
+      const added = await enqueueReviewItem(item, draft);
+      if (added) {
+        movedCount += 1;
+        if (autoApprove) {
+          void handleProcess(item.id, draft, item.audioUrl, true);
+        }
+      }
+    }
+
+    if (movedCount > 0) {
+      toast.success("Bulk moved to Approve", {
+        description: `${movedCount} ${pluralize(movedCount, "item")} moved to Approve queue.`,
+      });
+      recordActivity({
+        category: "queue",
+        level: "info",
+        title: "Bulk sent to Approve",
+        message: `${movedCount} ${pluralize(movedCount, "item")} moved to Approve queue.`,
+      });
+    }
+  }, [pendingItems, removePendingItem, enqueueReviewItem, autoApprove, handleProcess, recordActivity]);
+
   return {
     handleSendToReviewFromPending,
     handleSendToReviewFromSources,
+    handleSendAllReadyFromPending,
   };
 };

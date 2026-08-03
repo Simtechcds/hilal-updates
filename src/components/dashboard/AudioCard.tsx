@@ -130,10 +130,45 @@ export const AudioCard = ({
     }
   };
 
-  const handleCancel = () => {
-    setDraft(savedDraft);
-    setIsEditingMetadata(false);
+  const handleQuickSetSpeaker = (spk: string) => {
+    const nextDraft = {
+      ...draft,
+      speaker: spk,
+      bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE,
+    };
+    setDraft(nextDraft);
+    setSavedDraft(nextDraft);
+    const nextMissing = getMissingRequiredMetadataFields(nextDraft);
+    toast.success(`Set speaker to "${spk}"`, {
+      description: nextMissing.length === 0 ? "Metadata is now complete!" : `Still needs ${nextMissing.join(", ")}.`,
+    });
+    if (autoProcess && nextMissing.length === 0 && onProcess) {
+      onProcess(id, nextDraft);
+    }
   };
+
+  const handleQuickSetCategory = (cat: string) => {
+    const thumbnail = getCategoryThumbnail(cat);
+    const nextDraft = {
+      ...draft,
+      category: cat,
+      album: cat,
+      thumbnail,
+      bitrate: draft.bitrate || DEFAULT_OUTPUT_BITRATE,
+    };
+    setDraft(nextDraft);
+    setSavedDraft(nextDraft);
+    const nextMissing = getMissingRequiredMetadataFields(nextDraft);
+    toast.success(`Set category to "${cat}"`, {
+      description: nextMissing.length === 0 ? "Metadata is now complete!" : `Still needs ${nextMissing.join(", ")}.`,
+    });
+    if (autoProcess && nextMissing.length === 0 && onProcess) {
+      onProcess(id, nextDraft);
+    }
+  };
+
+  const QUICK_SPEAKERS = ["Moulana Zahir Karim", "Mufti Yusuf Desai", "Moulana A.S Khatani", "Moulana Ilyas Patel"];
+  const QUICK_CATEGORIES = ["After Asr", "After Maghrib", "Jumuah", "Morning", "Shubguzari"];
 
   return (
       <div className="glass-card !p-0 overflow-hidden">
@@ -185,9 +220,44 @@ export const AudioCard = ({
             {!isEditingMetadata && (
               <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                 {missingCount > 0 && (
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-red-600/30 bg-red-600/10 px-3 py-1 text-xs font-medium text-red-700">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    {missingFields.join(", ")} missing
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-red-600/30 bg-red-600/10 px-3 py-1 text-xs font-medium text-red-700">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {missingFields.join(", ")} missing
+                    </div>
+
+                    {/* Smart 1-click Quick Tag Chips */}
+                    {!draft.speaker && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[11px] font-semibold text-muted-foreground">Speaker:</span>
+                        {QUICK_SPEAKERS.map((spk) => (
+                          <button
+                            key={spk}
+                            type="button"
+                            onClick={() => handleQuickSetSpeaker(spk)}
+                            className="inline-flex items-center rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-600/20 transition-colors"
+                          >
+                            + {spk.replace(/^(Moulana|Mufti)\s+/, "")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {!draft.category && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[11px] font-semibold text-muted-foreground">Category:</span>
+                        {QUICK_CATEGORIES.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => handleQuickSetCategory(cat)}
+                            className="inline-flex items-center rounded-lg border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-600/20 transition-colors"
+                          >
+                            + {cat}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-2">

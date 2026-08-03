@@ -210,7 +210,11 @@ const Index = () => {
     startTransition(() => setActiveTab("review"));
   }, []);
 
-  const { handleSendToReviewFromPending, handleSendToReviewFromSources } = useQueueHandlers({
+  const {
+    handleSendToReviewFromPending,
+    handleSendToReviewFromSources,
+    handleSendAllReadyFromPending,
+  } = useQueueHandlers({
     pendingItems,
     removePendingItem,
     addPendingItems,
@@ -622,6 +626,7 @@ const Index = () => {
             automationSettings={automationSettings}
             removePendingItem={removePendingItem}
             handleSendToReviewFromPending={handleSendToReviewFromPending}
+            handleSendAllReadyFromPending={handleSendAllReadyFromPending}
             focusedReviewIndex={focusedReviewIndex}
             publishDestinations={publishDestinations}
             handleTogglePublishDestination={handleTogglePublishDestination}
