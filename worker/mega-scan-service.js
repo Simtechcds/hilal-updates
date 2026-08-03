@@ -188,6 +188,7 @@ const buildItems = async (files, limit, { shareUrl } = {}) => {
       fileTimestamp: file.timestamp,
     });
 
+    const needsRepair = !file.name;
     const megaFileId = Array.isArray(file.downloadId)
       ? file.downloadId[0]
       : typeof file.downloadId === "string"
