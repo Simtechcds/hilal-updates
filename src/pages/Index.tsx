@@ -560,6 +560,9 @@ const Index = () => {
                     queuedItemIds={queuedSourceItemIds}
                     pipelineItems={sourcesPipelineItems}
                     sourceView={sourcesViewForMonitor}
+                    onSourceViewChange={(view) =>
+                      handleTabChange(view === "existing" ? "sources-existing" : "sources")
+                    }
                     onScanSnapshotChange={handleScanSnapshotChange}
                   />
                 </Suspense>

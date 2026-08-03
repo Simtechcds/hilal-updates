@@ -85,6 +85,8 @@ export type SourceMonitorProps = {
   /** Pending + review + published metadata for deep "already exists" matching. */
   pipelineItems?: PipelineAudioRef[];
   sourceView?: "review" | "new" | "existing";
+  /** Keep sidebar New/Existing in sync when the in-page tabs change. */
+  onSourceViewChange?: (view: "new" | "existing") => void;
   configuredScan: ConfiguredSourceScanApi;
   onScanSnapshotChange?: (snapshot: SourceScanSnapshot) => void;
 };

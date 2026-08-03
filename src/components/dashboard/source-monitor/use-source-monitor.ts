@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { buildSourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import { resolveSourceTab } from "./queue-helpers";
 import type { SourceMonitorProps } from "./types";
@@ -14,12 +14,23 @@ export function useSourceMonitor({
   sourceView = "review",
   configuredScan,
   onScanSnapshotChange,
+  onSourceViewChange,
 }: SourceMonitorProps) {
   const [activeSourceTab, setActiveSourceTab] = useState(resolveSourceTab(sourceView));
 
   useEffect(() => {
     setActiveSourceTab(resolveSourceTab(sourceView));
   }, [sourceView]);
+
+  const handleSourceTabChange = useCallback(
+    (tab: string) => {
+      setActiveSourceTab(tab);
+      if (tab === "new" || tab === "existing") {
+        onSourceViewChange?.(tab);
+      }
+    },
+    [onSourceViewChange],
+  );
 
   const filters = useSourceFilterState();
   const existingAudio = useExistingAudioMonitor({
@@ -77,7 +88,7 @@ export function useSourceMonitor({
 
   return {
     activeSourceTab,
-    setActiveSourceTab,
+    setActiveSourceTab: handleSourceTabChange,
     lastScanLabel: configuredScan.lastScanLabel,
     runScan: configuredScan.runScan,
     isScanning: configuredScan.isScanning,
