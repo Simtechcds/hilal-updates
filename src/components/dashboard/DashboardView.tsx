@@ -45,7 +45,7 @@ const SOURCE_CONFIGS = [
     icon: Globe,
     iconBg: "bg-green-700/15",
     iconColor: "text-green-800",
-    tab: "sources-new",
+    tab: "import",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
   },
   {
@@ -54,7 +54,7 @@ const SOURCE_CONFIGS = [
     icon: Cloud,
     iconBg: "bg-blue-700/15",
     iconColor: "text-blue-800",
-    tab: "sources-new",
+    tab: "import",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, "").slice(0, 22) + "...",
   },
   {
@@ -63,7 +63,7 @@ const SOURCE_CONFIGS = [
     icon: Radio,
     iconBg: "bg-orange-600/15",
     iconColor: "text-orange-700",
-    tab: "sources-new",
+    tab: "import",
     getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
   },
   {
@@ -72,7 +72,7 @@ const SOURCE_CONFIGS = [
     icon: Wifi,
     iconBg: "bg-violet-600/15",
     iconColor: "text-violet-700",
-    tab: "sources-new",
+    tab: "import",
     getUrl: () => "Timestamp → CDN mp3",
   },
 ] as const;

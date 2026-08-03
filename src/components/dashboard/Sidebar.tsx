@@ -225,15 +225,13 @@ function SidebarContent({
         {/* Audio Sources */}
         {!collapsed && <SectionLabel>Audio Sources</SectionLabel>}
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
-        <NavItem id="sources-review" label="Review" icon={ClipboardList}
-          isActive={activeTab === "sources-review"} onClick={() => go("sources-review")}
-          badge={reviewSourcesBadge > 0 ? reviewSourcesBadge : null} badgeVariant="blue" collapsed={collapsed} />
         <NavItem id="sources" label="New sources" icon={Clock}
           isActive={activeTab === "sources" || activeTab === "sources-new"} onClick={() => go("sources")}
           badge={newSourcesBadge > 0 ? newSourcesBadge : null} badgeVariant="amber" collapsed={collapsed} />
         <NavItem id="sources-existing" label="Existing sources" icon={ListMusic}
           isActive={activeTab === "sources-existing"} onClick={() => go("sources-existing")}
           badge={existingSourcesBadge > 0 ? existingSourcesBadge : null} badgeVariant="green" collapsed={collapsed} />
+
 
         {/* Automations */}
         {!collapsed && <SectionLabel>Automations</SectionLabel>}
