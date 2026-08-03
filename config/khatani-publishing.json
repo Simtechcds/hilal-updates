@@ -37,8 +37,8 @@
       "label": "Fajr Advices",
       "feedUrl": "https://feeds.captivate.fm/khatani-fajr-advices/",
       "match": {
-        "album": ["Fajr Advices"],
-        "category": ["Fajr Advices"]
+        "album": ["Fajr Advices", "Morning", "Saturday Morning", "Shubguzari Saturday"],
+        "category": ["Fajr Advices", "Morning", "Saturday Morning", "Shubguzari Saturday"]
       },
       "artwork": "/audio/khatani_webp/02katFajrAdvices.webp"
     },

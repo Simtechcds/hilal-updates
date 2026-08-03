@@ -412,12 +412,14 @@ const executeSinglePublish = async ({
 };
 
 export const executeLocalPublish = async (params) => {
-  const isKhataniRequest = String(params.reviewItemId).endsWith("-khatani");
+  const isKhataniRequest =
+    String(params.reviewItemId).endsWith("-khatani") ||
+    /khatani/i.test(params.metadata?.speaker || "");
 
   if (isKhataniRequest) {
-    console.log(`[Dual Publish] Frontend Khatani request detected. Executing publish with Khatani configurations.`);
+    console.log(`[Publish Routing] Khatani request detected. Executing publish with Khatani configurations.`);
     const khataniFolder = process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani";
-    console.log(`[Dual Publish] Dropbox target folder: ${khataniFolder}`);
+    console.log(`[Publish Routing] Dropbox target folder: ${khataniFolder}`);
     const khataniCloudDriveConfig = {
       ...params.cloudDriveConfig,
       archiveFolder: khataniFolder,
