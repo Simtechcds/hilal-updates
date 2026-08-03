@@ -121,7 +121,6 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       });
 
       applyRepairedMegaItem(item.id, repaired);
-      toast.success("MEGA file repaired", { description: repaired.message });
     } catch (error) {
       const message = error instanceof Error ? error.message : "MEGA repair failed.";
       toast.error("MEGA repair failed", { description: message });
@@ -145,8 +144,6 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
         toast.warning("MEGA verify: repair needed", { description: report.message });
       } else if (report.mismatchCount > 0) {
         toast.warning("MEGA verify: count mismatch", { description: report.message });
-      } else {
-        toast.success("MEGA shares verified", { description: report.message });
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "MEGA verify failed.";
@@ -206,10 +203,6 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
           description:
             sourceHints ||
             "Run npm run dev and keep the terminal open so /api scan routes are available.",
-        });
-      } else {
-        toast.success("Audio sources scan completed", {
-          description: `${loadedItems} result${loadedItems === 1 ? "" : "s"} loaded across ${results.length} sources.`,
         });
       }
     } catch (error) {

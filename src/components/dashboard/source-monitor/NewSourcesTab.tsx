@@ -8,7 +8,6 @@ import {
   statusBannerStyles,
 } from "./constants";
 import { FilterTabs } from "./FilterTabs";
-import { SourceCard } from "./SourceCard";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
 import { NewSourceResultSection } from "./NewSourceResultSection";
 
@@ -27,8 +26,6 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
     setNewSourceFilter,
     displayScanResults,
     matchedScanResults,
-    visibleNewSources,
-    scanResultsByProvider,
     totalScanItems,
     selectedQueueIds,
     hasSelectedQueueItems,
@@ -36,8 +33,6 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
     selectAllNewItems,
     clearSelectedNewItems,
     sendSelectedToReview,
-    scrollToSourceResults,
-    openSourceLink,
   } = vm;
 
   return (
@@ -102,16 +97,9 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
               activeTab={newSourceFilter}
               onChange={setNewSourceFilter}
               getCount={(tabId) =>
-                tabId === "all" ? 0 : (displayScanResults.find((result) => result.provider === tabId)?.items.length ?? 0)
+                tabId === "all" ? totalScanItems : (displayScanResults.find((result) => result.provider === tabId)?.items.length ?? 0)
               }
             />
-
-            {/* Source tiles */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {visibleNewSources.map((source) => (
-                <SourceCard key={source.name} source={source} scanResult={scanResultsByProvider.get(source.provider)} onScrollToSourceResults={scrollToSourceResults} onOpenSourceLink={openSourceLink} />
-              ))}
-            </div>
 
             {scanError && (
               <div className={cn("rounded-2xl border px-4 py-3 text-sm", scanStatusStyles.error)}>

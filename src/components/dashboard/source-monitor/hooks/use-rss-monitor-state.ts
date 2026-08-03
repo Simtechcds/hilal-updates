@@ -1,5 +1,4 @@
 import { useMemo, useEffect } from "react";
-import { toast } from "@/components/ui/sonner";
 import { RSS_FEED_TABS, type RssFeedTabId } from "../constants";
 import { getRssFeedTab } from "../utils";
 import type { ExistingAudioScanResult, ExistingAudioFeed } from "../types";
@@ -56,7 +55,6 @@ export const useRssMonitorState = ({
 
   const clearRssExistingAudioResult = (feedId: string) => {
     setExistingAudioResults((current) => current.filter((result) => result.id !== feedId));
-    toast.success("RSS preview cleared");
   };
 
   const enabledExistingFeeds = existingAudioFeeds.filter((feed) => feed.enabled);

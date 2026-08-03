@@ -1,6 +1,14 @@
-import { CheckCircle, Loader2, Pencil, Plus, RefreshCw } from "lucide-react";
+import { CheckCircle, Loader2, Plus, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -16,28 +24,71 @@ import {
 } from "./constants";
 import { CsvCategoryTabBar } from "./CsvCategoryTabBar";
 import { ExistingRssFeedRow } from "./ExistingRssFeedRow";
-import { ExistingSourceCard } from "./ExistingSourceCard";
 import { FilterTabs } from "./FilterTabs";
 import { LookbackControl } from "./LookbackControl";
 import { RssFeedTabBar } from "./RssFeedTabBar";
+import type { ExistingAudioFeed } from "./types";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
-import { formatDateBadge } from "./utils";
+import { formatDateBadge, isCustomExistingAudioFeed } from "./utils";
 
 type ExistingSourcesTabProps = {
   vm: SourceMonitorViewModel;
 };
 
+type ManageFeedRowProps = {
+  feed: ExistingAudioFeed;
+  onUpdateFeed: (id: string, key: "category" | "url", value: string) => void;
+  onToggleFeed: (id: string, enabled: boolean) => void;
+  onRemoveFeed: (id: string) => void;
+};
+
+const ManageFeedRow = ({ feed, onUpdateFeed, onToggleFeed, onRemoveFeed }: ManageFeedRowProps) => (
+  <div
+    className={cn(
+      "space-y-2 rounded-xl border p-3",
+      feed.enabled ? "border-border/60 bg-background/60" : "border-slate-300/60 bg-slate-100/50",
+    )}
+  >
+    <div className="flex items-center gap-2">
+      <Input
+        value={feed.category}
+        onChange={(event) => onUpdateFeed(feed.id, "category", event.target.value)}
+        className="h-9 flex-1 rounded-lg text-sm"
+        placeholder="Category name"
+      />
+      <Switch
+        checked={feed.enabled}
+        onCheckedChange={(enabled) => onToggleFeed(feed.id, enabled)}
+        className="shrink-0 data-[state=checked]:bg-primary"
+      />
+      {isCustomExistingAudioFeed(feed.id) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={cn("h-9 w-9 shrink-0 rounded-lg", neutralSlateButtonClass)}
+          onClick={() => onRemoveFeed(feed.id)}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+    <Input
+      value={feed.url}
+      onChange={(event) => onUpdateFeed(feed.id, "url", event.target.value)}
+      className="h-9 rounded-lg text-xs"
+      placeholder="https://feeds.example.com/..."
+    />
+  </div>
+);
+
 export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
   const {
-    editingExistingSources,
-    setEditingExistingSources,
     isExistingAudioScanning,
     existingAudioScanNotice,
     existingAudioLastScanLabel,
     existingSourceFilter,
     setExistingSourceFilter,
-    existingSummaryCards,
-    scrollToExistingBlock,
     scanExistingAudios,
     addExistingAudioFeed,
     hasVisibleExistingCsvBlock,
@@ -53,6 +104,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
     setExistingAudioLookback,
     existingCsvLookback,
     setExistingCsvLookback,
+    existingAudioFeeds,
     existingAudioResultsById,
     toggleExistingAudioFeed,
     updateExistingAudioFeed,
@@ -76,27 +128,84 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
               <div>
                 <h3 className="font-medium text-foreground">Existing Audios</h3>
                 <p className="text-sm text-muted-foreground">
-                  Configure existing-audio sources and scan them separately to see what has already been published.
+                  Reference catalog used to check what has already been published.
                   {existingAudioLastScanLabel ? ` Last scan: ${existingAudioLastScanLabel}.` : ""}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button
-                  variant="outline"
-                  className={cn("rounded-xl gap-2", neutralSlateButtonClass)}
-                  onClick={() => setEditingExistingSources(current => !current)}
-                >
-                  <Pencil className="h-4 w-4" />
-                  {editingExistingSources ? "Done Editing" : "Edit URLs"}
-                </Button>
-                <Button
-                  variant="outline"
-                  className={cn("rounded-xl gap-2", neutralSlateButtonClass)}
-                  onClick={addExistingAudioFeed}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add RSS Feed
-                </Button>
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn("rounded-xl gap-2", neutralSlateButtonClass)}
+                    >
+                      <Settings2 className="h-4 w-4" />
+                      Manage sources
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+                    <SheetHeader>
+                      <SheetTitle>Manage existing sources</SheetTitle>
+                      <SheetDescription>
+                        Configure the RSS feeds and CSV sheet used to detect audio that&apos;s already published.
+                      </SheetDescription>
+                    </SheetHeader>
+
+                    <div className="mt-6 space-y-6">
+                      <div className="space-y-3 rounded-2xl border border-border/60 p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">CSV sheet</p>
+                            <p className="text-xs text-muted-foreground">Published Google Sheet, exported as CSV.</p>
+                          </div>
+                          <Switch
+                            checked={existingAudioCsvEnabled}
+                            onCheckedChange={setExistingAudioCsvEnabled}
+                            className="data-[state=checked]:bg-primary"
+                          />
+                        </div>
+                        {existingAudioCsvEnabled && (
+                          <Input
+                            value={existingAudioCsvUrl}
+                            onChange={(event) => setExistingAudioCsvUrl(event.target.value)}
+                            className="h-10 rounded-xl"
+                            placeholder="Paste CSV URL"
+                          />
+                        )}
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium text-foreground">
+                            RSS feeds <span className="text-muted-foreground">({existingAudioFeeds.length})</span>
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
+                            onClick={addExistingAudioFeed}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Add feed
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          {existingAudioFeeds.map((feed) => (
+                            <ManageFeedRow
+                              key={feed.id}
+                              feed={feed}
+                              onUpdateFeed={updateExistingAudioFeed}
+                              onToggleFeed={toggleExistingAudioFeed}
+                              onRemoveFeed={removeExistingAudioFeed}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </SheetContent>
+                </Sheet>
                 <Button
                   onClick={() => void scanExistingAudios({ showToast: true })}
                   disabled={isExistingAudioScanning}
@@ -128,14 +237,6 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
               />
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {existingSummaryCards
-                .filter((card) => card.visible)
-                .map((card) => (
-                  <ExistingSourceCard key={card.id} {...card} existingAudioLastScanLabel={existingAudioLastScanLabel} onScrollToExistingBlock={scrollToExistingBlock} />
-                ))}
-            </div>
-
             {hasVisibleExistingCsvBlock && (
               <div
                 id="existing-source-csv"
@@ -146,47 +247,33 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                   <p className="text-sm font-medium text-foreground">CSV Source Latest</p>
                   <p className="text-xs text-muted-foreground">
                     {existingAudioCsvEnabled
-                      ? "Use the published sheet as an existing-audio check source."
-                      : "CSV source is off. Turn it on to expand and scan this section."}
+                      ? "Published sheet used as an existing-audio check source."
+                      : "CSV source is off. Turn it on in Manage sources."}
                   </p>
                 </div>
-                <div className="flex flex-col gap-2 self-start sm:flex-row sm:items-center sm:self-auto">
-                  {existingAudioCsvEnabled ? (
+                {existingAudioCsvEnabled && (
+                  <div className="flex flex-col gap-2 self-start sm:flex-row sm:items-center sm:self-auto">
                     <LookbackControl
                       value={existingCsvLookback}
                       onValueChange={setExistingCsvLookback}
                     />
-                  ) : null}
-                  {existingAudioCsvEnabled && csvExistingAudioResult && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn("rounded-lg", clearPreviewButtonClass)}
-                      onClick={clearCsvExistingAudioResult}
-                    >
-                      Clear
-                    </Button>
-                  )}
-                  <Switch
-                    checked={existingAudioCsvEnabled}
-                    onCheckedChange={setExistingAudioCsvEnabled}
-                    className="data-[state=checked]:bg-primary"
-                  />
-                </div>
+                    {csvExistingAudioResult && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn("rounded-lg", clearPreviewButtonClass)}
+                        onClick={clearCsvExistingAudioResult}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
 
                 {existingAudioCsvEnabled ? (
-                  <>
-                  <Input
-                    value={existingAudioCsvUrl}
-                    onChange={(event) => setExistingAudioCsvUrl(event.target.value)}
-                    className="mt-3 h-10 rounded-xl border-border/60 bg-background"
-                    placeholder="Paste CSV URL"
-                    disabled={!editingExistingSources}
-                  />
-
-                  {csvExistingAudioResult ? (
+                  csvExistingAudioResult ? (
                     <div className={cn("mt-3 rounded-2xl border p-3", existingAudioResultStyles[csvExistingAudioResult.status])}>
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
@@ -258,17 +345,11 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                     <div className="mt-3 rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
                       Scan Existing to preview the latest CSV category rows.
                     </div>
-                  )}
-                  </>
+                  )
                 ) : (
-                  <>
-                  <div className="mt-3 rounded-xl border border-slate-400/50 bg-slate-100 px-3 py-2 text-sm text-slate-600 break-all">
-                    {existingAudioCsvUrl}
-                  </div>
                   <div className="mt-3 rounded-2xl border border-slate-400/40 bg-slate-100/80 px-3 py-3 text-sm text-slate-600">
                     CSV preview is frozen while this source is off.
                   </div>
-                  </>
                 )}
               </div>
             )}
@@ -279,7 +360,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                 <div>
                   <p className="text-sm font-medium text-foreground">RSS Feeds Podcasts</p>
                   <p className="text-xs text-muted-foreground">
-                    Switch tabs to manage Morning, Jumuah, Shubguzari, Ramadaan, and other podcast feeds.
+                    Switch tabs to view Morning, Jumuah, Shubguzari, Ramadaan, and other podcast feeds.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
@@ -302,6 +383,16 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                     onChange={setSelectedRssFeedTab}
                     getCounts={getRssFeedTabCounts}
                   />
+                  <p className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-green-700/70" />
+                      Green = category has feeds turned on
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-orange-600/70" />
+                      Orange = all feeds in category are off
+                    </span>
+                  </p>
                 </div>
 
                 <div className="mt-3 space-y-2">
@@ -310,7 +401,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                     key={feed.id}
                     feed={feed}
                     result={existingAudioResultsById.get(feed.id)}
-                    editingExistingSources={editingExistingSources}
+                    editingExistingSources={false}
                     onUpdateFeed={updateExistingAudioFeed}
                     onToggleFeed={toggleExistingAudioFeed}
                     onRemoveFeed={removeExistingAudioFeed}
@@ -319,7 +410,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                 ))}
                 {visibleRssFeedsForTab.length === 0 && (
                   <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
-                    No RSS feeds in this tab yet. Use Add RSS Feed or Edit URLs to configure one.
+                    No RSS feeds in this tab yet. Use Manage sources to add one.
                   </div>
                 )}
                 {visibleRssFeedsForTab.some((feed) => feed.enabled) &&

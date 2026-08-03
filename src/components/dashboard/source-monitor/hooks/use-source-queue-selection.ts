@@ -81,7 +81,6 @@ export const useSourceQueueSelection = ({
       (entry) => queueIds.includes(entry.queueId) && !queuedPipelineItemIds.has(entry.queueId),
     );
     const itemsToQueue = selectedEntries.map((entry) => createPendingAudioItem(entry.result, entry.item));
-    const rerunCount = selectedEntries.filter((entry) => entry.item.state === "duplicate").length;
 
     if (itemsToQueue.length === 0) {
       toast.info("No audio selected", {
@@ -92,12 +91,6 @@ export const useSourceQueueSelection = ({
 
     void onSendToReview(itemsToQueue);
     setSelectedQueueIds((current) => current.filter((id) => !queueIds.includes(id)));
-
-    if (rerunCount > 0) {
-      toast.info("Rerun queued", {
-        description: `${rerunCount} matched item${rerunCount === 1 ? "" : "s"} sent for reprocessing.`,
-      });
-    }
   };
 
   const sendSingleToReview = (queueId: string) => {

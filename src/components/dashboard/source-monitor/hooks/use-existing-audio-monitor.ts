@@ -66,12 +66,6 @@ export const useExistingAudioMonitor = ({
       setExistingAudioLastScanLabel(formattedCompletedAt);
       setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
       persistExistingAudioScanCache({ results, feeds: existingAudioFeeds });
-
-      if (showToast) {
-        toast.success("Existing audio sources checked", {
-          description: `${results.length} source${results.length === 1 ? "" : "s"} processed and compared against the latest scan.`,
-        });
-      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to scan existing audio sources.";
       setExistingAudioScanNotice("Existing audio scan failed. Please try again.");

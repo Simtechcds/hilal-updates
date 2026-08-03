@@ -1,5 +1,4 @@
 import { useMemo, useEffect } from "react";
-import { toast } from "@/components/ui/sonner";
 import { CSV_CATEGORY_TABS, type CsvCategoryTabId } from "../constants";
 import { getCsvCategoryTab } from "../utils";
 import type { ExistingAudioScanResult } from "../types";
@@ -55,7 +54,6 @@ export const useCsvMonitorState = ({
 
   const clearCsvExistingAudioResult = () => {
     setExistingAudioResults((current) => current.filter((result) => result.id !== "csv-source"));
-    toast.success("CSV preview cleared");
   };
 
   return {
