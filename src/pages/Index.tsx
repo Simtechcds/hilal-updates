@@ -148,9 +148,33 @@ const Index = () => {
 
   const configuredScan = useConfiguredSourceScan({ onRegisterRunScan: registerRunScan });
 
+  // Keep scanSnapshot in sync with configuredScan results even when SourceMonitor
+  // is NOT yet mounted (e.g. user stays on Dashboard tab and never visits Sources).
+  // SourceMonitor's onScanSnapshotChange also calls setScanSnapshot — the two are
+  // additive and the last writer wins, which is fine since they produce the same value.
+  useEffect(() => {
+    const existingAudioResults = readCachedExistingAudioResults();
+    const existingAudioFeeds = readCachedExistingAudioFeeds();
+    const snapshot = buildSourceScanSnapshot({
+      scanResults: configuredScan.scanResults,
+      existingAudioResults,
+      existingAudioFeeds,
+      lastScanLabel: configuredScan.lastScanLabel,
+      isScanning: configuredScan.isScanning,
+      lastScanError: configuredScan.scanError,
+    });
+    setScanSnapshot(snapshot);
+  }, [
+    configuredScan.scanResults,
+    configuredScan.isScanning,
+    configuredScan.lastScanLabel,
+    configuredScan.scanError,
+  ]);
+
   const handleScanSnapshotChange = useCallback((snapshot: SourceScanSnapshot) => {
     setScanSnapshot(snapshot);
   }, []);
+
 
   // After every scan completes: flush Review items that are already in publish history,
   // then auto-process any remaining new items if autoProcess is on.
