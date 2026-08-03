@@ -188,11 +188,15 @@ const buildItems = async (files, limit, { shareUrl } = {}) => {
       fileTimestamp: file.timestamp,
     });
 
-    const needsRepair = !file.name;
-    const megaFileId = Array.isArray(file.downloadId) ? file.downloadId[0] : undefined;
+    const megaFileId = Array.isArray(file.downloadId)
+      ? file.downloadId[0]
+      : typeof file.downloadId === "string"
+        ? file.downloadId
+        : undefined;
+    const stableId = megaFileId ? `mega_${megaFileId}` : `mega_${dedupeKey}`;
 
     items.push({
-      id: audioUrl ?? `${file.downloadId ?? "unknown"}-${dedupeKey}`,
+      id: stableId,
       title,
       recordedAt: recordedDate ? `${recordedDate}T00:00:00.000Z` : undefined,
       size: formatBytes(file.size),

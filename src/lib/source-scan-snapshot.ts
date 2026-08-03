@@ -61,7 +61,7 @@ const buildMatchedScanResults = (
       .map((item) => {
         const queueId = `${result.provider}:${item.id}`;
         const matchOutcome = getExistingAudioMatch(item, matchRecords);
-        const inPipeline = queuedItemIds.has(queueId);
+        const inPipeline = queuedItemIds.has(queueId) || queuedItemIds.has(String(item.id));
         const matched = matchOutcome.matched || inPipeline;
         return {
           ...item,

@@ -249,16 +249,14 @@ const Index = () => {
 
   const queuedSourceItemIds = useMemo(
     () => [
-      ...pendingItemIds,
-      ...reviewItems.map((item) => String(item.id)),
-      // Exclude all items in the publish pipeline (any status) so they immediately
-      // show as "in pipeline" in Sources New tab without waiting for RSS rescan.
-      // Use the stored provider field directly rather than inferring from destination.
+      ...pendingItemIds.map(String),
+      ...pendingItems.flatMap((item) => [String(item.id), `${item.source}:${item.id}`]),
+      ...reviewItems.flatMap((item) => [String(item.id), `mega-drive:${item.id}`, `masjid-site:${item.id}`, `live-masjid:${item.id}`]),
       ...publishedItems
         .filter((r) => r.reviewItemId)
-        .map((r) => `${r.provider}:${r.reviewItemId}`),
+        .flatMap((r) => [String(r.reviewItemId), `${r.provider}:${r.reviewItemId}`]),
     ],
-    [pendingItemIds, reviewItems, publishedItems],
+    [pendingItemIds, pendingItems, reviewItems, publishedItems],
   );
 
   const pipelineAudioRefs = useMemo(
