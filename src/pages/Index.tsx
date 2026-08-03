@@ -233,7 +233,7 @@ const Index = () => {
   }, []);
 
   const handleNavigateAfterQueue = useCallback(() => {
-    startTransition(() => setActiveTab("review"));
+    startTransition(() => setActiveTab("process"));
   }, []);
 
   const {
@@ -336,6 +336,7 @@ const Index = () => {
 
   const showDashboard = activeTab === "all" || activeTab === "dashboard";
   const showImport = activeTab === "import";
+  const showProcess = activeTab === "process";
   const showSources = isSourcesTab(activeTab);
   // Full queue cards only on their own tabs — "all" used to mount every ReviewCard.
   const showPending = activeTab === "pending";
@@ -657,6 +658,7 @@ const Index = () => {
             activeTab={activeTab}
             showPending={showPending}
             showReview={showReview}
+            showProcess={showProcess}
             pendingItems={pendingItems}
             reviewItems={reviewItems}
             queueSections={queueSections}

@@ -113,9 +113,8 @@ function PipelineStrip({ counts, activeTab, onTabChange }: {
   onTabChange: (tab: string) => void;
 }) {
   const stages = [
-    { id: "pending",    label: "Tagging", count: counts.pending,    dot: "bg-amber-500",  text: "text-amber-700",  dimmed: false },
-    { id: "review",     label: "Approve",        count: counts.review,     dot: "bg-blue-500",   text: "text-blue-700",   dimmed: false },
-    { id: "published",  label: "Published",      count: counts.published,  dot: "bg-green-600",  text: "text-green-700",  dimmed: false },
+    { id: "process",   label: "Process",   count: counts.pending + counts.review, dot: "bg-blue-500",  text: "text-blue-700", dimmed: false },
+    { id: "published", label: "Published", count: counts.published,               dot: "bg-green-600", text: "text-green-700", dimmed: false },
   ];
 
   return (
@@ -221,6 +220,10 @@ function SidebarContent({
           isActive={isTabActive(activeTab, "dashboard")} onClick={() => go("dashboard")} collapsed={collapsed} />
         <NavItem id="import" label="Import" icon={Inbox}
           isActive={isTabActive(activeTab, "import")} onClick={() => go("import")} collapsed={collapsed} />
+        <NavItem id="process" label="Process" icon={Layers}
+          isActive={isTabActive(activeTab, "process") || activeTab === "pending" || activeTab === "review"} onClick={() => go("process")}
+          badge={counts.pending + counts.review > 0 ? counts.pending + counts.review : null} badgeVariant="blue" collapsed={collapsed} />
+
 
         {/* Audio Sources */}
         {!collapsed && <SectionLabel>Audio Sources</SectionLabel>}

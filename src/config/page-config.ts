@@ -3,6 +3,7 @@ import type { TabId } from "@/types/dashboard";
 export const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
   dashboard: "Dashboard",
   import: "Import",
+  process: "Process",
   sources: "Audio Sources",
   "sources-new": "New Sources",
   "sources-review": "Source Review",

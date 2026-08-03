@@ -1,12 +1,12 @@
 import { useState, useCallback, useMemo } from "react";
-import { ClipboardList, CheckCircle2, Send, UploadCloud, Loader2 } from "lucide-react";
+import { ClipboardList, CheckCircle2, Send, UploadCloud, Loader2, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
 import { getPendingEmptyStateDetail, getReviewEmptyStateDetail } from "@/lib/empty-state-messages";
-import { buildMetadataFromAudioItem, isMetadataComplete, reviewQueueItemFromDraft, type ReviewQueueItem } from "@/lib/queue-workflow";
+import { buildMetadataFromAudioItem, buildReviewQueueItem, DEFAULT_OUTPUT_BITRATE, isMetadataComplete, reviewQueueItemFromDraft, reviewMetadataFromDraft, type ReviewQueueItem } from "@/lib/queue-workflow";
 import type { SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadataDialog";
 import type { ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
@@ -17,6 +17,7 @@ interface DashboardQueuesProps {
   activeTab: TabId;
   showPending: boolean;
   showReview: boolean;
+  showProcess?: boolean;
   pendingItems: AudioItem[];
   reviewItems: ReviewQueueItem[];
   queueSections: { key: string; visible: boolean; title: string; items: AudioItem[] }[];
@@ -38,6 +39,7 @@ export const DashboardQueues = ({
   activeTab,
   showPending,
   showReview,
+  showProcess = false,
   pendingItems,
   reviewItems,
   queueSections,
@@ -55,6 +57,23 @@ export const DashboardQueues = ({
   setReviewItems,
 }: DashboardQueuesProps) => {
   const [isPublishingAll, setIsPublishingAll] = useState(false);
+
+  // Convert pendingItems to ReviewQueueItem format on the fly for unified Process view
+  const convertedPendingItems = useMemo<ReviewQueueItem[]>(() => {
+    return pendingItems.map((item) => {
+      const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+      return buildReviewQueueItem(item, draft, DEFAULT_OUTPUT_BITRATE);
+    });
+  }, [pendingItems]);
+
+  // Combine reviewItems + unique converted pending items for unified Process view
+  const allProcessItems = useMemo<ReviewQueueItem[]>(() => {
+    const existingIds = new Set(reviewItems.map((r) => String(r.id ?? r.title)));
+    const uniquePending = convertedPendingItems.filter(
+      (p) => !existingIds.has(String(p.id ?? p.title)),
+    );
+    return [...reviewItems, ...uniquePending];
+  }, [reviewItems, convertedPendingItems]);
 
   // Stable callbacks so memo(ReviewCard) is not broken by new function references
   const handleMetadataChange = useCallback(
@@ -87,9 +106,10 @@ export const DashboardQueues = ({
     }).length;
   }, [pendingItems]);
 
-  // Count ready items in Review (Approve)
+  // Count ready items in Review (Approve) / Process
   const readyReviewItems = useMemo(() => {
-    return reviewItems.filter((item) =>
+    const targetItems = (activeTab === "process" || showProcess) ? allProcessItems : reviewItems;
+    return targetItems.filter((item) =>
       isMetadataComplete({
         title: item.title,
         speaker: item.artist,
@@ -100,7 +120,7 @@ export const DashboardQueues = ({
         bitrate: item.bitrate || "64kbps",
       }),
     );
-  }, [reviewItems]);
+  }, [reviewItems, allProcessItems, activeTab, showProcess]);
 
   const handlePublishAllReady = async () => {
     if (readyReviewItems.length === 0) return;
@@ -153,12 +173,76 @@ export const DashboardQueues = ({
     }
   };
 
-  if (!showPending && !showReview) {
+  const isProcessTabActive = activeTab === "process" || (showProcess && !showPending && !showReview);
+
+  if (!showPending && !showReview && !isProcessTabActive) {
     return null;
   }
 
   return (
     <div className="space-y-6">
+      {/* Unified Process View */}
+      {isProcessTabActive && (
+        <section className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                Process queue ({allProcessItems.length})
+              </h2>
+              {readyReviewItems.length > 0 && (
+                <Button
+                  size="sm"
+                  disabled={isPublishingAll}
+                  onClick={() => void handlePublishAllReady()}
+                  className="h-8 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-xl shadow-md shadow-primary/20 px-3"
+                >
+                  {isPublishingAll ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <UploadCloud className="w-3.5 h-3.5" />
+                  )}
+                  {isPublishingAll ? "Publishing All..." : `Publish All Ready (${readyReviewItems.length})`}
+                </Button>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Shortcuts: <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+            </p>
+          </div>
+
+          {allProcessItems.length === 0 ? (
+            <EmptyStatePanel
+              icon={Layers}
+              title="No audio in process queue"
+              description="Import audio from sources or drop files to process and publish."
+              detail={getReviewEmptyStateDetail(scanSnapshot)}
+            />
+          ) : (
+            allProcessItems.map((item, index) => {
+              const reviewCardId = String(item.id ?? item.title);
+              return (
+                <div key={reviewCardId} id={`review-card-${reviewCardId}`}>
+                  <ReviewCard
+                    {...item}
+                    id={reviewCardId}
+                    focused={index === focusedReviewIndex}
+                    publishDestinations={publishDestinations}
+                    onToggleDestination={handleTogglePublishDestination}
+                    onPrepareAudio={handlePrepareAudio}
+                    onPublishPrepared={handlePublishPrepared}
+                    onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
+                    onMetadataChange={handleMetadataChange}
+                    onReject={handleRejectReviewItem}
+                  />
+                </div>
+              );
+            })
+          )}
+        </section>
+      )}
       {activeTab === "pending" && pendingItems.length === 0 && (
         <EmptyStatePanel
           icon={ClipboardList}

@@ -3,6 +3,7 @@ export type TabId =
   | "all"
   | "dashboard"
   | "import"
+  | "process"
   | "sources"
   | "sources-new"
   | "sources-review"
