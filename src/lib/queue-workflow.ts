@@ -58,7 +58,9 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
   ];
   const combinedText = `${item.source || ""} ${item.title || ""}`.toLowerCase();
   let sourceCategory = validCategories.find((c) => combinedText.includes(c.toLowerCase()));
-  if (!sourceCategory && /shub\s*guz/i.test(combinedText)) {
+  if (!sourceCategory && (/shub\s*guz.*fajr/i.test(combinedText) || /after\s*fajr/i.test(combinedText))) {
+    sourceCategory = "Saturday Morning";
+  } else if (!sourceCategory && /shub\s*guz/i.test(combinedText)) {
     sourceCategory = "Shubguzari";
   }
   // Prefer a real programme category over Miscellaneous from date-only filenames.

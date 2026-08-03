@@ -77,6 +77,13 @@ const CATEGORY_THUMBNAIL_MAP: Record<string, string> = {
   "saturday morning": "14iHilalSaturdayMorn.webp",
   "shubguzari saturday": "14iHilalSaturdayMorn.webp",
   "shubguzri saturday": "14iHilalSaturdayMorn.webp",
+  "shubguzari fajr": "14iHilalSaturdayMorn.webp",
+  "shubguzri fajr": "14iHilalSaturdayMorn.webp",
+  "shub guzari fajr": "14iHilalSaturdayMorn.webp",
+  "shub guzri fajr": "14iHilalSaturdayMorn.webp",
+  "after fajr": "14iHilalSaturdayMorn.webp",
+  "shubguzari after fajr": "14iHilalSaturdayMorn.webp",
+  "shubguzri after fajr": "14iHilalSaturdayMorn.webp",
 };
 
 // Pre-sorted once so getCategoryThumbnail never allocates a new array per call.

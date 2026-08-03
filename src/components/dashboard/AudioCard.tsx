@@ -31,7 +31,7 @@ const getPendingRibbonClass = (value: string) => {
 
   if (normalized.includes("jumuah")) return "border-emerald-700/20 bg-emerald-600/15 text-emerald-800";
   if (normalized.includes("morning")) return "border-orange-700/20 bg-orange-600/15 text-orange-800";
-  if (normalized.includes("shubguz") || normalized.includes("after asr") || normalized.includes("after asar") || normalized.includes("after maghrib") || normalized.includes("hayatus") || normalized.includes("saturday")) {
+  if (normalized.includes("shubguz") || normalized.includes("after asr") || normalized.includes("after asar") || normalized.includes("after maghrib") || normalized.includes("hayatus") || normalized.includes("saturday") || normalized.includes("fajr")) {
     return "border-amber-700/25 bg-amber-500/20 text-amber-900 font-semibold";
   }
   if (normalized.includes("nikah")) return "border-rose-700/20 bg-rose-600/15 text-rose-800";

@@ -158,15 +158,14 @@ export function parseAudioTitle(raw: string): {
   return { cleanTitle, speaker, category, year };
 }
 
-// Shubguzari sub-programmes must be matched before the generic parent category.
-// Captivate only has feeds for these four — bare "Shubguzari" is not publishable.
+// Shubguzari sub-programmes must be matched before generic parent categories.
+// Captivate has feeds for After Asr, After Maghrib, Hayatus Sahaba, and Saturday Morning.
 const CATEGORY_MAP: Array<[RegExp, string]> = [
   [/after\s*as[ar]r?|shub\s*guz[a-z]*\s+after\s*as[ar]r?/i, "After Asr"],
   [/after\s*maghrib|shub\s*guz[a-z]*\s+after\s*maghrib/i, "After Maghrib"],
   [/haya+tus\s*sahaba|shub\s*guz[a-z]*\s+haya/i, "Hayatus Sahaba"],
-  [/saturday\s*morning|shub\s*guz[a-z]*\s+saturday/i, "Saturday Morning"],
+  [/saturday\s*morning|shub\s*guz[a-z]*\s+saturday|saturday|shub\s*guz[a-z]*\s+fajr|after\s*fajr/i, "Saturday Morning"],
   [/jumuah|jummah|jummuah/i, "Jumuah"],
-  [/morning/i, "Morning"],
   [/taraweeh/i, "Taraweeh"],
   [/ramadaan|ramadan/i, "Ramadaan"],
   [/nikah/i, "Nikah"],
@@ -175,6 +174,7 @@ const CATEGORY_MAP: Array<[RegExp, string]> = [
   [/shub\s*guz[a-z]*/i, "Shubguzari"],
   [/eid/i, "Special"],
   [/laylatul/i, "Special"],
+  [/morning/i, "Morning"],
   [/fajr/i, "Morning"],
 ];
 
