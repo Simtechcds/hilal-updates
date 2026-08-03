@@ -20,6 +20,7 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
+import { shouldShowShubguzariSaturdayToggle } from "@/lib/audio-utils";
 import { DEFAULT_OUTPUT_BITRATE } from "@/lib/queue-workflow";
 import { getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -600,7 +601,10 @@ export const ReviewCard = memo(function ReviewCard({
                 {draft.speaker && `${draft.speaker} · `}{duration}
               </p>
             </div>
-            {(draft.category === "Saturday Morning" || draft.category === "Morning" || /saturday/i.test(title || "")) && (
+            {shouldShowShubguzariSaturdayToggle({
+              title: draft.title || title || "",
+              category: draft.category || "",
+            }) && (
               <button
                 type="button"
                 onClick={() => {

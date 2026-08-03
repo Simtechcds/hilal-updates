@@ -139,13 +139,11 @@ export function parseAudioTitle(raw: string): {
   const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
   let category = resolveCategory(categoryRaw, sectionHint, name);
 
-  // Saturday Morning Rule: Saturday morning recordings default to "Saturday Morning"
-  // (Shubguzari Fajr Program) when date is a Saturday or title contains "saturday".
-  const parsedDateObj = new Date(dateStr);
-  const isSaturday = !Number.isNaN(parsedDateObj.getTime()) && parsedDateObj.getDay() === 6;
+  // Saturday Morning Rule: default to Shubguzari Saturday when the recording date is Saturday.
+  const weekday = getRecordingWeekday(dateStr);
   const hasSaturdayText = /\bsaturday\b/i.test(raw);
 
-  if ((isSaturday || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
+  if ((weekday === 6 || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
     category = "Saturday Morning";
   }
 
@@ -183,6 +181,86 @@ function inferCategory(value: string): string {
     if (pattern.test(value)) return label;
   }
   return "Miscellaneous";
+}
+
+const MONTH_INDEX: Record<string, number> = {
+  january: 0,
+  jan: 0,
+  february: 1,
+  feb: 1,
+  march: 2,
+  mar: 2,
+  april: 3,
+  apr: 3,
+  may: 4,
+  june: 5,
+  jun: 5,
+  july: 6,
+  jul: 6,
+  august: 7,
+  aug: 7,
+  september: 8,
+  sep: 8,
+  sept: 8,
+  october: 9,
+  oct: 9,
+  november: 10,
+  nov: 10,
+  december: 11,
+  dec: 11,
+};
+
+const RECORDING_DATE_PATTERN = /\b(\d{1,2})[-\s]+([A-Za-z]{3,9})[-\s]+(20\d{2})\b/;
+
+/**
+ * Local weekday (0=Sun … 6=Sat) from a DD Month YYYY stamp in the title.
+ * Returns null when no reliable calendar date can be parsed.
+ */
+export function getRecordingWeekday(text: string): number | null {
+  const match = text.match(RECORDING_DATE_PATTERN);
+  if (!match) return null;
+
+  const day = Number(match[1]);
+  const month = MONTH_INDEX[match[2].toLowerCase()];
+  const year = Number(match[3]);
+  if (!Number.isFinite(day) || month === undefined || !Number.isFinite(year)) {
+    return null;
+  }
+
+  const date = new Date(year, month, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+    return null;
+  }
+
+  return date.getDay();
+}
+
+/**
+ * Shubguzari Saturday toggle:
+ * - Saturday date → show (default programme is Shubguzari Saturday)
+ * - Unparseable date → show for morning-family categories (manual choice)
+ * - Any other weekday → never show
+ */
+export function shouldShowShubguzariSaturdayToggle({
+  title,
+  category,
+}: {
+  title: string;
+  category: string;
+}): boolean {
+  const weekday = getRecordingWeekday(title);
+  if (weekday !== null && weekday !== 6) {
+    return false;
+  }
+
+  const normalized = category.trim().toLowerCase();
+  const isMorningFamily =
+    normalized === "morning" ||
+    normalized === "saturday morning" ||
+    normalized === "shubguzari" ||
+    /\bsaturday\b/i.test(title);
+
+  return isMorningFamily;
 }
 
 /**

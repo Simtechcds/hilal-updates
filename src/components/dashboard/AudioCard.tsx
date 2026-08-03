@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATUS_STYLES, getCategoryThumbnail } from "@/lib/constants";
+import { shouldShowShubguzariSaturdayToggle } from "@/lib/audio-utils";
 import { StatusBadge } from "./StatusBadge";
 import {
   MetadataGrid,
@@ -198,7 +199,10 @@ export const AudioCard = ({
                   {source ? ` · ${source}` : ""}
                 </p>
               </div>
-              {(draft.category === "Saturday Morning" || draft.category === "Morning" || /saturday/i.test(title || source || "")) && (
+              {shouldShowShubguzariSaturdayToggle({
+                title: `${draft.title || title || ""} ${source || ""}`,
+                category: draft.category || "",
+              }) && (
                 <button
                   type="button"
                   onClick={() => {
