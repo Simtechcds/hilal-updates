@@ -163,3 +163,206 @@
     text-wrap: balance;
   }
 }
+
+/* ── Login: grid backdrop + cursor glow ─────────────────────────────────── */
+.login-grid-base {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: login-grid-breathe 9s ease-in-out infinite;
+}
+
+@keyframes login-grid-breathe {
+  0%,
+  100% {
+    opacity: 0.04;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+.login-grid-scan,
+.login-grid-scan-x {
+  -webkit-mask-image:
+    linear-gradient(#fff 1px, transparent 1px),
+    linear-gradient(90deg, #fff 1px, transparent 1px);
+  mask-image:
+    linear-gradient(#fff 1px, transparent 1px),
+    linear-gradient(90deg, #fff 1px, transparent 1px);
+  -webkit-mask-size: 48px 48px;
+  mask-size: 48px 48px;
+  opacity: 0.7;
+  background-repeat: no-repeat;
+}
+
+.login-grid-scan {
+  background-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.02) 42%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.02) 58%,
+    transparent 100%
+  );
+  background-size: 100% 28%;
+  animation: login-grid-scan-y 7s ease-in-out infinite;
+}
+
+@keyframes login-grid-scan-y {
+  0% {
+    background-position: 0 -30%;
+  }
+  100% {
+    background-position: 0 130%;
+  }
+}
+
+.login-grid-scan-x {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.02) 42%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.02) 58%,
+    transparent 100%
+  );
+  background-size: 28% 100%;
+  animation: login-grid-scan-x 9s ease-in-out infinite;
+}
+
+@keyframes login-grid-scan-x {
+  0% {
+    background-position: -30% 0;
+  }
+  100% {
+    background-position: 130% 0;
+  }
+}
+
+.login-grid-glow {
+  background: radial-gradient(
+    380px circle at var(--login-glow-x, 50%) var(--login-glow-y, 45%),
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.12) 38%,
+    transparent 68%
+  );
+  -webkit-mask-image:
+    linear-gradient(#fff 1px, transparent 1px),
+    linear-gradient(90deg, #fff 1px, transparent 1px);
+  mask-image:
+    linear-gradient(#fff 1px, transparent 1px),
+    linear-gradient(90deg, #fff 1px, transparent 1px);
+  -webkit-mask-size: 48px 48px;
+  mask-size: 48px 48px;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.login-grid-glow.is-active {
+  opacity: 0.55;
+}
+
+/* ── Login → Dashboard: slide left + green bar wipe handoff ────────────── */
+.login-shell-exit {
+  animation: login-slide-left 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes login-slide-left {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-42%);
+    opacity: 0;
+  }
+}
+
+.login-handoff-veil {
+  overflow: hidden;
+}
+
+.login-handoff-shade {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 0);
+}
+
+.login-handoff-veil[data-phase="wipe"] .login-handoff-shade {
+  animation: login-wipe-reveal 620ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes login-wipe-reveal {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+.login-handoff-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
+.login-handoff-veil[data-phase="cover"] .login-handoff-bar {
+  opacity: 1;
+  left: 0;
+  width: 14px;
+  transform: none;
+  transition: opacity 120ms ease-out;
+}
+
+.login-handoff-veil[data-phase="wipe"] .login-handoff-bar {
+  opacity: 1;
+  animation: login-bar-wipe 620ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes login-bar-wipe {
+  0% {
+    left: 0;
+    width: 14px;
+    opacity: 1;
+  }
+  70% {
+    width: 18px;
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    width: 10px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-grid-base {
+    animation: none;
+    opacity: 0.08;
+  }
+  .login-grid-scan,
+  .login-grid-scan-x {
+    animation: none;
+    opacity: 0;
+  }
+  .login-shell-exit,
+  .login-handoff-veil,
+  .login-handoff-shade,
+  .login-handoff-bar {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}

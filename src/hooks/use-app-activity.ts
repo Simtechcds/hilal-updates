@@ -52,6 +52,7 @@ export const useAppActivity = () => {
         category: input.notificationCategory ?? "system",
         title: input.notificationTitle ?? input.title,
         description: input.notificationDescription ?? input.message,
+        level: input.level,
       });
 
       setNotifications((prev) => {

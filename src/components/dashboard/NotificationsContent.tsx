@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { EmptyStatePanel } from "@/components/dashboard/EmptyStatePanel";
-import type { NotificationItem } from "@/lib/notifications";
+import { isIssueNotification, type NotificationItem } from "@/lib/notifications";
 import { formatRelativeTime } from "@/lib/format-utils";
 
 export type { NotificationItem };
@@ -96,7 +96,8 @@ export const NotificationsContent = ({ items, onMarkAllRead, onClearAll }: Notif
         <div className="space-y-3">
           {items.map((item) => {
             const config = categoryConfig[item.category];
-            const Icon = config.icon;
+            const Icon = isIssueNotification(item) ? TriangleAlert : config.icon;
+            const isIssue = isIssueNotification(item);
 
             return (
               <div
@@ -104,25 +105,36 @@ export const NotificationsContent = ({ items, onMarkAllRead, onClearAll }: Notif
                 className={cn(
                   "rounded-2xl bg-secondary/20 p-4 transition-colors",
                   GLASS_BORDER,
-                  item.unread && "bg-primary/5",
+                  item.unread && (isIssue ? "bg-destructive/5" : "bg-primary/5"),
                 )}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
-                    <div className={cn("rounded-full p-2.5", config.iconClassName)}>
+                    <div
+                      className={cn(
+                        "rounded-full p-2.5",
+                        isIssue ? "bg-destructive/15 text-destructive" : config.iconClassName,
+                      )}
+                    >
                       <Icon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <p className="font-medium text-foreground">{item.title}</p>
-                        <span
-                          className={cn(
-                            "rounded-full border px-2.5 py-1 text-[11px] font-medium",
-                            config.badgeClassName,
-                          )}
-                        >
-                          {config.badge}
-                        </span>
+                        {isIssue ? (
+                          <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-[11px] font-medium text-destructive">
+                            Needs attention
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                              config.badgeClassName,
+                            )}
+                          >
+                            {config.badge}
+                          </span>
+                        )}
                         {item.unread && (
                           <span className="rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success">
                             New

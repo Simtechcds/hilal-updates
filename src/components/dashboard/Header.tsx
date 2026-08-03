@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, CheckCircle } from "lucide-react";
+import { Bell, ChevronDown, CheckCircle, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,6 +13,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { SYSTEM_STATUS_STYLES } from "@/lib/constants";
+import { revokeAuth } from "@/lib/auth";
 
 const accountMenuItems = [
   { label: "Settings", tab: "settings" },
@@ -36,7 +38,13 @@ export const Header = ({
   onNavigate,
   systemStatus = "online",
 }: HeaderProps) => {
+  const navigate = useNavigate();
   const statusLabel = systemStatus === "online" ? "Online" : "Offline";
+
+  const handleLogout = () => {
+    revokeAuth();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <header className="mb-6 rounded-3xl border-2 border-green-900/25 bg-background/75 pr-4 pl-16 md:px-5 py-4 shadow-md backdrop-blur-md">
@@ -110,6 +118,14 @@ export const Header = ({
                     {item.label}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="cursor-pointer rounded-lg gap-2 text-destructive focus:text-destructive"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Log out
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

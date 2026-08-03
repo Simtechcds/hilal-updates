@@ -27,6 +27,7 @@ import { useSourceScanScheduler } from "@/hooks/use-source-scan-scheduler";
 import { useReviewKeyboardShortcuts, type ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
 import { useConfiguredSourceScan } from "@/components/dashboard/source-monitor/hooks/use-configured-source-scan";
 import { useAppActivity } from "@/hooks/use-app-activity";
+import { isIssueNotification } from "@/lib/notifications";
 import { useBackendStatus } from "@/hooks/use-backend-status";
 import {
   readCachedExistingAudioFeeds,
@@ -312,8 +313,11 @@ const Index = () => {
   // Defer heavy matching so tab switches stay responsive while counts catch up.
   const deferredPipelineAudioRefs = useDeferredValue(pipelineAudioRefs);
 
+  // The bell/sidebar badge should only flag unread issues (warnings/errors),
+  // not every routine scan or queue update — those still land quietly in the
+  // Notification Center without lighting up the red counter.
   const unreadNotifications = useMemo(
-    () => notifications.filter((item) => item.unread).length,
+    () => notifications.filter((item) => item.unread && isIssueNotification(item)).length,
     [notifications],
   );
 
