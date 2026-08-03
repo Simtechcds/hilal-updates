@@ -56,9 +56,20 @@ export const resolvePublishingRoute = ({ config, metadata }) => {
     };
   }
 
+  // Graceful fallback for any Shubguzari / Shubguzri variants to Saturday Morning feed
+  if (/shub\s*guz/i.test(String(album || category || ""))) {
+    const saturdayRoute = config.specialRoutes?.find((route) => route.id === "shubguzari-saturday");
+    if (saturdayRoute) {
+      return {
+        routeId: saturdayRoute.id,
+        feedUrl: saturdayRoute.feedUrl,
+        artwork: saturdayRoute.artwork ?? config.artwork?.fallback,
+        matchedBy: "shubguzariFallback",
+      };
+    }
+  }
+
   throw new Error(
-    /^shubguzar/i.test(String(album || category || ""))
-      ? `Shubguzari must be tagged with a sub-programme before Captivate publish: After Asr, After Maghrib, Hayatus Sahaba, or Saturday Morning (got album "${album}" / category "${category}").`
-      : `No Captivate feed mapping found for album "${album}" and category "${category}".`,
+    `No Captivate feed mapping found for album "${album}" and category "${category}".`,
   );
 };
