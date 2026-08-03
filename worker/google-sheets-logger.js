@@ -22,6 +22,7 @@
 
 import { google } from "googleapis";
 import { readJson, resolveFromRoot } from "./captivate/shared.js";
+import { withRetry } from "./worker-utils.js";
 
 let sheetsClient = null;
 let authClient = null;
@@ -174,15 +175,17 @@ export const logPublishToSheet = async (publishData) => {
     // Use USER_ENTERED for HYPERLINK formulas, but prefix date with ' to force text
     row[1] = `'${row[1]}`;
 
-    const appendResult = await sheets.spreadsheets.values.append({
-      spreadsheetId: config.spreadsheetId,
-      range: `${cachedTabName}!A:M`,
-      valueInputOption: "USER_ENTERED",
-      insertDataOption: "INSERT_ROWS",
-      requestBody: {
-        values: [row],
-      },
-    });
+    const appendResult = await withRetry(() =>
+      sheets.spreadsheets.values.append({
+        spreadsheetId: config.spreadsheetId,
+        range: `${cachedTabName}!A:M`,
+        valueInputOption: "USER_ENTERED",
+        insertDataOption: "INSERT_ROWS",
+        requestBody: {
+          values: [row],
+        },
+      })
+    );
 
     // Format the new row: normal font (not bold), centered
     const updatedRange = appendResult.data.updates?.updatedRange;

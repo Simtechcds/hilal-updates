@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
@@ -28,7 +28,7 @@ export default defineConfig(async ({ mode }) => {
   }
 
   // Only load the API server plugin in dev (avoid bundling worker imports in production build)
-  let apiPlugin: any = null;
+  let apiPlugin: PluginOption = null;
   if (mode === "development") {
     try {
       const pluginPath = "./worker/api-plugin.mjs";
@@ -52,6 +52,25 @@ export default defineConfig(async ({ mode }) => {
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes("node_modules")) {
+              if (id.includes("react") || id.includes("react-dom") || id.includes("react-router-dom") || id.includes("@radix-ui")) {
+                return "vendor-framework";
+              }
+              if (id.includes("lucide-react") || id.includes("sonner") || id.includes("class-variance-authority")) {
+                return "vendor-icons-ui";
+              }
+              if (id.includes("@tanstack")) {
+                return "vendor-tanstack";
+              }
+            }
+          },
+        },
       },
     },
     define: Object.keys(envDefines).length > 0 ? envDefines : undefined,

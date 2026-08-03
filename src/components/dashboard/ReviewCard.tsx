@@ -203,7 +203,7 @@ export const ReviewCard = memo(function ReviewCard({
   onToggleDestination,
   focused = false,
   onBindShortcutActions,
-}: ReviewCardProps) => {
+}: ReviewCardProps) {
   const [isEditingMetadata, setIsEditingMetadata] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -492,7 +492,8 @@ export const ReviewCard = memo(function ReviewCard({
     }
   };
 
-  const handleReject = (skipConfirm = false) => {
+  const handleReject = useCallback((skipConfirm = false) => {
+    void skipConfirm;
     if (id === undefined) {
       toast.error("Cannot reject", { description: "Item ID is missing." });
       return;
@@ -507,16 +508,15 @@ export const ReviewCard = memo(function ReviewCard({
       description: `${draft.title} was removed from the approve queue.`,
       duration: 4000,
     });
-  };
+  }, [id, onReject, draft.title]);
 
-  const handleApprove = () => {
+  const handleApprove = useCallback(() => {
     if (isPrepared) {
       void handlePublish();
       return;
     }
-
     void handleProcess();
-  };
+  }, [isPrepared, handlePublish, handleProcess]);
 
   useEffect(() => {
     if (!onBindShortcutActions) {
@@ -531,18 +531,11 @@ export const ReviewCard = memo(function ReviewCard({
 
     return () => onBindShortcutActions(null);
   }, [
-    draft,
-    id,
-    audioUrl,
-    isPrepared,
+    handleApprove,
+    handleReject,
     isEditingMetadata,
     isBusy,
-    missingCount,
     onBindShortcutActions,
-    onPrepareAudio,
-    onPublishPrepared,
-    onReject,
-    preparedBlob,
   ]);
 
   const processLabel = isEditingMetadata

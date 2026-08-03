@@ -6,17 +6,13 @@ import { SpeakerCombobox } from "@/components/dashboard/SpeakerCombobox";
 import { useSpeakerRegistry } from "@/hooks/use-speaker-registry";
 import { cn } from "@/lib/utils";
 import { getCategoryThumbnail } from "@/lib/constants";
+import {
+  getMissingRequiredMetadataFields,
+  type PendingMetadataDraft,
+} from "@/types/pending-metadata";
 
-export type PendingMetadataDraft = {
-  title: string;
-  speaker: string;
-  category: string;
-  album: string;
-  year: string;
-  genre: string;
-  bitrate: string;
-  thumbnail?: string;
-};
+export type { PendingMetadataDraft };
+export { getMissingRequiredMetadataFields };
 
 export const updatePendingMetadata = <K extends keyof PendingMetadataDraft>(
   metadata: PendingMetadataDraft,
@@ -30,23 +26,6 @@ export const updatePendingMetadata = <K extends keyof PendingMetadataDraft>(
   }
   return next;
 };
-
-const REQUIRED_FIELDS = ["title", "speaker", "category"] as const satisfies ReadonlyArray<
-  keyof PendingMetadataDraft
->;
-type RequiredMetadataField = (typeof REQUIRED_FIELDS)[number];
-
-const REQUIRED_LABELS: Record<RequiredMetadataField, string> = {
-  title: "Title",
-  speaker: "Speaker",
-  category: "Category",
-};
-
-export const getMissingRequiredMetadataFields = (metadata: PendingMetadataDraft) =>
-  REQUIRED_FIELDS.flatMap((field) => {
-    const value = metadata[field];
-    return typeof value !== "string" || value.trim() === "" ? [REQUIRED_LABELS[field]] : [];
-  });
 
 // ─── Artwork + category summary (left column) ───────────────────────────────
 
@@ -168,7 +147,7 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
         </div>
 
         {/* Split metadata panels */}
-        <div className="flex flex-col md:flex-row flex-1">
+        <div className="flex flex-col md:flex-row flex-1 overflow-x-auto">
           {/* Hilal metadata */}
           <div className="flex-1 border-b md:border-b-0 md:border-r border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 content-start">
             <FieldRow label="Speaker"  value={draft.speaker} />
@@ -193,7 +172,7 @@ export const MetadataGrid = ({ draft, khataniDraft, className }: MetadataGridPro
   }
 
   return (
-    <div className={cn("flex-1 min-w-0", className)}>
+    <div className={cn("flex-1 min-w-0 overflow-x-auto", className)}>
       {/* Row 1 */}
       <div className="grid grid-cols-1 border-b border-border/30 sm:grid-cols-3">
         <MetaCell label="Speaker" value={draft.speaker} />

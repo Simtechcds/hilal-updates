@@ -205,7 +205,7 @@ export const ReviewMetadataPanel = ({
           activeKhataniTab === "khatani" && khataniDraft ? (
             <MetadataEditForm
               draft={khataniDraft}
-              onChange={setKhataniDraft as any}
+              onChange={(updated) => setKhataniDraft(updated)}
               isKhatani={true}
               onSave={() => {
                 const next = { ...khataniDraft, bitrate: khataniDraft.bitrate || DEFAULT_OUTPUT_BITRATE };

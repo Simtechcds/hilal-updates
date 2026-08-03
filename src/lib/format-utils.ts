@@ -39,6 +39,9 @@ export const formatPublishTime = (value: string | Date): string => {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 };
 
+// Constructed once at module level — Intl.RelativeTimeFormat is expensive to create
+const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
 export const formatRelativeTime = (value: string) => {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
@@ -46,25 +49,24 @@ export const formatRelativeTime = (value: string) => {
   }
 
   const diffSeconds = Math.round((parsed.getTime() - Date.now()) / 1000);
-  const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
   if (Math.abs(diffSeconds) < 60) {
-    return formatter.format(diffSeconds, "second");
+    return rtf.format(diffSeconds, "second");
   }
 
   const diffMinutes = Math.round(diffSeconds / 60);
   if (Math.abs(diffMinutes) < 60) {
-    return formatter.format(diffMinutes, "minute");
+    return rtf.format(diffMinutes, "minute");
   }
 
   const diffHours = Math.round(diffMinutes / 60);
   if (Math.abs(diffHours) < 24) {
-    return formatter.format(diffHours, "hour");
+    return rtf.format(diffHours, "hour");
   }
 
   const diffDays = Math.round(diffHours / 24);
   if (Math.abs(diffDays) < 7) {
-    return formatter.format(diffDays, "day");
+    return rtf.format(diffDays, "day");
   }
 
   return formatTimestamp(value);

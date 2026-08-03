@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Volume2 } from "lucide-react";
+import { Pause, Play, Volume2, RotateCcw, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { WaveformVisualizer } from "./WaveformVisualizer";
+
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+
+// Persists the user's chosen playback speed across card switches within the
+// same session. Lives outside the component so it survives re-mounts.
+let persistedSpeed = 1;
 
 export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: string | null }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -10,6 +16,7 @@ export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: stri
   const [currentTime, setCurrentTime] = useState(0);
   const [totalDuration, setTotalDuration] = useState(0);
   const [volume, setVolume] = useState(1);
+  const [playbackSpeed, setPlaybackSpeed] = useState(persistedSpeed);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -34,12 +41,16 @@ export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: stri
     };
   }, []);
 
-  // Reset state when audio source changes
+  // Reset position when audio source changes — but preserve user's speed preference
   useEffect(() => {
     setIsPlaying(false);
     setCurrentTime(0);
     setTotalDuration(0);
     setIsLoading(false);
+    // Re-apply persisted speed to the new audio element after load
+    if (audioRef.current) {
+      audioRef.current.playbackRate = persistedSpeed;
+    }
   }, [playableAudioUrl]);
 
   const progressPct = totalDuration > 0 ? (currentTime / totalDuration) * 100 : 0;
@@ -62,6 +73,25 @@ export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: stri
     const t = (pct / 100) * totalDuration;
     audio.currentTime = t;
     setCurrentTime(t);
+  };
+
+  const handleSkip = (seconds: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const nextTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + seconds));
+    audio.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
+
+  const handleCycleSpeed = () => {
+    const audio = audioRef.current;
+    const currentIndex = SPEED_OPTIONS.indexOf(playbackSpeed);
+    const nextSpeed = SPEED_OPTIONS[(currentIndex + 1) % SPEED_OPTIONS.length];
+    persistedSpeed = nextSpeed;
+    setPlaybackSpeed(nextSpeed);
+    if (audio) {
+      audio.playbackRate = nextSpeed;
+    }
   };
 
   const handleVolume = (val: number[]) => {
@@ -88,11 +118,47 @@ export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: stri
               ? <Pause className="h-3.5 w-3.5" />
               : <Play className="ml-0.5 h-3.5 w-3.5" />}
         </Button>
+
+        {/* Skip controls */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          onClick={() => handleSkip(-10)}
+          disabled={!playableAudioUrl}
+          title="Rewind 10 seconds"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          onClick={() => handleSkip(10)}
+          disabled={!playableAudioUrl}
+          title="Forward 10 seconds"
+        >
+          <RotateCw className="h-3.5 w-3.5" />
+        </Button>
+
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmt(currentTime)}</span>
         <div className="min-w-0 flex-1">
           <WaveformVisualizer progress={progressPct} onClick={handleSeek} />
         </div>
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmt(totalDuration)}</span>
+
+        {/* Playback Speed Button */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 px-2 text-[11px] font-mono font-medium shrink-0 text-muted-foreground hover:text-foreground border-border/50"
+          onClick={handleCycleSpeed}
+          disabled={!playableAudioUrl}
+          title="Cycle playback speed"
+        >
+          {playbackSpeed}x
+        </Button>
+
         <div className="hidden items-center gap-2 md:flex">
           <Volume2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <Slider value={[volume]} max={1} step={0.01} onValueChange={handleVolume} className="w-20" />
@@ -101,3 +167,4 @@ export const ReviewAudioPlayer = ({ playableAudioUrl }: { playableAudioUrl: stri
     </div>
   );
 };
+

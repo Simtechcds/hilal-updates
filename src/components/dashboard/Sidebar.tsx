@@ -41,6 +41,15 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 /* ── Nav item ──────────────────────────────────────────────────────────────── */
 
+// Defined at module level — never re-allocated on render
+const BADGE_COLORS: Record<string, string> = {
+  green: "bg-green-100 text-green-800",
+  amber: "bg-amber-100 text-amber-800",
+  blue:  "bg-blue-100 text-blue-800",
+};
+
+
+
 function NavItem({
   id, label, icon: Icon, isActive, onClick, badge, badgeVariant = "green", dimmed, collapsed,
 }: {
@@ -49,12 +58,6 @@ function NavItem({
   badge?: number | null; badgeVariant?: "green" | "amber" | "blue";
   dimmed?: boolean; collapsed: boolean;
 }) {
-  const badgeColors: Record<string, string> = {
-    green: "bg-green-100 text-green-800",
-    amber: "bg-amber-100 text-amber-800",
-    blue:  "bg-blue-100 text-blue-800",
-  };
-
   const btn = (
     <button
       onClick={onClick}
@@ -74,7 +77,7 @@ function NavItem({
           {badge != null && badge > 0 && (
             <span className={cn(
               "min-w-[22px] h-5 px-1.5 rounded-full text-[10px] font-semibold flex items-center justify-center",
-              isActive ? "bg-white/25 text-primary-foreground" : badgeColors[badgeVariant],
+              isActive ? "bg-white/25 text-primary-foreground" : BADGE_COLORS[badgeVariant],
             )}>
               {badge}
             </span>

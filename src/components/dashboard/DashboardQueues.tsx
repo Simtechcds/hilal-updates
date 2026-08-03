@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { ClipboardList, CheckCircle2 } from "lucide-react";
 import { AudioCard } from "@/components/dashboard/AudioCard";
 import { ReviewCard } from "@/components/dashboard/ReviewCard";
@@ -52,6 +53,29 @@ export const DashboardQueues = ({
   if (!showPending && !showReview) {
     return null;
   }
+
+  // Stable callbacks so memo(ReviewCard) is not broken by new function references
+  const handleMetadataChange = useCallback(
+    (reviewId: string | number, metadata: PendingMetadataDraft) => {
+      setReviewItems((prev) =>
+        prev.map((it) =>
+          String(it.id ?? it.title) === String(reviewId)
+            ? reviewQueueItemFromDraft(it, metadata)
+            : it,
+        ),
+      );
+    },
+    [setReviewItems],
+  );
+
+  const handleRejectReviewItem = useCallback(
+    (id: string | number) => {
+      setReviewItems((prev) =>
+        prev.filter((it) => String(it.id ?? it.title) !== String(id)),
+      );
+    },
+    [setReviewItems],
+  );
 
   return (
     <div className="space-y-6">
@@ -116,7 +140,6 @@ export const DashboardQueues = ({
           </div>
           {reviewItems.map((item, index) => {
             const reviewCardId = String(item.id ?? item.title);
-
             return (
               <div key={reviewCardId} id={`review-card-${reviewCardId}`}>
                 <ReviewCard
@@ -128,20 +151,8 @@ export const DashboardQueues = ({
                   onPrepareAudio={handlePrepareAudio}
                   onPublishPrepared={handlePublishPrepared}
                   onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
-                  onMetadataChange={(reviewId, metadata) => {
-                    setReviewItems((prev) =>
-                      prev.map((it) =>
-                        String(it.id ?? it.title) === String(reviewId)
-                          ? reviewQueueItemFromDraft(it, metadata)
-                          : it,
-                      ),
-                    );
-                  }}
-                  onReject={(id) => {
-                    setReviewItems((prev) =>
-                      prev.filter((it) => String(it.id ?? it.title) !== String(id)),
-                    );
-                  }}
+                  onMetadataChange={handleMetadataChange}
+                  onReject={handleRejectReviewItem}
                 />
               </div>
             );

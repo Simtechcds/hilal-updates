@@ -179,7 +179,7 @@ export const usePublishAudio = ({
         return false;
       }
     },
-    [cloudDriveConfig, podcastFeedConfig, publishDestinations, recordActivity, persistPublishHistory, setPublishedItems, setReviewItems],
+    [publishDestinations, recordActivity, persistPublishHistory, setPublishedItems, setReviewItems, sendPublishRequest],
   );
 
   const handleDeletePublished = useCallback(

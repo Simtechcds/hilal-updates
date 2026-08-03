@@ -71,6 +71,10 @@ const CATEGORY_THUMBNAIL_MAP: Record<string, string> = {
   "shubguzari saturday": "14iHilalSaturdayMorn.webp",
 };
 
+// Pre-sorted once so getCategoryThumbnail never allocates a new array per call.
+// Longer keys first ensures "saturday morning" matches before "morning".
+const SORTED_THUMBNAIL_KEYS = Object.keys(CATEGORY_THUMBNAIL_MAP).sort((a, b) => b.length - a.length);
+
 export const getCategoryThumbnail = (value: string | undefined) => {
   if (!value) return `/audio/iHilal_webp/09iHilalMiscellaneous.webp`;
   
@@ -81,9 +85,8 @@ export const getCategoryThumbnail = (value: string | undefined) => {
     return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[normalized]}`;
   }
   
-  // Prefer longer keys so "saturday morning" wins over "morning"
-  const keysByLength = Object.keys(CATEGORY_THUMBNAIL_MAP).sort((a, b) => b.length - a.length);
-  for (const key of keysByLength) {
+  // Partial match — pre-sorted so longer keys win
+  for (const key of SORTED_THUMBNAIL_KEYS) {
     if (normalized.includes(key)) {
       return `/audio/iHilal_webp/${CATEGORY_THUMBNAIL_MAP[key]}`;
     }

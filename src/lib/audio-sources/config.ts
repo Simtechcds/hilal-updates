@@ -1,13 +1,8 @@
 import type { LiveMasjidSourceConfig, MasjidSiteSourceConfig } from "./types";
+import { MEGA_FOLDERS } from "../../../worker/mega-folder-urls.js";
 
 export const MIXLR_RECORDINGS_URL = "https://ihilal.mixlr.com/recordings";
-export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = [
-  { section: "Morning", shareUrl: "https://mega.nz/folder/0w8DyCyT#nW5-_7b4jkEXXireUdWcKQ" },
-  { section: "Jumuah", shareUrl: "https://mega.nz/folder/IgMihZDL#TwkEzJiz6yd-qxPyHn2jJg" },
-  { section: "Shubguzari", shareUrl: "https://mega.nz/folder/Y4EHCD6B#NFTyCOtH0syyY1oISL7GGA" },
-  { section: "Special", shareUrl: "https://mega.nz/folder/I0NHgajK#JHGoiVMW63egFSQ2i9uwzA" },
-  { section: "Jalsa", shareUrl: "https://mega.nz/folder/dtlnGapY#Gd4EnWxoV3XTN32waoMp6w" },
-];
+export const MEGA_FOLDER_LINKS: Array<{ section: string; shareUrl: string }> = MEGA_FOLDERS;
 
 /** First folder link — used as the default scan URL for the MEGA Drive source card. */
 export const MEGA_DRIVE_SHARE_URL = MEGA_FOLDER_LINKS[0].shareUrl;
