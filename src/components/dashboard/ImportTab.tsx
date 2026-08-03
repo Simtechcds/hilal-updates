@@ -277,91 +277,35 @@ function SourceItemRow({ title, subtitle, category, importing, ready, onImport }
   );
 }
 
-// ─── Panel: Mixlr ─────────────────────────────────────────────────────────
+// ─── Panel: Cloud & Site (MEGA + Masjid Site) ─────────────────────────────
 
-function MixlrPanel({ result, isScanning, onRunScan, importing, onImport }: {
-  result?: SourceScanSummary;
-  isScanning: boolean;
-  onRunScan: () => Promise<void>;
-  importing: string | null;
-  onImport: (item: AudioItem) => void;
-}) {
-  const items = result?.items ?? [];
-  return (
-    <div className={cn("glass-card p-5", GLASS_BORDER)}>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: "#f97316" }}>
-            <Radio className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="font-semibold text-[15px]">Mixlr</p>
-            <p className="text-[12px] text-muted-foreground">Live broadcasts · Al-Muthakkir channel</p>
-          </div>
-        </div>
-        <button type="button" onClick={() => void onRunScan()} disabled={isScanning}
-          className="rounded-full h-8 px-3.5 text-[12px] font-medium text-white flex items-center gap-1.5 disabled:opacity-60 transition-all"
-          style={{ background: "hsl(var(--primary))" }}>
-          {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-          {isScanning ? "Scanning…" : "Scan"}
-        </button>
-      </div>
-
-      {!result ? (
-        <p className="text-center py-6 text-[12px] text-muted-foreground">No scan yet — click Scan to load recordings.</p>
-      ) : items.length === 0 ? (
-        <p className="text-center py-6 text-[12px] text-muted-foreground">No recordings found. Try scanning.</p>
-      ) : (
-        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
-          {items.slice(0, 10).map((item) => {
-            const audioItem = scanItemToAudioItem(item, "mixlr");
-            return (
-              <SourceItemRow key={item.id}
-                title={item.title ?? item.id}
-                subtitle={[item.duration, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
-                category={item.section}
-                importing={importing === String(item.id)}
-                ready={isItemReady(audioItem)}
-                onImport={() => onImport(audioItem)} />
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Panel: Live Sources (MEGA + LiveMasjid + MasjidSite) ─────────────────
-
-function LiveSourcePanel({ megaResult, liveMasjidResult, masjidSiteResult, importing, onImport }: {
+function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }: {
   megaResult?: SourceScanSummary;
-  liveMasjidResult?: SourceScanSummary;
   masjidSiteResult?: SourceScanSummary;
   importing: string | null;
   onImport: (item: AudioItem) => void;
 }) {
   const sources = [
     { id: "mega" as const, label: "MEGA", provider: "mega-drive", result: megaResult, Icon: Cloud },
-    { id: "livemasjid" as const, label: "Live Masjid", provider: "livemasjid", result: liveMasjidResult, Icon: Building2 },
     { id: "masjid-site" as const, label: "Masjid Site", provider: "masjid-site", result: masjidSiteResult, Icon: Building2 },
   ];
-  const [source, setSource] = useState<"mega" | "livemasjid" | "masjid-site">("mega");
+  const [source, setSource] = useState<"mega" | "masjid-site">("mega");
   const active = sources.find((s) => s.id === source)!;
   const items = active.result?.items ?? [];
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
       <div className="flex items-center gap-3 mb-3">
-        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: "#1B4D7A" }}>
-          <Building2 className="w-4 h-4" />
+        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white bg-blue-600">
+          <Cloud className="w-4 h-4" />
         </div>
         <div>
-          <p className="font-semibold text-[15px]">Live Sources</p>
-          <p className="text-[12px] text-muted-foreground">MEGA Drive · Live Masjid · Masjid Site</p>
+          <p className="font-semibold text-[15px]">Cloud &amp; Site Sources</p>
+          <p className="text-[12px] text-muted-foreground">MEGA Drive · Masjid Site</p>
         </div>
       </div>
 
-      {/* Source tabs */}
+      {/* Tabs */}
       <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-3">
         {sources.map((s) => (
           <button key={s.id} type="button" onClick={() => setSource(s.id)}
@@ -375,7 +319,7 @@ function LiveSourcePanel({ megaResult, liveMasjidResult, masjidSiteResult, impor
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
           style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
-          <Building2 className="w-5 h-5 text-muted-foreground" />
+          <Cloud className="w-5 h-5 text-muted-foreground" />
           <p className="text-[13px] font-semibold">No recordings found</p>
           <p className="text-[11px] text-muted-foreground">Run a scan from Audio Sources to load latest recordings.</p>
         </div>
@@ -387,6 +331,82 @@ function LiveSourcePanel({ megaResult, liveMasjidResult, masjidSiteResult, impor
               <SourceItemRow key={item.id}
                 title={item.title ?? item.id}
                 subtitle={[item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
+                category={item.section}
+                importing={importing === String(item.id)}
+                ready={isItemReady(audioItem)}
+                onImport={() => onImport(audioItem)} />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Panel: Live Broadcasts (Live Masjid + Mixlr) ─────────────────────────
+
+function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunScan, importing, onImport }: {
+  liveMasjidResult?: SourceScanSummary;
+  mixlrResult?: SourceScanSummary;
+  isScanning: boolean;
+  onRunScan: () => Promise<void>;
+  importing: string | null;
+  onImport: (item: AudioItem) => void;
+}) {
+  const sources = [
+    { id: "livemasjid" as const, label: "Live Masjid", provider: "livemasjid", result: liveMasjidResult },
+    { id: "mixlr" as const, label: "Mixlr", provider: "mixlr", result: mixlrResult },
+  ];
+  const [source, setSource] = useState<"livemasjid" | "mixlr">("livemasjid");
+  const active = sources.find((s) => s.id === source)!;
+  const items = active.result?.items ?? [];
+
+  return (
+    <div className={cn("glass-card p-5", GLASS_BORDER)}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: source === "mixlr" ? "#f97316" : "#1B4D7A" }}>
+            {source === "mixlr" ? <Radio className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
+          </div>
+          <div>
+            <p className="font-semibold text-[15px]">Live Broadcasts</p>
+            <p className="text-[12px] text-muted-foreground">Live Masjid · Mixlr Channel</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => void onRunScan()} disabled={isScanning}
+          className="rounded-full h-8 px-3.5 text-[12px] font-medium text-white flex items-center gap-1.5 disabled:opacity-60 transition-all"
+          style={{ background: "hsl(var(--primary))" }}>
+          {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          {isScanning ? "Scanning…" : "Scan"}
+        </button>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-3">
+        {sources.map((s) => (
+          <button key={s.id} type="button" onClick={() => setSource(s.id)}
+            className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
+              source === s.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
+          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
+          {source === "mixlr" ? <Radio className="w-5 h-5 text-muted-foreground" /> : <Building2 className="w-5 h-5 text-muted-foreground" />}
+          <p className="text-[13px] font-semibold">No recordings found</p>
+          <p className="text-[11px] text-muted-foreground">Run a scan to load latest live recordings.</p>
+        </div>
+      ) : (
+        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
+          {items.slice(0, 10).map((item) => {
+            const audioItem = scanItemToAudioItem(item, active.provider);
+            return (
+              <SourceItemRow key={item.id}
+                title={item.title ?? item.id}
+                subtitle={[item.duration, item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 importing={importing === String(item.id)}
                 ready={isItemReady(audioItem)}
@@ -458,11 +478,12 @@ export function ImportTab({ scanResults, isScanning, onRunScan, onImport }: Impo
         <InboxPanel files={inboxFiles} importing={importing} onImport={handleImportFromInbox} onDelete={handleDeleteFromInbox} />
       </div>
 
-      {/* Row 2: Mixlr  +  Live Sources */}
+      {/* Row 2: MEGA & Masjid Site  +  Live Masjid & Mixlr */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <MixlrPanel result={mixlrResult} isScanning={isScanning} onRunScan={onRunScan} importing={importing} onImport={handleImportScanItem} />
-        <LiveSourcePanel megaResult={megaResult} liveMasjidResult={liveMasjidResult} masjidSiteResult={masjidSiteResult} importing={importing} onImport={handleImportScanItem} />
+        <CloudAndSitePanel megaResult={megaResult} masjidSiteResult={masjidSiteResult} importing={importing} onImport={handleImportScanItem} />
+        <LiveAndMixlrPanel liveMasjidResult={liveMasjidResult} mixlrResult={mixlrResult} isScanning={isScanning} onRunScan={onRunScan} importing={importing} onImport={handleImportScanItem} />
       </div>
     </div>
   );
 }
+
