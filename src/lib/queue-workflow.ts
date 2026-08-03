@@ -56,11 +56,11 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
     "Taraweeh",
     "Nikah",
   ];
-  const sourceCategory = validCategories.find(
-    (c) =>
-      item.source?.toLowerCase().includes(c.toLowerCase()) ||
-      item.title?.toLowerCase().includes(c.toLowerCase()),
-  );
+  const combinedText = `${item.source || ""} ${item.title || ""}`.toLowerCase();
+  let sourceCategory = validCategories.find((c) => combinedText.includes(c.toLowerCase()));
+  if (!sourceCategory && /shub\s*guz/i.test(combinedText)) {
+    sourceCategory = "Shubguzari";
+  }
   // Prefer a real programme category over Miscellaneous from date-only filenames.
   // Sub-programmes (After Asr, etc.) from the title beat a generic MEGA "Shubguzari" section.
   const category =

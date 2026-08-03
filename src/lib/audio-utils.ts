@@ -12,7 +12,7 @@ const SPEAKER_PREFIXES = ["moulana", "mufti", "sheikh", "shaykh", "imam", "hafiz
   "hajee", "haji", "bhai", "dr", "molana", "shaikh"];
 
 const CATEGORY_WORD_PATTERN =
-  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|shubguzri|shubguzarie|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|eid|after\s*as[ar]r?|after\s*maghrib|haya+tus|saturday)\b/i;
+  /\b(morning|jumuah|jummah|jummuah|special|shub\s*guz[a-z]*|shubguzari|shubguzri|shubguzarie|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|eid|after\s*as[ar]r?|after\s*maghrib|haya+tus|saturday)\b/i;
 
 /**
  * Parses a structured audio filename into clean metadata fields.
@@ -151,10 +151,10 @@ export function parseAudioTitle(raw: string): {
 // Shubguzari sub-programmes must be matched before the generic parent category.
 // Captivate only has feeds for these four — bare "Shubguzari" is not publishable.
 const CATEGORY_MAP: Array<[RegExp, string]> = [
-  [/after\s*as[ar]r?|shubguzar[iy]e?\s+after\s*as[ar]r?/i, "After Asr"],
-  [/after\s*maghrib|shubguzar[iy]e?\s+after\s*maghrib/i, "After Maghrib"],
-  [/haya+tus\s*sahaba|shubguzar[iy]e?\s+haya/i, "Hayatus Sahaba"],
-  [/saturday\s*morning|shubguzar[iy]e?\s+saturday/i, "Saturday Morning"],
+  [/after\s*as[ar]r?|shub\s*guz[a-z]*\s+after\s*as[ar]r?/i, "After Asr"],
+  [/after\s*maghrib|shub\s*guz[a-z]*\s+after\s*maghrib/i, "After Maghrib"],
+  [/haya+tus\s*sahaba|shub\s*guz[a-z]*\s+haya/i, "Hayatus Sahaba"],
+  [/saturday\s*morning|shub\s*guz[a-z]*\s+saturday/i, "Saturday Morning"],
   [/jumuah|jummah|jummuah/i, "Jumuah"],
   [/morning/i, "Morning"],
   [/taraweeh/i, "Taraweeh"],
@@ -162,7 +162,7 @@ const CATEGORY_MAP: Array<[RegExp, string]> = [
   [/nikah/i, "Nikah"],
   [/jalsa/i, "Jalsa"],
   [/special/i, "Special"],
-  [/shubguzar[iy]e?/i, "Shubguzari"],
+  [/shub\s*guz[a-z]*/i, "Shubguzari"],
   [/eid/i, "Special"],
   [/laylatul/i, "Special"],
   [/fajr/i, "Morning"],

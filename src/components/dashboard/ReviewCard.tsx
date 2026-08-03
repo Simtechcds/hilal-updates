@@ -91,6 +91,9 @@ const getReviewRibbonClass = (value: string) => {
 
   if (normalized.includes("jumuah")) return "bg-emerald-600/15 text-emerald-800 border-emerald-600/20";
   if (normalized.includes("morning")) return "bg-orange-600/15 text-orange-800 border-orange-600/20";
+  if (normalized.includes("shubguz") || normalized.includes("after asr") || normalized.includes("after asar") || normalized.includes("after maghrib") || normalized.includes("hayatus") || normalized.includes("saturday")) {
+    return "bg-amber-500/20 text-amber-900 border-amber-600/30 font-semibold";
+  }
   if (normalized.includes("nikah")) return "bg-rose-600/15 text-rose-800 border-rose-600/20";
   if (normalized.includes("special")) return "bg-blue-600/15 text-blue-800 border-blue-600/20";
   if (normalized.includes("ramadaan") || normalized.includes("ramadan")) return "bg-violet-600/15 text-violet-800 border-violet-600/20";
@@ -121,6 +124,15 @@ const HILAL_TO_KHATANI_CATEGORY: Record<string, string> = {
   "ramadan":          "Ramadaan",
   "ijtima":           "Ijtima",
   "exclusive":        "Exclusive",
+  "shubguzari":       "Fajr Advices",
+  "shubguzri":        "Fajr Advices",
+  "shub guzari":      "Fajr Advices",
+  "shub guzri":       "Fajr Advices",
+  "after asr":        "Fajr Advices",
+  "after asar":       "Fajr Advices",
+  "after maghrib":    "Fajr Advices",
+  "hayatus sahaba":   "Fajr Advices",
+  "saturday morning": "Fajr Advices",
 };
 
 type KhataniJsonRow = { Category: string; Albums: string };

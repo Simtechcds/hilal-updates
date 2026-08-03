@@ -134,7 +134,7 @@ export const getRssFeedTab = (feed: ExistingAudioFeed): RssFeedTabId => {
     return "ramadaan";
   }
 
-  if (id.startsWith("shubguzari-") || category.includes("shubguzari") || category.includes("shub guzari")) {
+  if (id.startsWith("shubguzari-") || id.startsWith("shubguzri-") || category.includes("shubguzari") || category.includes("shubguzri") || category.includes("shub guzari") || category.includes("shub guzri")) {
     return "shubguzari";
   }
 
@@ -164,7 +164,7 @@ export const getCsvCategoryTab = (category?: string): CsvCategoryTabId => {
     return "ramadaan";
   }
 
-  if (value.includes("shubguzari") || value.includes("shub guzari")) {
+  if (value.includes("shubguzari") || value.includes("shubguzri") || value.includes("shub guzari") || value.includes("shub guzri")) {
     return "shubguzari";
   }
 

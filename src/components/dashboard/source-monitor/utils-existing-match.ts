@@ -18,7 +18,7 @@ import {
 } from "./utils";
 
 const CATEGORY_HINT_PATTERN =
-  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr)\b/i;
+  /\b(morning|jumuah|jummah|jummuah|special|shub\s*guz[a-z]*|shubguzari|shubguzri|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr)\b/i;
 
 const extractCategoryHint = (...values: Array<string | undefined>) => {
   for (const value of values) {
