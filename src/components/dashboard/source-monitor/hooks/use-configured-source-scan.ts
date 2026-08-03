@@ -180,23 +180,33 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
         );
       };
 
-      const { results, completedAt, loadedItems } = await runConfiguredSourceScan({
+      const { results, completedAt } = await runConfiguredSourceScan({
         megaFolderLinks: megaFolderLinksRef.current,
         onSourceResult: handleSourceResult,
       });
       const completedNotice = `Scan completed at ${completedAt}`;
 
-      setScanResults(results);
+      // Fold raw scan outcomes onto current state so empty errors do not wipe cache.
+      let mergedForToast: SourceScanSummary[] = results;
+      setScanResults((current) => {
+        const merged = results.reduce(
+          (acc, result) => mergeScanResult(acc, result),
+          current,
+        );
+        mergedForToast = merged;
+        persistSourceScanCache({
+          results: merged,
+          lastScanLabel: completedAt,
+          scanNotice: completedNotice,
+        });
+        return merged;
+      });
       setLastScanLabel(completedAt);
       setScanNotice(completedNotice);
-      persistSourceScanCache({
-        results,
-        lastScanLabel: completedAt,
-        scanNotice: completedNotice,
-      });
 
+      const loadedItems = mergedForToast.reduce((total, result) => total + result.items.length, 0);
       if (loadedItems === 0) {
-        const sourceHints = results
+        const sourceHints = mergedForToast
           .map((result) => `${result.sourceName}: ${result.message}`)
           .join(" · ");
         toast.warning("Scan finished with no audio files", {

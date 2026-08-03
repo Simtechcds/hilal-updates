@@ -16,6 +16,15 @@ import { assertProxyAudioUrlAllowed } from "../proxy-audio-policy.mjs";
 
 const megaAudioCache = new Map();
 
+/** Load browser-shared TypeScript scan modules (Vite SSR in dev, native import under tsx). */
+const loadSourceScanModule = async (viteModuleId, ctx) => {
+  if (ctx?.vite?.ssrLoadModule) {
+    return ctx.vite.ssrLoadModule(viteModuleId);
+  }
+  const relativeFromRoutes = `../../${viteModuleId.replace(/^\//, "")}`;
+  return import(relativeFromRoutes);
+};
+
 // Short-lived cache for source audio downloads during dual processing.
 // Same source URL is requested twice (Hilal + Khatani) within seconds.
 const sourceAudioCache = new Map();
@@ -302,11 +311,14 @@ export const handleEmbedMetadata = async (req, res) => {
   return true;
 };
 
-export const handleScanMasjidSite = async (req, res) => {
+export const handleScanMasjidSite = async (req, res, ctx = {}) => {
   if (req.method !== "GET") return false;
 
   try {
-    const { scanMasjidSiteSource } = await import("../../src/lib/audio-sources/masjid-site.ts");
+    const { scanMasjidSiteSource } = await loadSourceScanModule(
+      "/src/lib/audio-sources/masjid-site.ts",
+      ctx,
+    );
     const summary = await scanMasjidSiteSource({ limit: 30 });
     sendJson(res, 200, { ok: true, summary });
   } catch (error) {
@@ -315,13 +327,16 @@ export const handleScanMasjidSite = async (req, res) => {
   return true;
 };
 
-export const handleScanLiveMasjid = async (req, res) => {
+export const handleScanLiveMasjid = async (req, res, ctx = {}) => {
   if (req.method !== "GET") return false;
 
   try {
     const requestUrl = getRequestUrl(req);
     const limit = Number(requestUrl.searchParams.get("limit") ?? "5");
-    const { scanLiveMasjidSource } = await import("../../src/lib/audio-sources/live-masjid.ts");
+    const { scanLiveMasjidSource } = await loadSourceScanModule(
+      "/src/lib/audio-sources/live-masjid.ts",
+      ctx,
+    );
     const result = await scanLiveMasjidSource({ limit });
     sendJson(res, 200, { ok: true, result });
   } catch (error) {

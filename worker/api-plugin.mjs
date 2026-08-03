@@ -9,7 +9,9 @@ export const createApiServerPlugin = () => ({
         return;
       }
 
-      const handled = await handleApiRequest(req, res);
+      // Pass Vite so scan routes can ssrLoadModule TypeScript sources
+      // (native dynamic import fails on extensionless relative imports).
+      const handled = await handleApiRequest(req, res, { vite: server });
       if (!handled) {
         next();
       }

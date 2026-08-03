@@ -49,7 +49,7 @@ const API_ROUTES = [
   { path: "/api/trigger-auto-scan", handler: handleTriggerAutoScan },
 ];
 
-export const handleApiRequest = async (req, res) => {
+export const handleApiRequest = async (req, res, ctx = {}) => {
   if (!verifyApiAuth(req, res)) {
     return true;
   }
@@ -61,7 +61,7 @@ export const handleApiRequest = async (req, res) => {
     return false;
   }
 
-  const handled = await route.handler(req, res);
+  const handled = await route.handler(req, res, ctx);
   if (!handled) {
     sendJson(res, 405, { ok: false, error: "Method not allowed" });
   }
