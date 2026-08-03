@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Globe, Radio, Wifi, Cloud } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import { applySourceDisplayFilter } from "@/lib/source-display-filters";
@@ -107,9 +106,6 @@ export const DashboardView = ({
 
   return (
     <div className="space-y-4">
-      {/* Automation status bar */}
-      <AutomationBar settings={automationSettings} onChange={onAutomationChange} />
-
       {/* Pipeline progress */}
       <PipelineProgress counts={counts} onTabChange={onTabChange} />
 
@@ -174,6 +170,9 @@ export const DashboardView = ({
           </div>
         </div>
       )}
+
+      {/* Automation status — bottom of dashboard */}
+      <AutomationBar settings={automationSettings} onChange={onAutomationChange} />
     </div>
   );
 };
