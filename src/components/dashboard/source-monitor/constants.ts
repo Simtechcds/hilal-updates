@@ -52,6 +52,9 @@ export const sourceMatchReasonLabels: Record<NonNullable<SourceScanItem["matchRe
   "episode-id": "matched by episode link",
   "date-speaker": "matched by date + speaker",
   "date-category-name": "matched by date + title",
+  "date-size": "matched by date + file size",
+  "date-duration": "matched by date + duration",
+  "date-only": "matched by recording date",
   name: "matched by title",
   pipeline: "already in review / published",
 };

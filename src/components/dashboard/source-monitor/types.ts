@@ -31,6 +31,8 @@ export type ExistingAudioScanResult = {
     speaker?: string;
     audioUrl?: string;
     episodeId?: string;
+    duration?: string;
+    fileSize?: string;
   }>;
 };
 
@@ -43,6 +45,10 @@ export type ExistingMatchRecord = {
   categoryToken?: string;
   episodeId?: string;
   audioUrl?: string;
+  /** Duration in seconds when known (CSV / RSS / scan). */
+  durationSeconds?: number;
+  /** File size in MB when known. */
+  sizeMb?: number;
 };
 
 /** Pending / review / published items used to suppress false "New" badges. */

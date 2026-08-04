@@ -354,6 +354,8 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
           New only
           {activeNewCount > 0 ? (
             <span className="text-foreground/70"> · {activeNewCount} not on CSV/RSS</span>
+          ) : sorted.length > 0 ? (
+            <span className="text-emerald-700/80"> · all synced</span>
           ) : (
             <span> · not on CSV/RSS</span>
           )}
@@ -361,18 +363,34 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
       </label>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
-          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
-          <Cloud className="w-5 h-5 text-muted-foreground" />
-          <p className="text-[13px] font-semibold">
-            {showNewOnly ? "No new recordings" : "No recordings found"}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {showNewOnly
-              ? "Everything here is already on CSV/RSS (or in the queue)."
-              : "Run a scan to load the latest MEGA and Masjid Site files."}
-          </p>
-        </div>
+        showNewOnly && sorted.length > 0 ? (
+          <div
+            className="flex flex-col items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/8 p-8 text-center"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <p className="text-[15px] font-bold tracking-wide text-emerald-900">
+              ALL UP TO DATE
+            </p>
+            <p className="max-w-[240px] text-[11px] leading-relaxed text-emerald-900/70">
+              Nothing new to chase — every file here is already on CSV/RSS.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
+            style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
+            <Cloud className="w-5 h-5 text-muted-foreground" />
+            <p className="text-[13px] font-semibold">
+              {showNewOnly ? "No new recordings" : "No recordings found"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {showNewOnly
+                ? "Everything here is already on CSV/RSS (or in the queue)."
+                : "Run a scan to load the latest MEGA and Masjid Site files."}
+            </p>
+          </div>
+        )
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
           {items.map((item) => {

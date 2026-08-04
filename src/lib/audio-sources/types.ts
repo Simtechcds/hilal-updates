@@ -38,6 +38,9 @@ export type ExistingAudioMatchReason =
   | "episode-id"
   | "date-speaker"
   | "date-category-name"
+  | "date-size"
+  | "date-duration"
+  | "date-only"
   | "name"
   | "pipeline";
 

@@ -28,6 +28,8 @@ export const getCsvPreviewItems = (content: string) =>
     const yearIndex = findCsvColumnIndex(headerCells, ["year"]);
     const audioLinkIndex = findCsvColumnIndex(headerCells, ["audio_link", "audio", "media"]);
     const topicLinkIndex = findCsvColumnIndex(headerCells, ["topic_link", "url", "link"]);
+    const durationIndex = findCsvColumnIndex(headerCells, ["duration", "length", "runtime"]);
+    const fileSizeIndex = findCsvColumnIndex(headerCells, ["file_size", "filesize", "size", "file size"]);
 
     return lines.slice(1).map((line) => {
       const cells = parseCsvLine(line);
@@ -43,6 +45,8 @@ export const getCsvPreviewItems = (content: string) =>
         index !== yearIndex &&
         index !== audioLinkIndex &&
         index !== topicLinkIndex &&
+        index !== durationIndex &&
+        index !== fileSizeIndex &&
         cell,
       )?.trim();
       const dateFromFallback = extractDateFromText(fallbackTitle);
@@ -53,6 +57,8 @@ export const getCsvPreviewItems = (content: string) =>
         (audioLinkIndex >= 0 ? cells[audioLinkIndex] : undefined) ||
         (topicLinkIndex >= 0 ? cells[topicLinkIndex] : undefined) ||
         undefined;
+      const duration = durationIndex >= 0 ? cells[durationIndex]?.trim() || undefined : undefined;
+      const fileSize = fileSizeIndex >= 0 ? cells[fileSizeIndex]?.trim() || undefined : undefined;
 
       return {
         category,
@@ -63,6 +69,8 @@ export const getCsvPreviewItems = (content: string) =>
         title,
         audioUrl,
         episodeId: extractCaptivateEpisodeId(audioUrl),
+        duration,
+        fileSize,
       };
     });
   };

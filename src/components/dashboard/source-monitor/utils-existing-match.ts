@@ -13,12 +13,25 @@ import {
   normalizeCategoryForMatch,
   normalizeDateForMatch,
   normalizeSpeakerForMatch,
+  parseDurationToSeconds,
+  parseSizeToMb,
   stripCategoryPrefix,
   stripProgrammePrefix,
 } from "./utils";
 
 const CATEGORY_HINT_PATTERN =
-  /\b(morning|jumuah|jummah|jummuah|special|shub\s*guz[a-z]*|shubguzari|shubguzri|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr)\b/i;
+  /\b(morning|jumuah|jummah|jummuah|special|shub\s*guz[a-z]*|shubguzari|shubguzri|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|after\s*as[ar]r?|after\s*maghrib|haya+tus)\b/i;
+
+/** Parent MEGA folders and their Captivate/CSV programme children. */
+const SHUBGUZARI_FAMILY = new Set([
+  "shubguzari",
+  "shubguzri",
+  "after asr",
+  "after maghrib",
+  "hayatus sahaba",
+  "saturday morning",
+  "morning",
+]);
 
 const extractCategoryHint = (...values: Array<string | undefined>) => {
   for (const value of values) {
@@ -29,6 +42,32 @@ const extractCategoryHint = (...values: Array<string | undefined>) => {
     }
   }
   return "";
+};
+
+const categoriesCompatible = (left?: string, right?: string) => {
+  if (!left || !right) return false;
+  if (left === right || left.includes(right) || right.includes(left)) return true;
+  return SHUBGUZARI_FAMILY.has(left) && SHUBGUZARI_FAMILY.has(right);
+};
+
+const isOpaqueMegaTitle = (item: SourceScanItem) =>
+  Boolean(item.needsRepair) || /^undecrypted mega audio/i.test(item.title ?? "");
+
+const sizesCloseEnough = (leftMb?: number, rightMb?: number) => {
+  if (leftMb === undefined || rightMb === undefined || leftMb <= 0 || rightMb <= 0) {
+    return false;
+  }
+  const delta = Math.abs(leftMb - rightMb);
+  const larger = Math.max(leftMb, rightMb);
+  // Absolute slack for small files + relative slack for large ones.
+  return delta <= 2 || delta / larger <= 0.08;
+};
+
+const durationsCloseEnough = (leftSec?: number, rightSec?: number) => {
+  if (leftSec === undefined || rightSec === undefined || leftSec <= 0 || rightSec <= 0) {
+    return false;
+  }
+  return Math.abs(leftSec - rightSec) <= 8;
 };
 
 const normalizeAudioUrlForMatch = (value?: string) => {
@@ -165,6 +204,8 @@ export const buildExistingMatchRecords = (results: ExistingAudioScanResult[]): E
           normalizeCategoryForMatch(item.category) || extractCategoryHint(item.category, item.title, item.topic),
         episodeId: item.episodeId ?? extractCaptivateEpisodeId(item.audioUrl),
         audioUrl: normalizeAudioUrlForMatch(item.audioUrl) || undefined,
+        durationSeconds: parseDurationToSeconds(item.duration),
+        sizeMb: parseSizeToMb(item.fileSize),
       };
     }),
   );
@@ -220,9 +261,9 @@ export const buildExistingAudioReference = (
 });
 
 export const getSourceScanItemDateToken = (item: SourceScanItem) =>
+  normalizeDateForMatch(item.recordedAt) ??
   normalizeDateForMatch(item.title) ??
-  normalizeDateForMatch(extractFileName(item.audioUrl)) ??
-  normalizeDateForMatch(item.recordedAt);
+  normalizeDateForMatch(extractFileName(item.audioUrl));
 
 export const getExistingAudioMatch = (
   item: SourceScanItem,
@@ -248,13 +289,16 @@ export const getExistingAudioMatch = (
     return { matched: true, reason: "episode-id" };
   }
 
-  const sourceCandidates = buildMatchVariants(
-    item.title,
-    stripCategoryPrefix(item.title),
-    stripProgrammePrefix(item.title),
-    extractFileName(item.audioUrl),
-    stripProgrammePrefix(extractFileName(item.audioUrl)),
-  );
+  const opaqueTitle = isOpaqueMegaTitle(item);
+  const sourceCandidates = opaqueTitle
+    ? []
+    : buildMatchVariants(
+        item.title,
+        stripCategoryPrefix(item.title),
+        stripProgrammePrefix(item.title),
+        extractFileName(item.audioUrl),
+        stripProgrammePrefix(extractFileName(item.audioUrl)),
+      );
   const sourceDateToken = getSourceScanItemDateToken(item);
   const sourceSpeakerToken = normalizeSpeakerForMatch(
     extractSpeakerFromText(item.title) ?? extractSpeakerFromText(extractFileName(item.audioUrl)),
@@ -262,16 +306,38 @@ export const getExistingAudioMatch = (
   const sourceCategoryToken =
     normalizeCategoryForMatch(item.section) ||
     extractCategoryHint(item.section, item.title, extractFileName(item.audioUrl));
+  const sourceSizeMb = parseSizeToMb(item.size);
+  const sourceDurationSec = parseDurationToSeconds(item.duration);
 
-  // Date + category alone is enough for programme folders (Morning/Special date-only MEGA names).
+  // Date + duration fingerprint (same day, nearly same length).
+  if (sourceDateToken && sourceDurationSec !== undefined) {
+    const durationMatch = existingMatchRecords.find(
+      (record) =>
+        record.dateToken === sourceDateToken &&
+        durationsCloseEnough(sourceDurationSec, record.durationSeconds),
+    );
+    if (durationMatch) {
+      return { matched: true, reason: "date-duration" };
+    }
+  }
+
+  // Date + file size fingerprint (same day, nearly same size).
+  if (sourceDateToken && sourceSizeMb !== undefined) {
+    const sizeMatch = existingMatchRecords.find(
+      (record) =>
+        record.dateToken === sourceDateToken && sizesCloseEnough(sourceSizeMb, record.sizeMb),
+    );
+    if (sizeMatch) {
+      return { matched: true, reason: "date-size" };
+    }
+  }
+
+  // Date + category (incl. Shubguzari parent ↔ programme children).
   if (sourceDateToken && sourceCategoryToken) {
     const dateCategoryMatch = existingMatchRecords.find(
       (existingRecord) =>
         existingRecord.dateToken === sourceDateToken &&
-        existingRecord.categoryToken &&
-        (sourceCategoryToken === existingRecord.categoryToken ||
-          sourceCategoryToken.includes(existingRecord.categoryToken) ||
-          existingRecord.categoryToken.includes(sourceCategoryToken)),
+        categoriesCompatible(sourceCategoryToken, existingRecord.categoryToken),
     );
     if (dateCategoryMatch) {
       return { matched: true, reason: "date-category-name" };
@@ -285,7 +351,35 @@ export const getExistingAudioMatch = (
       (record) => record.dateToken === sourceDateToken,
     );
     if (sameDayRecords.length === 1) {
-      return { matched: true, reason: "date-category-name" };
+      return { matched: true, reason: "date-only" };
+    }
+  }
+
+  // Undecrypted / unnamed MEGA files: names never match CSV — use date (+ section family).
+  if (opaqueTitle && sourceDateToken) {
+    const sameDayRecords = existingMatchRecords.filter(
+      (record) => record.dateToken === sourceDateToken,
+    );
+    if (sameDayRecords.length > 0) {
+      const compatible = sourceCategoryToken
+        ? sameDayRecords.filter(
+            (record) =>
+              !record.categoryToken ||
+              categoriesCompatible(sourceCategoryToken, record.categoryToken),
+          )
+        : sameDayRecords;
+
+      if (compatible.length >= 1) {
+        return {
+          matched: true,
+          reason: sourceCategoryToken ? "date-category-name" : "date-only",
+        };
+      }
+
+      // Only one published item that calendar day — treat as already updated.
+      if (sameDayRecords.length === 1) {
+        return { matched: true, reason: "date-only" };
+      }
     }
   }
 
@@ -331,11 +425,7 @@ export const getExistingAudioMatch = (
       sourceDateToken &&
         existingRecord.dateToken &&
         sourceDateToken === existingRecord.dateToken &&
-        sourceCategoryToken &&
-        existingRecord.categoryToken &&
-        (sourceCategoryToken === existingRecord.categoryToken ||
-          sourceCategoryToken.includes(existingRecord.categoryToken) ||
-          existingRecord.categoryToken.includes(sourceCategoryToken)),
+        categoriesCompatible(sourceCategoryToken, existingRecord.categoryToken),
     );
 
     if (hasDateCategoryMatch) {
