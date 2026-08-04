@@ -1,6 +1,12 @@
 import { apiFetch, readApiJson } from "../api-client";
 import { DEFAULT_SCAN_LIMIT, MASJID_SITE_SCAN_URL, MASJID_SITE_SOURCE_CONFIG } from "./config";
-import { createSourceScanSummary, defaultSourceFetcher, getUniqueMatches, isBrowserRuntime } from "./shared";
+import {
+  createSourceScanSummary,
+  defaultSourceFetcher,
+  getUniqueMatches,
+  isBrowserRuntime,
+  sortSourceScanItemsByNewest,
+} from "./shared";
 import type {
   MasjidSitePageConfig,
   MasjidSiteSourceConfig,
@@ -193,6 +199,6 @@ export async function scanMasjidSiteSource({
       items.length > 0
         ? `Found ${items.length} audio link${items.length === 1 ? "" : "s"} by scanning Masjid Site pages and their iframe embeds.`
         : "Masjid Site pages responded, but no iframe audio links were detected.",
-    items,
+    items: sortSourceScanItemsByNewest(items),
   });
 }

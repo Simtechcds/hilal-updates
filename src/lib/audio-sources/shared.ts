@@ -1,6 +1,27 @@
-import type { SourceFetcher, SourceScanSummary } from "./types";
+import type { SourceFetcher, SourceScanItem, SourceScanSummary } from "./types";
 
 export const isBrowserRuntime = typeof globalThis.window !== "undefined";
+
+/** Newest recordings first (recordedAt, then megaTimestamp). Undated items sink to the bottom. */
+export const sortSourceScanItemsByNewest = (items: SourceScanItem[]): SourceScanItem[] => {
+  const dateMs = (item: SourceScanItem) => {
+    if (item.recordedAt) {
+      const parsed = Date.parse(item.recordedAt);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return item.megaTimestamp && Number.isFinite(item.megaTimestamp) ? item.megaTimestamp : 0;
+  };
+
+  return [...items].sort((a, b) => {
+    const delta = dateMs(b) - dateMs(a);
+    if (delta !== 0) {
+      return delta;
+    }
+    return (b.megaTimestamp || 0) - (a.megaTimestamp || 0);
+  });
+};
 
 export const defaultSourceFetcher: SourceFetcher = async (input: string) => {
   const response = await fetch(input);

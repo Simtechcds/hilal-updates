@@ -1,7 +1,7 @@
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { defaultMegaFolderLinks } from "@/lib/mega-folder-links";
 import { apiFetch, readApiJson } from "../api-client";
-import { createSourceScanSummary, isBrowserRuntime } from "./shared";
+import { createSourceScanSummary, isBrowserRuntime, sortSourceScanItemsByNewest } from "./shared";
 import type { SourceScanItem, SourceScanSummary } from "./types";
 
 // Held in a variable (not an inline string literal) so the bundler treats the
@@ -18,17 +18,7 @@ const dedupeAndSortMegaItems = (items: SourceScanItem[]) => {
     return true;
   });
 
-  dedupedItems.sort((a, b) => {
-    const ta = a.recordedAt ? new Date(a.recordedAt).getTime() : 0;
-    const tb = b.recordedAt ? new Date(b.recordedAt).getTime() : 0;
-    if (ta !== tb) return tb - ta;
-    
-    const aTs = a.megaTimestamp || 0;
-    const bTs = b.megaTimestamp || 0;
-    return bTs - aTs;
-  });
-
-  return dedupedItems;
+  return sortSourceScanItemsByNewest(dedupedItems);
 };
 
 const buildMegaScanSummary = ({

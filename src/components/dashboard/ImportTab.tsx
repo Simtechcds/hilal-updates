@@ -6,7 +6,7 @@ import {
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { toast } from "@/components/ui/sonner";
-import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import { sortSourceScanItemsByNewest, type SourceScanSummary } from "@/lib/audio-sources/index";
 import type { AudioItem } from "@/types/dashboard";
 import {
   buildMetadataFromAudioItem,
@@ -14,6 +14,7 @@ import {
   reviewMetadataFromDraft,
 } from "@/lib/queue-workflow";
 import { parseAudioTitle } from "@/lib/audio-utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import { getLikelyLiveMasjidType } from "@/components/dashboard/source-monitor/utils";
 import { likelyLiveMasjidTypeStyles, type LikelyLiveMasjidType } from "@/components/dashboard/source-monitor/constants";
 
@@ -308,12 +309,17 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
     { id: "masjid-site" as const, label: "Masjid Site", provider: "masjid-site", result: masjidSiteResult, Icon: Building2 },
   ];
   const [source, setSource] = useState<"mega" | "masjid-site">("mega");
+  const [showNewOnly, setShowNewOnly] = useState(false);
   const active = sources.find((s) => s.id === source)!;
-  // Always show the latest 10 recordings; New badge only for unprocessed (not in RSS/existing/queue).
-  const items = (active.result?.items ?? []).slice(0, 10);
+  const sorted = sortSourceScanItemsByNewest(active.result?.items ?? []);
+  // New = not on CSV / RSS / queue. Unticked = latest 10 by date.
+  const items = showNewOnly
+    ? sorted.filter((item) => item.state === "new")
+    : sorted.slice(0, 10);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
+  const activeNewCount = newCountBySource[source] ?? 0;
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
@@ -328,7 +334,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-3">
+      <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-2">
         {sources.map((s) => (
           <button key={s.id} type="button" onClick={() => setSource(s.id)}
             className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
@@ -341,12 +347,34 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
         ))}
       </div>
 
+      <label className="mb-3 flex items-center gap-2 cursor-pointer select-none w-fit">
+        <Checkbox
+          checked={showNewOnly}
+          onCheckedChange={(checked) => setShowNewOnly(checked === true)}
+          aria-label="Show only new files not on CSV or RSS"
+        />
+        <span className="text-[12px] text-muted-foreground">
+          New only
+          {activeNewCount > 0 ? (
+            <span className="text-foreground/70"> · {activeNewCount} not on CSV/RSS</span>
+          ) : (
+            <span> · not on CSV/RSS</span>
+          )}
+        </span>
+      </label>
+
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
           style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
           <Cloud className="w-5 h-5 text-muted-foreground" />
-          <p className="text-[13px] font-semibold">No recordings found</p>
-          <p className="text-[11px] text-muted-foreground">Run a scan to load the latest MEGA and Masjid Site files.</p>
+          <p className="text-[13px] font-semibold">
+            {showNewOnly ? "No new recordings" : "No recordings found"}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {showNewOnly
+              ? "Everything here is already on CSV/RSS (or in the queue)."
+              : "Run a scan to load the latest MEGA and Masjid Site files."}
+          </p>
         </div>
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
@@ -385,8 +413,8 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
   ];
   const [source, setSource] = useState<"livemasjid" | "mixlr">("livemasjid");
   const active = sources.find((s) => s.id === source)!;
-  // Always show the latest 10; New badge only for unprocessed files.
-  const items = (active.result?.items ?? []).slice(0, 10);
+  // Newest by date first (same rule as MEGA / Masjid Site).
+  const items = sortSourceScanItemsByNewest(active.result?.items ?? []).slice(0, 10);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
