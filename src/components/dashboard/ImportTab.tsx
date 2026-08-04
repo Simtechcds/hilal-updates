@@ -222,7 +222,7 @@ function InboxPanel({ files, importing, onImport, onDelete }: {
       ) : (
         <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-0.5">
           {files.map((f) => (
-            <div key={f.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/40 hover:bg-white/40 transition-all">
+            <div key={f.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/75 hover:bg-white/75 transition-all">
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium truncate">{f.name}</p>
                 <p className="text-[11px] text-muted-foreground font-mono">{formatFileSize(f.size)}</p>
@@ -263,7 +263,7 @@ function SourceItemRow({ title, subtitle, category, likelyType, importing, ready
     : "";
 
   return (
-    <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/40 hover:bg-white/40 transition-all">
+    <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/75 hover:bg-white/75 transition-all">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[13px] font-medium truncate">{title}</span>

@@ -68,32 +68,17 @@ export const DashboardQueues = ({
     });
   }, [pendingItems]);
 
-  // Combine reviewItems + unique converted pending items for unified Process view.
-  // Hide CSV/Exists hits — Auto-Process should only surface true New items.
+  // Process shows everything already in the queue (Approve + Tagging).
+  // Do NOT hide cards by scan "duplicate" matches — once an item is queued it is
+  // rematched as pipeline/CSV duplicate, which emptied the list while the sidebar
+  // still counted pending + review.
   const allProcessItems = useMemo<ReviewQueueItem[]>(() => {
-    const csvKeys = new Set(
-      scanSnapshot.scanResults
-        .flatMap((result) => result.items)
-        .filter((item) => item.state === "duplicate")
-        .flatMap((item) => [
-          item.title?.trim().toLowerCase(),
-          item.audioUrl?.trim().toLowerCase(),
-        ])
-        .filter((value): value is string => Boolean(value)),
-    );
-
-    const isCsvExisting = (item: ReviewQueueItem) => {
-      const title = item.title?.trim().toLowerCase() ?? "";
-      const url = item.audioUrl?.trim().toLowerCase() ?? "";
-      return Boolean((title && csvKeys.has(title)) || (url && csvKeys.has(url)));
-    };
-
     const existingIds = new Set(reviewItems.map((r) => String(r.id ?? r.title)));
     const uniquePending = convertedPendingItems.filter(
-      (p) => !existingIds.has(String(p.id ?? p.title)) && !isCsvExisting(p),
+      (p) => !existingIds.has(String(p.id ?? p.title)),
     );
-    return [...reviewItems.filter((item) => !isCsvExisting(item)), ...uniquePending];
-  }, [reviewItems, convertedPendingItems, scanSnapshot.scanResults]);
+    return [...reviewItems, ...uniquePending];
+  }, [reviewItems, convertedPendingItems]);
 
   // Stable callbacks so memo(ReviewCard) is not broken by new function references
   const handleMetadataChange = useCallback(
@@ -335,10 +320,10 @@ export const DashboardQueues = ({
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Shortcuts: <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+              Shortcuts: <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
             </p>
           </div>
 
@@ -358,7 +343,7 @@ export const DashboardQueues = ({
                   <button
                     type="button"
                     onClick={() => toggleSelectCard(reviewCardId)}
-                    className="absolute left-3 top-3 z-30 flex items-center justify-center p-1 rounded-lg bg-white/40 border border-border/60 hover:bg-white/40 transition-colors"
+                    className="absolute left-3 top-3 z-30 flex items-center justify-center p-1 rounded-lg bg-white/75 border border-border/60 hover:bg-white/75 transition-colors"
                   >
                     {isSelected ? (
                       <CheckSquare className="w-4 h-4 text-primary" />
@@ -389,7 +374,7 @@ export const DashboardQueues = ({
 
       {/* Floating Batch Action Bar */}
       {selectedIds.size > 0 && isProcessTabActive && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/40 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/75 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
           <span className="px-3 text-xs font-bold text-primary">
             {selectedIds.size} selected
           </span>
@@ -512,10 +497,10 @@ export const DashboardQueues = ({
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Shortcuts: <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
-              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+              Shortcuts: <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+              <kbd className="rounded border border-border/60 bg-white/75 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
             </p>
           </div>
           {reviewItems.map((item, index) => {

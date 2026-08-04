@@ -137,7 +137,7 @@ export const NewSourceResultSection = ({
       </div>
 
       {result.provider === "masjid-site" && (
-        <div className="mt-4 rounded-2xl border border-border/40 bg-white/40 p-3">
+        <div className="mt-4 rounded-2xl border border-border/40 bg-white/75 p-3">
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2">
@@ -174,9 +174,9 @@ export const NewSourceResultSection = ({
       )}
 
       {result.provider === "mega-drive" && (
-        <div className="mt-4 rounded-2xl border border-border/40 bg-white/40 p-3">
+        <div className="mt-4 rounded-2xl border border-border/40 bg-white/75 p-3">
           <div className="flex justify-center">
-            <div className="inline-flex flex-wrap justify-center items-center gap-1 rounded-2xl border border-border/50 bg-white/40 p-1.5 shadow-sm backdrop-blur-md">
+            <div className="inline-flex flex-wrap justify-center items-center gap-1 rounded-2xl border border-border/50 bg-white/75 p-1.5 shadow-sm backdrop-blur-md">
               <span className="rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-blue-800 bg-blue-700/10 border border-blue-700/25">
                 MEGA Sections
               </span>
@@ -284,7 +284,7 @@ export const NewSourceResultSection = ({
           </div>
 
           {megaVerifyReport && (
-            <div className="rounded-xl border border-border/50 bg-white/40 px-3 py-2 text-xs text-muted-foreground">
+            <div className="rounded-xl border border-border/50 bg-white/75 px-3 py-2 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">{megaVerifyReport.message}</p>
               <div className="mt-1 flex flex-wrap gap-2">
                 {megaVerifyReport.sections.map((section) => (
@@ -310,7 +310,7 @@ export const NewSourceResultSection = ({
           {editingMegaLinks ? (
             <div className="space-y-2">
               {megaFolderLinks.map((folder) => (
-                <div key={folder.section} className="rounded-xl border border-border/50 bg-white/40 p-2.5">
+                <div key={folder.section} className="rounded-xl border border-border/50 bg-white/75 p-2.5">
                   <p className="mb-1.5 text-xs font-semibold text-primary">{folder.section}</p>
                   <Input
                     value={folder.shareUrl}
@@ -351,7 +351,7 @@ export const NewSourceResultSection = ({
       )}
 
       {result.provider === "livemasjid" && liveMasjidAvailableDates.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-border/40 bg-white/40 p-3">
+        <div className="mt-4 rounded-2xl border border-border/40 bg-white/75 p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <LookbackControl
               value={liveMasjidLookbackDays}
@@ -431,7 +431,7 @@ export const NewSourceResultSection = ({
                       "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
                       isSelected
                         ? "border-green-700/25 bg-green-700/10 shadow-sm"
-                        : "border-transparent bg-white/40",
+                        : "border-transparent bg-white/75",
                     )}
                   >
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -559,7 +559,7 @@ export const NewSourceResultSection = ({
           </div>
         </div>
       ) : (
-        <div className="mt-4 rounded-xl bg-white/40 px-3 py-3 text-sm text-muted-foreground">
+        <div className="mt-4 rounded-xl bg-white/75 px-3 py-3 text-sm text-muted-foreground">
           {totalScanItems === 0
             ? "No audio URLs are currently available from the latest source scans."
             : "No audio URLs are currently available from this source scan."}

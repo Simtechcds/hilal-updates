@@ -21,7 +21,7 @@ export const EmptyStatePanel = ({ icon: Icon, title, description, detail }: Empt
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="rounded-xl border border-dashed border-slate-300/80 bg-white/40 px-4 py-4 text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-slate-300/80 bg-white/75 px-4 py-4 text-sm text-muted-foreground">
         {detail}
       </div>
     </div>

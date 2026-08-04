@@ -29,10 +29,10 @@ export const STATUS_STYLES: Record<StatusType, { badge: string; icon: string; ic
   },
 };
 
-// Glass border styles — fill opacity must stay in sync with `.glass` in index.css (40%)
+// Glass border styles — fill opacity must stay in sync with `.glass` in index.css (75%)
 export const GLASS_BORDER = "border-2 border-green-900/30";
 export const GLASS_BORDER_LIGHT = "border-2 border-green-900/20";
-export const GLASS_FILL = "bg-white/40";
+export const GLASS_FILL = "bg-white/75";
 export const GLASS_SURFACE = `${GLASS_FILL} backdrop-blur-xl`;
 export const GLASS_PANEL = `rounded-2xl ${GLASS_FILL} backdrop-blur-xl`;
 

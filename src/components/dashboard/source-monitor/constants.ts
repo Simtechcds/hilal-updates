@@ -161,11 +161,11 @@ export const mutedMetadataBadgeClass = "rounded-full border border-slate-300/80 
 export const blueMetadataBadgeClass = "rounded-full border border-blue-300/80 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700";
 export const cardMetaBadgeClass = "inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold leading-none";
 export const cardNeutralBadgeClass = `${cardMetaBadgeClass} border-slate-300/80 bg-slate-100 text-slate-700`;
-export const cardSummaryBadgeClass = `${cardMetaBadgeClass} border-border/60 bg-white/40 text-foreground`;
+export const cardSummaryBadgeClass = `${cardMetaBadgeClass} border-border/60 bg-white/75 text-foreground`;
 export const cardSubtextClass = "text-xs leading-relaxed text-muted-foreground";
 export const cardTitleClass = "text-[15px] font-semibold leading-tight text-foreground";
 export const cardSubtitleClass = "truncate text-xs text-muted-foreground";
-export const cardActionButtonClass = "w-full rounded-xl border border-border/60 bg-white/40 px-3 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-white/40";
+export const cardActionButtonClass = "w-full rounded-xl border border-border/60 bg-white/75 px-3 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-white/75";
 export const cardCountValueClass = "text-3xl font-semibold leading-none text-primary";
 export const cardCountLabelClass = "mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
 

@@ -153,7 +153,7 @@ const JobRow = ({ item, onDeletePublished, onRetryPublish, retryingItem, forceEx
       {isExpanded && (
         <div className="bg-muted/10 border-b border-border/40 p-4 pl-[calc(1rem+130px)]">
           {/* Published audio summary — read-only, no edit/process buttons needed */}
-          <div className="flex items-center gap-3 rounded-xl border border-border/30 bg-white/40 px-3 py-2.5 mb-3">
+          <div className="flex items-center gap-3 rounded-xl border border-border/30 bg-white/75 px-3 py-2.5 mb-3">
             {item.thumbnail && (
               <img
                 src={item.thumbnail}
@@ -171,7 +171,7 @@ const JobRow = ({ item, onDeletePublished, onRetryPublish, retryingItem, forceEx
               {item.destination === "cloudDrive" ? "Dropbox" : "Captivate"}
             </span>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground rounded-xl border border-border/40 bg-white/40 p-3">
+          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground rounded-xl border border-border/40 bg-white/75 p-3">
             <div className="flex items-center gap-2 mr-4">
               <span className="font-semibold text-foreground">Target:</span> {item.provider} / {item.targetLabel}
             </div>
@@ -257,10 +257,10 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
                 key={cat.name}
                 className={cn(
                   "relative rounded-xl p-3.5 overflow-hidden",
-                  "border-2 border-border/40 bg-white/40",
+                  "border-2 border-border/40 bg-white/75",
                   "shadow-[0_2px_12px_rgba(0,0,0,0.18)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.25)]",
                   "ring-1 ring-inset ring-white/5",
-                  "transition-all duration-200 hover:border-border/60 hover:bg-white/40",
+                  "transition-all duration-200 hover:border-border/60 hover:bg-white/75",
                 )}
               >
                 {/* subtle top accent line */}
@@ -307,10 +307,10 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
                 key={`recent-${event.id}`}
                 className={cn(
                   "flex items-center justify-between rounded-xl p-3",
-                  "border-2 bg-white/40",
+                  "border-2 bg-white/75",
                   "shadow-[0_2px_8px_rgba(0,0,0,0.15)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.2)]",
                   "ring-1 ring-inset ring-white/5",
-                  "transition-all duration-150 hover:bg-white/40",
+                  "transition-all duration-150 hover:bg-white/75",
                   event.status === "failed"
                     ? "border-red-500/25 hover:border-red-500/40"
                     : "border-emerald-500/20 hover:border-emerald-500/35",

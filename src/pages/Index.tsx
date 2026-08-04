@@ -95,12 +95,12 @@ const TabLoadingFallback = () => (
   <div className="space-y-4 py-4 animate-pulse">
     <div className="h-8 w-44 rounded-lg bg-muted/60" />
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <div className="h-32 rounded-xl bg-white/40 border border-border/40 p-4 space-y-3">
+      <div className="h-32 rounded-xl bg-white/75 border border-border/40 p-4 space-y-3">
         <div className="h-4 w-3/4 rounded bg-muted/70" />
         <div className="h-3 w-1/2 rounded bg-muted/50" />
         <div className="h-8 w-full rounded bg-muted/40 mt-4" />
       </div>
-      <div className="h-32 rounded-xl bg-white/40 border border-border/40 p-4 space-y-3">
+      <div className="h-32 rounded-xl bg-white/75 border border-border/40 p-4 space-y-3">
         <div className="h-4 w-2/3 rounded bg-muted/70" />
         <div className="h-3 w-1/3 rounded bg-muted/50" />
         <div className="h-8 w-full rounded bg-muted/40 mt-4" />
@@ -231,27 +231,19 @@ const Index = () => {
     };
   }, []);
 
-  // After a scan settles: drop Process/Approve cards already on the CSV / publish history.
-  // Skip while scanning so progressive match flips don't thrash the queue.
+  // After a scan settles: only drop Process cards that are truly on the CSV sheet
+  // or already in Published history. Never use scan "duplicate" matches here —
+  // pipeline/RSS rematches were wiping freshly imported Process cards.
   useEffect(() => {
     if (scanSnapshot.isScanning) {
       return;
     }
 
-    const csvKeys = collectCsvExistingKeys(readCachedExistingAudioResults());
     const existingKeys = new Set([
-      ...csvKeys,
+      ...collectCsvExistingKeys(readCachedExistingAudioResults()),
       ...publishedItems
         .filter((r) => r.status === "published")
         .map((r) => r.title?.trim().toLowerCase())
-        .filter((t): t is string => Boolean(t)),
-      ...scanSnapshot.scanResults
-        .flatMap((r) => r.items)
-        .filter((item) => item.state === "duplicate" && item.matchReason && item.matchReason !== "pipeline")
-        .flatMap((item) => [
-          item.title?.trim().toLowerCase(),
-          item.audioUrl?.trim().toLowerCase(),
-        ])
         .filter((t): t is string => Boolean(t)),
     ]);
 
@@ -279,7 +271,6 @@ const Index = () => {
   }, [
     scanSnapshot.isScanning,
     scanSnapshot.lastScanLabel,
-    scanSnapshot.scanResults,
     publishedItems,
     pendingItemIds,
     removePendingItem,

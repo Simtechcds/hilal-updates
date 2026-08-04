@@ -29,7 +29,7 @@ export const ExistingRssFeedRow = ({
   <div
     className={cn(
       "rounded-2xl border px-3 py-3 transition-all",
-      feed.enabled ? "border-border/60 bg-white/40" : "border-slate-400/50 bg-slate-100/60",
+      feed.enabled ? "border-border/60 bg-white/75" : "border-slate-400/50 bg-slate-100/60",
     )}
   >
     <div className="flex flex-col gap-3">
@@ -108,7 +108,7 @@ export const ExistingRssFeedRow = ({
           className={cn(
             "rounded-xl border px-3 py-2 text-sm break-all",
             feed.enabled
-              ? "border-border/50 bg-white/40 text-muted-foreground"
+              ? "border-border/50 bg-white/75 text-muted-foreground"
               : "border-slate-400/50 bg-slate-100 text-slate-600",
           )}
         >
@@ -137,7 +137,7 @@ export const ExistingRssFeedRow = ({
               {result.items.map((item) => (
                 <div
                   key={`${feed.id}-${item.category ?? "item"}-${item.title}`}
-                  className="rounded-xl border border-border/40 bg-white/40 px-3 py-2 text-sm text-foreground"
+                  className="rounded-xl border border-border/40 bg-white/75 px-3 py-2 text-sm text-foreground"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     {item.category && (
@@ -158,7 +158,7 @@ export const ExistingRssFeedRow = ({
           )}
         </div>
       ) : (
-        <div className="mt-3 rounded-2xl border border-border/50 bg-white/40 px-3 py-3 text-sm text-muted-foreground">
+        <div className="mt-3 rounded-2xl border border-border/50 bg-white/75 px-3 py-3 text-sm text-muted-foreground">
           Scan Existing to preview the latest RSS items for this feed.
         </div>
       )

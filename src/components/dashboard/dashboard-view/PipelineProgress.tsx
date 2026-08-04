@@ -45,7 +45,7 @@ export function PipelineProgress({ counts, onTabChange }: PipelineProgressProps)
                     <button
                       onClick={() => onTabChange(stage.tab)}
                       className={cn(
-                        "flex-1 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-green-900/25 bg-white/40 px-2 py-3 shadow-sm transition-all hover:border-green-900/40 hover:bg-accent/40 hover:shadow-md",
+                        "flex-1 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-green-900/25 bg-white/75 px-2 py-3 shadow-sm transition-all hover:border-green-900/40 hover:bg-accent/40 hover:shadow-md",
                         count === 0 && "opacity-40",
                       )}
                     >

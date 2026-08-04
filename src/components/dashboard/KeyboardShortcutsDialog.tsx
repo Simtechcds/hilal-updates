@@ -54,7 +54,7 @@ export const KeyboardShortcutsDialog = () => {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-md rounded-2xl border-2 border-green-900/30 bg-white/40 backdrop-blur-2xl p-6 shadow-2xl">
+      <DialogContent className="max-w-md rounded-2xl border-2 border-green-900/30 bg-white/75 backdrop-blur-2xl p-6 shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2 text-primary mb-1">
             <Keyboard className="w-5 h-5" />

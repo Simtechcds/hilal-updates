@@ -124,10 +124,10 @@
 }
 
 @layer components {
-  /* Shared glass fill — all cards/panels use the same opacity */
+  /* Shared glass fill — solid enough to read text while working */
   .glass,
   .sidebar-glass {
-    @apply bg-white/40 backdrop-blur-xl;
+    @apply bg-white/75 backdrop-blur-xl;
   }
 
   .glass {
@@ -147,7 +147,7 @@
   }
 
   .glass-card:hover {
-    @apply bg-white/40;
+    @apply bg-white/80;
     box-shadow: 
       0 8px 32px -4px hsl(var(--glass-shadow)),
       0 0 0 1px hsl(var(--glass-border)),
@@ -162,7 +162,7 @@
 
   /* Nested panels / blocks — same fill as glass cards */
   .glass-panel {
-    @apply bg-white/40 backdrop-blur-xl;
+    @apply bg-white/75 backdrop-blur-xl;
   }
 }
 
