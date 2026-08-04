@@ -14,6 +14,8 @@ import {
   reviewMetadataFromDraft,
 } from "@/lib/queue-workflow";
 import { parseAudioTitle } from "@/lib/audio-utils";
+import { getLikelyLiveMasjidType } from "@/components/dashboard/source-monitor/utils";
+import { likelyLiveMasjidTypeStyles, type LikelyLiveMasjidType } from "@/components/dashboard/source-monitor/constants";
 
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -245,15 +247,20 @@ function InboxPanel({ files, importing, onImport, onDelete }: {
 
 // ─── Shared: Source Item Row ───────────────────────────────────────────────
 
-function SourceItemRow({ title, subtitle, category, importing, ready, isNew, onImport }: {
+function SourceItemRow({ title, subtitle, category, likelyType, importing, ready, isNew, onImport }: {
   title: string;
   subtitle: string;
   category?: string;
+  likelyType?: string;
   importing: boolean;
   ready: boolean;
   isNew?: boolean;
   onImport: () => void;
 }) {
+  const likelyClass = likelyType
+    ? likelyLiveMasjidTypeStyles[likelyType as LikelyLiveMasjidType] ?? "border-blue-700/30 bg-blue-700/10 text-blue-800"
+    : "";
+
   return (
     <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/40 hover:bg-white/40 transition-all">
       <div className="min-w-0 flex-1">
@@ -262,6 +269,11 @@ function SourceItemRow({ title, subtitle, category, importing, ready, isNew, onI
           {isNew && (
             <span className="rounded-full border border-success/30 bg-success/10 px-1.5 py-0.5 text-[9px] font-semibold text-success shrink-0">
               New
+            </span>
+          )}
+          {likelyType && (
+            <span className={cn("rounded-full border px-2 py-0.5 text-[9px] font-semibold shrink-0 shadow-2xs", likelyClass)}>
+              {likelyType}
             </span>
           )}
           {category && (
@@ -424,11 +436,13 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
           {items.map((item) => {
             const audioItem = scanItemToAudioItem(item, active.provider);
+            const likelyType = active.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
             return (
               <SourceItemRow key={item.id}
                 title={item.title ?? item.id}
                 subtitle={[item.duration, item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
+                likelyType={likelyType}
                 importing={importing === String(item.id)}
                 ready={isItemReady(audioItem)}
                 isNew={item.state === "new"}
