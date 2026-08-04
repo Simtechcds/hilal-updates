@@ -126,7 +126,7 @@
 @layer components {
   /* iOS Liquid Glass effect - optimized blur depth for GPU compositing */
   .glass {
-    @apply bg-white/38 backdrop-blur-xl border-2 border-green-900/40;
+    @apply bg-white/40 backdrop-blur-xl border-2 border-green-900/40;
     box-shadow: 
       0 4px 24px -1px hsl(var(--glass-shadow)),
       inset 0 1px 0 0 hsl(0 0% 100% / 0.2);
@@ -142,7 +142,7 @@
   }
 
   .glass-card:hover {
-    @apply bg-white/48;
+    @apply bg-white/60;
     box-shadow: 
       0 8px 32px -4px hsl(var(--glass-shadow)),
       0 0 0 1px hsl(var(--glass-border)),

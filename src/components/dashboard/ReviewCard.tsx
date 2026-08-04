@@ -515,6 +515,18 @@ export const ReviewCard = memo(function ReviewCard({
     }
   };
 
+  const handleMouseEnter = useCallback(() => {
+    if (!audioUrl) return;
+    const win = window as unknown as { __prefetchedUrls?: Set<string> };
+    win.__prefetchedUrls = win.__prefetchedUrls || new Set();
+    if (win.__prefetchedUrls.has(audioUrl)) return;
+    win.__prefetchedUrls.add(audioUrl);
+    const proxied = getProxiedAudioUrl(audioUrl);
+    if (proxied) {
+      fetch(proxied, { method: "HEAD" }).catch(() => {});
+    }
+  }, [audioUrl]);
+
   const handleReject = useCallback((skipConfirm = false) => {
     void skipConfirm;
     if (id === undefined) {
@@ -525,13 +537,23 @@ export const ReviewCard = memo(function ReviewCard({
       toast.error("Cannot reject", { description: "Reject handler is missing." });
       return;
     }
-    
+
+    const currentDraft = { ...draft };
     onReject(id);
     toast.error("Audio Rejected", {
       description: `${draft.title} was removed from the approve queue.`,
-      duration: 4000,
+      duration: 6000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (onMetadataChange) {
+            onMetadataChange(id, currentDraft);
+          }
+          toast.success("Restored", { description: `${currentDraft.title} returned to queue.` });
+        },
+      },
     });
-  }, [id, onReject, draft.title]);
+  }, [id, onReject, draft, onMetadataChange]);
 
   const handleApprove = useCallback(() => {
     if (isPrepared) {
@@ -571,6 +593,7 @@ export const ReviewCard = memo(function ReviewCard({
 
   return (
     <div
+      onMouseEnter={handleMouseEnter}
       className={cn(
         "glass-card !p-0 overflow-hidden queue-card-contain outline outline-2 outline-offset-2 transition-all duration-300",
         focused ? "outline-green-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]" : "outline-transparent",

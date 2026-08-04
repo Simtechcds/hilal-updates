@@ -13,6 +13,7 @@ import masjidBackground from "@/assets/masjid-exterior.webp";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
+import { KeyboardShortcutsDialog } from "@/components/dashboard/KeyboardShortcutsDialog";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { DashboardView } from "@/components/dashboard/DashboardView";
@@ -705,6 +706,7 @@ const Index = () => {
           </div>
         </div>
       </main>
+      <KeyboardShortcutsDialog />
     </div>
   );
 };

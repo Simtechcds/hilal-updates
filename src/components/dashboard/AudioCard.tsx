@@ -256,7 +256,7 @@ export const AudioCard = memo(function AudioCard({
                             key={spk}
                             type="button"
                             onClick={() => handleQuickSetSpeaker(spk)}
-                            className="inline-flex items-center rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-600/20 transition-colors"
+                            className="inline-flex items-center rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-600/20 active:scale-95 transition-all duration-150 shadow-xs hover:shadow-emerald-500/10"
                           >
                             + {spk.replace(/^(Moulana|Mufti)\s+/, "")}
                           </button>
@@ -272,7 +272,7 @@ export const AudioCard = memo(function AudioCard({
                             key={cat}
                             type="button"
                             onClick={() => handleQuickSetCategory(cat)}
-                            className="inline-flex items-center rounded-lg border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-600/20 transition-colors"
+                            className="inline-flex items-center rounded-lg border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-600/20 active:scale-95 transition-all duration-150 shadow-xs hover:shadow-blue-500/10"
                           >
                             + {cat}
                           </button>
