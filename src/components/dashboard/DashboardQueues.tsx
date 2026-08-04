@@ -68,14 +68,32 @@ export const DashboardQueues = ({
     });
   }, [pendingItems]);
 
-  // Combine reviewItems + unique converted pending items for unified Process view
+  // Combine reviewItems + unique converted pending items for unified Process view.
+  // Hide CSV/Exists hits — Auto-Process should only surface true New items.
   const allProcessItems = useMemo<ReviewQueueItem[]>(() => {
+    const csvKeys = new Set(
+      scanSnapshot.scanResults
+        .flatMap((result) => result.items)
+        .filter((item) => item.state === "duplicate")
+        .flatMap((item) => [
+          item.title?.trim().toLowerCase(),
+          item.audioUrl?.trim().toLowerCase(),
+        ])
+        .filter((value): value is string => Boolean(value)),
+    );
+
+    const isCsvExisting = (item: ReviewQueueItem) => {
+      const title = item.title?.trim().toLowerCase() ?? "";
+      const url = item.audioUrl?.trim().toLowerCase() ?? "";
+      return Boolean((title && csvKeys.has(title)) || (url && csvKeys.has(url)));
+    };
+
     const existingIds = new Set(reviewItems.map((r) => String(r.id ?? r.title)));
     const uniquePending = convertedPendingItems.filter(
-      (p) => !existingIds.has(String(p.id ?? p.title)),
+      (p) => !existingIds.has(String(p.id ?? p.title)) && !isCsvExisting(p),
     );
-    return [...reviewItems, ...uniquePending];
-  }, [reviewItems, convertedPendingItems]);
+    return [...reviewItems.filter((item) => !isCsvExisting(item)), ...uniquePending];
+  }, [reviewItems, convertedPendingItems, scanSnapshot.scanResults]);
 
   // Stable callbacks so memo(ReviewCard) is not broken by new function references
   const handleMetadataChange = useCallback(

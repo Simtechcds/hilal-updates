@@ -62,18 +62,25 @@ export function useSourceMonitor({
       return;
     }
 
-    const snapshot = buildSourceScanSnapshot({
-      scanResults: configuredScan.scanResults,
-      existingAudioResults: existingAudio.existingAudioResults,
-      existingAudioFeeds: existingAudio.existingAudioFeeds,
-      lastScanLabel: configuredScan.lastScanLabel,
-      isScanning: configuredScan.isScanning,
-      lastScanError: configuredScan.scanError,
-      queuedItemIds,
-      pipelineItems,
-    });
+    // Index owns the live snapshot while Sources is hidden; when this
+    // monitor is mounted it becomes the sole writer (Index skips).
+    // Debounce so progressive provider updates don't thrash counts.
+    const timer = window.setTimeout(() => {
+      const snapshot = buildSourceScanSnapshot({
+        scanResults: configuredScan.scanResults,
+        existingAudioResults: existingAudio.existingAudioResults,
+        existingAudioFeeds: existingAudio.existingAudioFeeds,
+        lastScanLabel: configuredScan.lastScanLabel,
+        isScanning: configuredScan.isScanning,
+        lastScanError: configuredScan.scanError,
+        queuedItemIds,
+        pipelineItems,
+      });
 
-    onScanSnapshotChange(snapshot);
+      onScanSnapshotChange(snapshot);
+    }, configuredScan.isScanning ? 400 : 120);
+
+    return () => window.clearTimeout(timer);
   }, [
     configuredScan.isScanning,
     configuredScan.lastScanLabel,

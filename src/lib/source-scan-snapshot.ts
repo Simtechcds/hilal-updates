@@ -1,5 +1,8 @@
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
-import { REVIEW_READY_PROVIDERS } from "@/components/dashboard/source-monitor/queue-helpers";
+import {
+  REVIEW_READY_PROVIDERS,
+  createPendingAudioItem,
+} from "@/components/dashboard/source-monitor/queue-helpers";
 import type {
   ExistingAudioFeed,
   ExistingAudioScanResult,
@@ -17,6 +20,7 @@ import {
   readCachedSourceScanResults,
   type CachedNewSourceItem,
 } from "@/lib/source-scan-cache";
+import type { AudioItem } from "@/types/dashboard";
 
 export type SourceScanSnapshot = {
   scanResults: SourceScanSummary[];
@@ -199,6 +203,66 @@ export const collectNewSourceItems = (
     }
   }
   return items;
+};
+
+/**
+ * Auto-Process queue: only unmatched New items (not on CSV / existing sheet).
+ * Never dumps the full scan — CSV must be loaded and each item must stay `state === "new"`
+ * after a CSV-only rematch.
+ */
+export const collectAutoProcessAudioItems = (
+  snapshot: SourceScanSnapshot,
+  existingAudioResults: ExistingAudioScanResult[] = readCachedExistingAudioResults(),
+): AudioItem[] => {
+  if (!snapshot.csvItemCount || snapshot.csvItemCount <= 0) {
+    return [];
+  }
+
+  const csvOnlyResults = existingAudioResults.filter(
+    (result) => result.id === "csv-source" || result.type === "csv",
+  );
+  if (csvOnlyResults.length === 0 || csvOnlyResults.every((result) => result.items.length === 0)) {
+    return [];
+  }
+
+  const { matchRecords: csvMatchRecords } = buildExistingAudioReference(csvOnlyResults, []);
+  const queued: AudioItem[] = [];
+
+  for (const result of snapshot.scanResults) {
+    for (const item of result.items) {
+      if (item.state !== "new" || !item.audioUrl) {
+        continue;
+      }
+      // Auto-process follows the New/Import processable set — skip Exists/CSV hits.
+      if (getExistingAudioMatch(item, csvMatchRecords).matched) {
+        continue;
+      }
+      queued.push(createPendingAudioItem(result, item));
+    }
+  }
+
+  return queued;
+};
+
+/** Titles / URLs already present on the CSV sheet — used to prune Process cards. */
+export const collectCsvExistingKeys = (
+  existingAudioResults: ExistingAudioScanResult[] = readCachedExistingAudioResults(),
+): Set<string> => {
+  const keys = new Set<string>();
+  for (const result of existingAudioResults) {
+    if (result.id !== "csv-source" && result.type !== "csv") {
+      continue;
+    }
+    for (const item of result.items) {
+      const title = item.title?.trim().toLowerCase();
+      const topic = item.topic?.trim().toLowerCase();
+      const url = item.audioUrl?.trim().toLowerCase();
+      if (title) keys.add(title);
+      if (topic) keys.add(topic);
+      if (url) keys.add(url);
+    }
+  }
+  return keys;
 };
 
 /** Persist the current new-files JSON so cold loads show the same processable list. */

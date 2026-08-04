@@ -16,6 +16,7 @@ import {
   readCachedSourceScanResults,
 } from "@/lib/source-scan-cache";
 import { runConfiguredSourceScan } from "../scan-actions";
+import { claimInitialSourceScan, bumpSourceScanGeneration } from "@/lib/source-scan-session";
 
 type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
@@ -40,12 +41,14 @@ export type ConfiguredSourceScanApi = {
 };
 
 /** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
-let hasPerformedInitialSourceScan = false;
+// Initial-scan claim lives in source-scan-session (shared with login pre-scan).
 
 export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}): ConfiguredSourceScanApi => {
   const scanInFlightRef = useRef(false);
   const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
   const lastScanLabelRef = useRef<string | null>(readCachedSourceScanMeta().lastScanLabel);
+  const pendingResultsRef = useRef<SourceScanSummary[] | null>(null);
+  const resultsFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>(() => readCachedSourceScanResults());
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -59,6 +62,51 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
 
   lastScanLabelRef.current = lastScanLabel;
   megaFolderLinksRef.current = megaFolderLinks;
+  const scanResultsRef = useRef(scanResults);
+  // Don't clobber in-flight coalesced merges with stale React state.
+  if (!pendingResultsRef.current) {
+    scanResultsRef.current = scanResults;
+  }
+
+  const clearResultsFlushTimer = useCallback(() => {
+    if (resultsFlushTimerRef.current) {
+      clearTimeout(resultsFlushTimerRef.current);
+      resultsFlushTimerRef.current = null;
+    }
+  }, []);
+
+  const flushPendingResults = useCallback(() => {
+    clearResultsFlushTimer();
+    const pending = pendingResultsRef.current;
+    if (!pending) {
+      return;
+    }
+    pendingResultsRef.current = null;
+    scanResultsRef.current = pending;
+    setScanResults(pending);
+    persistSourceScanCache({
+      results: pending,
+      lastScanLabel: lastScanLabelRef.current,
+      scanNotice: `Updated sources (${pending.reduce((n, r) => n + r.items.length, 0)} items)`,
+    });
+  }, [clearResultsFlushTimer]);
+
+  const queueMergedResults = useCallback(
+    (merged: SourceScanSummary[], notice: string) => {
+      pendingResultsRef.current = merged;
+      scanResultsRef.current = merged;
+      setScanNotice(notice);
+      if (resultsFlushTimerRef.current) {
+        return;
+      }
+      // Coalesce per-provider updates so Import/New counts don't flash every few hundred ms.
+      resultsFlushTimerRef.current = setTimeout(() => {
+        resultsFlushTimerRef.current = null;
+        flushPendingResults();
+      }, 350);
+    },
+    [flushPendingResults],
+  );
 
   useEffect(() => {
     persistMegaFolderLinks(megaFolderLinks);
@@ -166,16 +214,9 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       setScanNotice("Refreshing sources — previous results stay visible until each source updates...");
 
       const handleSourceResult = (result: SourceScanSummary) => {
-        setScanResults((current) => {
-          const merged = mergeScanResult(current, result);
-          persistSourceScanCache({
-            results: merged,
-            lastScanLabel: lastScanLabelRef.current,
-            scanNotice: `Updated ${result.sourceName} (${result.items.length} item${result.items.length === 1 ? "" : "s"})`,
-          });
-          return merged;
-        });
-        setScanNotice(
+        const merged = mergeScanResult(pendingResultsRef.current ?? scanResultsRef.current, result);
+        queueMergedResults(
+          merged,
           `Updated ${result.sourceName} (${result.items.length} item${result.items.length === 1 ? "" : "s"})...`,
         );
       };
@@ -186,27 +227,29 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
       });
       const completedNotice = `Scan completed at ${completedAt}`;
 
-      // Fold raw scan outcomes onto current state so empty errors do not wipe cache.
-      let mergedForToast: SourceScanSummary[] = results;
-      setScanResults((current) => {
-        const merged = results.reduce(
-          (acc, result) => mergeScanResult(acc, result),
-          current,
-        );
-        mergedForToast = merged;
-        persistSourceScanCache({
-          results: merged,
-          lastScanLabel: completedAt,
-          scanNotice: completedNotice,
-        });
-        return merged;
+      // Fold raw scan outcomes onto current/pending state so empty errors do not wipe cache.
+      clearResultsFlushTimer();
+      const seed = pendingResultsRef.current ?? scanResultsRef.current;
+      pendingResultsRef.current = null;
+
+      const merged = results.reduce(
+        (acc, result) => mergeScanResult(acc, result),
+        seed,
+      );
+      scanResultsRef.current = merged;
+      setScanResults(merged);
+      persistSourceScanCache({
+        results: merged,
+        lastScanLabel: completedAt,
+        scanNotice: completedNotice,
       });
       setLastScanLabel(completedAt);
       setScanNotice(completedNotice);
+      bumpSourceScanGeneration();
 
-      const loadedItems = mergedForToast.reduce((total, result) => total + result.items.length, 0);
+      const loadedItems = merged.reduce((total, result) => total + result.items.length, 0);
       if (loadedItems === 0) {
-        const sourceHints = mergedForToast
+        const sourceHints = merged
           .map((result) => `${result.sourceName}: ${result.message}`)
           .join(" · ");
         toast.warning("Scan finished with no audio files", {
@@ -223,20 +266,22 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
         description: message,
       });
     } finally {
+      clearResultsFlushTimer();
+      pendingResultsRef.current = null;
       scanInFlightRef.current = false;
       setIsScanning(false);
     }
-  }, []);
+  }, [clearResultsFlushTimer, queueMergedResults]);
 
   const runScanRef = useRef(runScan);
   runScanRef.current = runScan;
 
   useEffect(() => {
-    if (hasPerformedInitialSourceScan) {
+    // Skip if login (or another mount) already claimed the initial scan —
+    // parallel scans fight over cache and flash Import/New counts.
+    if (!claimInitialSourceScan()) {
       return;
     }
-
-    hasPerformedInitialSourceScan = true;
 
     // Always run a fresh scan on mount so Sources, Existing and New
     // always reflect the latest audio — cached results stay visible

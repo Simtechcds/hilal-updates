@@ -115,34 +115,22 @@ export default function Login() {
     setBooting(true);
     setLoadPct(0);
 
-    // Kick off parallel component bundle pre-load & audio source pre-scan
+    // Kick off Import bundle preload + CSV hydrate only.
+    // Source audio scan is owned solely by Index (claimInitialSourceScan) —
+    // a parallel login scan races the same cache and flashes counts.
     const importTabPromise = import("@/components/dashboard/ImportTab");
-    const scanPromise = (async () => {
+    const csvHydratePromise = (async () => {
       try {
-        const { scanConfiguredAudioSources } = await import("@/lib/audio-sources/index");
         const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
         const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import("@/components/dashboard/source-monitor/constants");
-        const {
-          buildSourceScanSnapshot,
-          syncPersistedNewSourceItems,
-        } = await import("@/lib/source-scan-snapshot");
-        const {
-          persistSourceScanCache,
-          persistExistingAudioScanCache,
-          readCachedExistingAudioFeeds,
-          readCachedExistingAudioResults,
-        } = await import("@/lib/source-scan-cache");
+        const { persistExistingAudioScanCache } = await import("@/lib/source-scan-cache");
 
-        // Fetch CSV data & remote sources in parallel
-        const [existingAudioResults, results] = await Promise.all([
-          scanExistingAudioSources({
-            existingAudioCsvEnabled: true,
-            existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
-            existingAudioFeeds: DEFAULT_RSS_FEEDS,
-            lookbackCount: 15,
-          }).catch(() => []),
-          scanConfiguredAudioSources({ limit: 10 }),
-        ]);
+        const existingAudioResults = await scanExistingAudioSources({
+          existingAudioCsvEnabled: true,
+          existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
+          existingAudioFeeds: DEFAULT_RSS_FEEDS,
+          lookbackCount: 15,
+        }).catch(() => []);
 
         if (existingAudioResults.length > 0) {
           persistExistingAudioScanCache({
@@ -150,41 +138,20 @@ export default function Login() {
             feeds: DEFAULT_RSS_FEEDS,
           });
         }
-
-        const lastLabel = "Just now";
-
-        persistSourceScanCache({
-          results,
-          lastScanLabel: lastLabel,
-          scanNotice: null,
-        });
-
-        const activeExistingAudioResults = existingAudioResults.length > 0 ? existingAudioResults : readCachedExistingAudioResults();
-
-        const snapshot = buildSourceScanSnapshot({
-          scanResults: results,
-          existingAudioResults: activeExistingAudioResults,
-          existingAudioFeeds: readCachedExistingAudioFeeds(),
-          lastScanLabel: lastLabel,
-          isScanning: false,
-        });
-        syncPersistedNewSourceItems(results);
-        return snapshot;
       } catch (err) {
-        console.warn("Login pre-scan notice:", err);
-        return null;
+        console.warn("Login CSV hydrate notice:", err);
       }
     })();
 
-    // Animate progress bar 0% -> 75% while bundle & scanner execute
+    // Animate progress bar 0% -> 75% while bundle & CSV hydrate execute
     const initialProgress = animateProgress(0, 75, 450, setLoadPct, cancelRef.current);
     await Promise.all([initialProgress, importTabPromise]);
     if (cancelRef.current.cancelled) return;
 
-    // Wait for pre-scan to finish (with a safety timeout so login never hangs on bad network)
+    // Brief wait for CSV so matching is ready when Index mounts (don't hang login)
     await Promise.race([
-      scanPromise,
-      waitMs(2200, cancelRef.current),
+      csvHydratePromise,
+      waitMs(1200, cancelRef.current),
     ]);
     if (cancelRef.current.cancelled) return;
 
@@ -192,7 +159,7 @@ export default function Login() {
     await animateProgress(75, 100, 160, setLoadPct, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
-    // Fade login away, light-green cover, then reveal pre-scanned Import page
+    // Fade login away, light-green cover, then reveal Import page
     setExiting(true);
     await waitMs(260, cancelRef.current);
     if (cancelRef.current.cancelled) return;
