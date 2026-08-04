@@ -140,23 +140,51 @@ export const usePublishAudio = ({
           publishDestinations.podcastEnabled ? "Captivate" : null,
         ].filter(Boolean);
 
-        recordActivity({
-          category: "publish",
-          level: "success",
-          title: `${badge} published`,
-          message: `${metadata.title} (${badge}) sent to ${destinations.join(" and ")}.`,
-        });
+        const anyOk = records.some((r) => r.status === "published" || r.status === "dry-run" || r.status === "queued");
+        const anyFailed = records.some((r) => r.status === "failed");
 
         progressToast.updateFromEvent({
           step: "download",
-          status: "done",
-          message: `${badge}: sent to ${destinations.join(" and ")}.`,
+          status: anyOk ? "done" : "error",
+          message: anyOk
+            ? `${badge}: sent to ${destinations.join(" and ") || "destinations"}.`
+            : `${badge}: publish did not complete.`,
           percent: 100,
         });
         progressToast.dismiss();
-        toast.success(`${badge} published`, {
-          description: `${metadata.title} → ${destinations.join(" and ")}.`,
-          duration: 6000,
+
+        if (!anyOk) {
+          const errMsg =
+            records.map((r) => r.errorMessage).filter(Boolean).join(" · ") ||
+            "Dropbox/Captivate did not accept the upload. Check Settings credentials.";
+          recordActivity({
+            category: "publish",
+            level: "error",
+            title: `${badge} publish failed`,
+            message: `${metadata.title}: ${errMsg}`,
+            notify: true,
+            notificationCategory: "system",
+            notificationTitle: `${badge} publish failed`,
+            notificationDescription: `${metadata.title}: ${errMsg}`,
+          });
+          toast.error(`${badge} publish failed`, {
+            description: `${metadata.title}: ${errMsg}`,
+            duration: 9000,
+          });
+          return false;
+        }
+
+        recordActivity({
+          category: "publish",
+          level: anyFailed ? "warning" : "success",
+          title: anyFailed ? `${badge} partially published` : `${badge} published`,
+          message: `${metadata.title} (${badge}) sent to ${destinations.join(" and ")}.`,
+        });
+        toast.success(anyFailed ? `${badge} published with errors` : `${badge} published`, {
+          description: anyFailed
+            ? `${metadata.title} → check Published for failed destinations.`
+            : `${metadata.title} → ${destinations.join(" and ")}. Open Published to confirm.`,
+          duration: 7000,
         });
         return true;
       } catch (error) {

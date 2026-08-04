@@ -464,7 +464,7 @@ const Index = () => {
       return;
     }
 
-    const delayMs = configuredScan.isScanning ? 450 : 180;
+    const delayMs = configuredScan.isScanning ? 500 : 280;
     const timer = setTimeout(() => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
@@ -537,6 +537,22 @@ const Index = () => {
 
     return reviewShortcutActionsRef.current.get(String(item.id ?? item.title));
   }, [focusedReviewIndex, reviewItems]);
+
+  const handleBindShortcutActions = useCallback(
+    (reviewCardId: string, actions: ReviewCardShortcutActions | null) => {
+      if (actions) {
+        reviewShortcutActionsRef.current.set(reviewCardId, actions);
+      } else {
+        reviewShortcutActionsRef.current.delete(reviewCardId);
+      }
+    },
+    [],
+  );
+
+  const handleAfterPublish = useCallback(() => {
+    setPublishedMounted(true);
+    startTransition(() => setActiveTab("published"));
+  }, []);
 
   useReviewKeyboardShortcuts({
     enabled: showReview && reviewItems.length > 0,
@@ -772,14 +788,9 @@ const Index = () => {
                 handleTogglePublishDestination={handleTogglePublishDestination}
                 handlePrepareAudio={handlePrepareAudio}
                 handlePublishPrepared={handlePublishPrepared}
-                onBindShortcutActions={(reviewCardId, actions) => {
-                  if (actions) {
-                    reviewShortcutActionsRef.current.set(reviewCardId, actions);
-                  } else {
-                    reviewShortcutActionsRef.current.delete(reviewCardId);
-                  }
-                }}
+                onBindShortcutActions={handleBindShortcutActions}
                 setReviewItems={setReviewItems}
+                onAfterPublish={handleAfterPublish}
               />
             </Suspense>
           </ErrorBoundary>

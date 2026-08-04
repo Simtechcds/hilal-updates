@@ -45,21 +45,63 @@ const buildMultipartBody = (fields) => {
   };
 };
 
-const buildPayload = ({ job, config, route, credentials }) => ({
-  provider: config.provider,
-  authentication: {
-    userId: credentials.userId,
-    apiKey: credentials.apiKey,
-  },
-  feedUrl: route.feedUrl,
-  defaults: config.defaults,
-  sourceItem: job.sourceItem,
-  metadata: {
-    ...job.metadata,
-    thumbnail: route.artwork ?? job.metadata.thumbnail ?? config.artwork?.fallback,
-  },
-  publishing: job.publishing,
-});
+/**
+ * Captivate episode titles must use " - " separators:
+ * "02 August 2026 - Morning Discourses - Mufti Yusuf Desai"
+ */
+const formatCaptivateEpisodeTitle = (metadata = {}) => {
+  const raw = String(metadata.title ?? "").trim();
+  if (!raw) return raw;
+
+  if (/\s[-–—]\s/.test(raw)) {
+    return raw
+      .split(/\s+[-–—]\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" - ");
+  }
+
+  const speaker = String(metadata.artist ?? "").trim();
+  const category = String(metadata.category ?? metadata.album ?? "").trim();
+  const displayCategory =
+    category === "Morning" || category === "Morning Program"
+      ? "Morning Discourses"
+      : category;
+
+  const dateMatch = raw.match(/^(\d{1,2}\s+[A-Za-z]+\s+20\d{2})\b/);
+  if (dateMatch) {
+    const dateStr = dateMatch[1];
+    let rest = raw.slice(dateMatch[0].length).trim();
+    if (speaker && rest.toLowerCase().endsWith(speaker.toLowerCase())) {
+      rest = rest.slice(0, -speaker.length).trim();
+    }
+    const mid = rest || displayCategory;
+    return [dateStr, mid, speaker].filter(Boolean).join(" - ");
+  }
+
+  return raw;
+};
+
+const buildPayload = ({ job, config, route, credentials }) => {
+  const episodeTitle = formatCaptivateEpisodeTitle(job.metadata);
+  return {
+    provider: config.provider,
+    authentication: {
+      userId: credentials.userId,
+      apiKey: credentials.apiKey,
+    },
+    feedUrl: route.feedUrl,
+    defaults: config.defaults,
+    sourceItem: job.sourceItem,
+    metadata: {
+      ...job.metadata,
+      title: episodeTitle,
+      // Episode art is intentionally not sent to Captivate (show artwork is used).
+      thumbnail: undefined,
+    },
+    publishing: job.publishing,
+  };
+};
 
 const publishDryRun = ({ job, config, route, credentials }) => ({
   mode: "dry-run",
@@ -175,11 +217,6 @@ const getPublishDate = (job) => {
   return new Date(sourceDate).toISOString().slice(0, 10);
 };
 
-const getEpisodeNumber = (job) => {
-  const sourceDate = new Date(job.approvedAt ?? job.createdAt ?? getTimestamp());
-  return Number(sourceDate.toISOString().slice(0, 10).replaceAll("-", ""));
-};
-
 const parseCaptivateResponse = async (response) => {
   const contentType = response.headers.get("content-type") ?? "";
 
@@ -276,25 +313,21 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
 const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) => {
   const episodeStatus = job.publishing?.episodeStatus ?? "published";
   const statusValue = episodeStatus.charAt(0).toUpperCase() + episodeStatus.slice(1);
+  const episodeTitle = formatCaptivateEpisodeTitle(payload.metadata);
 
   const params = new URLSearchParams();
   params.append("shows_id", showId);
-  params.append("title", payload.metadata.title);
-  params.append("itunes_title", payload.metadata.title);
+  params.append("title", episodeTitle);
+  params.append("itunes_title", episodeTitle);
   params.append("media_id", mediaId);
   params.append("date", getPublishDate(job));
-  params.append("episode_number", String(getEpisodeNumber(job)));
   params.append("episode_type", "full");
-  params.append("shownotes", payload.metadata.notes || payload.metadata.title);
-  params.append("summary", payload.metadata.notes || payload.metadata.title);
+  params.append("shownotes", payload.metadata.notes || episodeTitle);
+  params.append("summary", payload.metadata.notes || episodeTitle);
   params.append("status", statusValue);
   params.append("author", payload.defaults.author ?? "");
   params.append("explicit", String(Boolean(payload.defaults.explicit)));
-  params.append("link", payload.defaults.websiteUrl ?? "");
-
-  if (payload.metadata.thumbnail) {
-    params.append("episode_art", payload.metadata.thumbnail);
-  }
+  // Intentionally omit: episode_number, link (episode URL), episode_art (thumbnail)
 
   const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/episodes`, {
     method: "POST",

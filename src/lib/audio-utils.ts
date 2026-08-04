@@ -58,23 +58,87 @@ export function parseAudioTitle(raw: string): {
     return inferCategory(sectionHint || name);
   };
 
-  // Split on hyphens into individual tokens
+  const titleDisplayCategory = (categoryRaw: string, category: string) => {
+    const raw = categoryRaw.trim();
+    if (raw) return raw;
+    if (category === "Morning" || category === "Morning Program") return "Morning Discourses";
+    return category !== "Miscellaneous" ? category : sectionHint || "";
+  };
+
+  // Already-formatted titles use " - " (or en/em dash) separators.
+  // Must run before hyphen-token splitting, which would strip those dashes.
+  // e.g. "02 August 2026 - Morning Discourses - Mufti Yusuf Desai"
+  if (/\s[-–—]\s/.test(name)) {
+    const parts = name.split(/\s+[-–—]\s+/).map((part) => part.trim()).filter(Boolean);
+    const cleanTitle = parts.join(" - ");
+    const datePart = parts[0] ?? "";
+    const year =
+      datePart.match(/\b(20\d{2})\b/)?.[1] ??
+      name.match(/\b(20\d{2})\b/)?.[1] ??
+      new Date().getFullYear().toString();
+
+    let categoryRaw = "";
+    let speakerFromParts = "";
+    if (parts.length >= 3) {
+      categoryRaw = parts[1] ?? "";
+      speakerFromParts = parts.slice(2).join(" - ");
+    } else if (parts.length === 2) {
+      categoryRaw = parts[1] ?? "";
+    }
+
+    const hyphenSpeaker = normalizeSpeakerName(speakerFromParts);
+    const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
+    let category = resolveCategory(categoryRaw, sectionHint, name);
+
+    const weekday = getRecordingWeekday(datePart || cleanTitle);
+    const hasSaturdayText = /\bsaturday\b/i.test(raw);
+    if ((weekday === 6 || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
+      category = "Saturday Morning";
+    }
+
+    return { cleanTitle, speaker, category, year };
+  }
+
+  // Split on hyphens into individual tokens (filename style: 02-August-2026-Morning-…)
   const tokens = name.split("-").map((t) => t.trim()).filter(Boolean);
 
-  // Space-separated short titles: "14 July Special" / "14 July 2026 Special"
+  // Space-separated titles: "02 August 2026 Morning Discourses Mufti Yusuf Desai"
   if (tokens.length === 1 && /\s/.test(name)) {
     const spaced = name.split(/\s+/).filter(Boolean);
     const yearFromSpaced = spaced.find((part) => /^20\d{2}$/.test(part));
+    const year =
+      yearFromSpaced ?? (name.match(/\b(20\d{2})\b/)?.[1]) ?? new Date().getFullYear().toString();
+    const speaker = extractSpeakerXtract(raw) ?? "";
+    const dateMatch = name.match(/^(\d{1,2}\s+[A-Za-z]+\s+20\d{2})\b/);
+
+    if (dateMatch) {
+      const dateStr = dateMatch[1];
+      let rest = name.slice(dateMatch[0].length).trim();
+      if (speaker && rest.toLowerCase().endsWith(speaker.toLowerCase())) {
+        rest = rest.slice(0, -speaker.length).trim();
+      }
+      const categoryRaw = rest;
+      let category = resolveCategory(categoryRaw, sectionHint, name);
+      const weekday = getRecordingWeekday(dateStr);
+      const hasSaturdayText = /\bsaturday\b/i.test(raw);
+      if ((weekday === 6 || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
+        category = "Saturday Morning";
+      }
+      const displayCategory = titleDisplayCategory(categoryRaw, category);
+      const cleanTitle = [dateStr, displayCategory, speaker].filter(Boolean).join(" - ");
+      return { cleanTitle, speaker, category, year };
+    }
+
     const category = resolveCategory(name, sectionHint);
     const cleanTitle =
       category !== "Miscellaneous" && !CATEGORY_WORD_PATTERN.test(name)
-        ? `${name} - ${category}`
+        ? `${name} - ${titleDisplayCategory("", category)}`
         : name;
     return {
       cleanTitle,
-      speaker: "",
+      speaker,
       category,
-      year: yearFromSpaced ?? (name.match(/\b(20\d{2})\b/)?.[1]) ?? new Date().getFullYear().toString(),
+      year,
     };
   }
 
@@ -82,9 +146,10 @@ export function parseAudioTitle(raw: string): {
     // Too short for full parse (often date-only: 16-July-2026) — keep section hint.
     const category = resolveCategory(sectionHint, name);
     const dateLabel = tokens.join(" ") || name;
+    const displayCategory = titleDisplayCategory("", category);
     const cleanTitle =
       category !== "Miscellaneous" && !CATEGORY_WORD_PATTERN.test(dateLabel)
-        ? `${dateLabel} - ${category}`
+        ? `${dateLabel} - ${displayCategory}`
         : dateLabel;
     return {
       cleanTitle,
@@ -148,12 +213,51 @@ export function parseAudioTitle(raw: string): {
   }
 
   // Build clean title: "DD Month YYYY - Category - Speaker"
-  const displayCategory =
-    categoryRaw || (category !== "Miscellaneous" ? category : sectionHint) || "";
+  const displayCategory = titleDisplayCategory(categoryRaw, category);
   const titleParts = [dateStr, displayCategory, speaker].filter(Boolean);
   const cleanTitle = titleParts.join(" - ");
 
   return { cleanTitle, speaker, category, year };
+}
+
+/**
+ * Ensure episode titles use " - " separators:
+ * "02 August 2026 - Morning Discourses - Mufti Yusuf Desai"
+ */
+export function formatEpisodeTitle(
+  title: string,
+  options?: { speaker?: string; category?: string },
+): string {
+  const raw = String(title ?? "").trim();
+  if (!raw) return raw;
+
+  if (/\s[-–—]\s/.test(raw)) {
+    return raw
+      .split(/\s+[-–—]\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" - ");
+  }
+
+  const speaker = String(options?.speaker ?? "").trim();
+  const category = String(options?.category ?? "").trim();
+  const displayCategory =
+    category === "Morning" || category === "Morning Program"
+      ? "Morning Discourses"
+      : category;
+
+  const dateMatch = raw.match(/^(\d{1,2}\s+[A-Za-z]+\s+20\d{2})\b/);
+  if (dateMatch) {
+    const dateStr = dateMatch[1];
+    let rest = raw.slice(dateMatch[0].length).trim();
+    if (speaker && rest.toLowerCase().endsWith(speaker.toLowerCase())) {
+      rest = rest.slice(0, -speaker.length).trim();
+    }
+    const mid = rest || displayCategory;
+    return [dateStr, mid, speaker].filter(Boolean).join(" - ");
+  }
+
+  return raw;
 }
 
 // Shubguzari sub-programmes must be matched before generic parent categories.

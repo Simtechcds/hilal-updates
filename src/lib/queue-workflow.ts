@@ -3,7 +3,7 @@ import {
   type PendingMetadataDraft,
 } from "@/components/dashboard/PendingMetadataDialog";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { detectAudioBitrate, parseAudioTitle } from "@/lib/audio-utils";
+import { detectAudioBitrate, formatEpisodeTitle, parseAudioTitle } from "@/lib/audio-utils";
 import { buildSpeakerRegistry, extractSpeakerXtract, resolveCanonicalSpeaker } from "@/lib/speaker-xtract";
 import type { AudioItem } from "@/types/dashboard";
 
@@ -72,7 +72,7 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
     "";
 
   return {
-    title: cleanTitle || item.title,
+    title: formatEpisodeTitle(cleanTitle || item.title, { speaker, category }),
     speaker,
     category,
     album: category,

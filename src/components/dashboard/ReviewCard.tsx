@@ -1,4 +1,4 @@
-import { memo, useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { memo, useState, useRef, useEffect, useCallback } from "react";
 import {
   Cog,
   XCircle,
@@ -39,6 +39,8 @@ interface ReviewCardProps {
   audioUrl?: string;
   id?: string | number;
   onReject?: (id: string | number) => void;
+  /** Called after a successful (or partial) publish so the app can open Published. */
+  onAfterPublish?: () => void;
   onMetadataChange?: (id: string | number, metadata: PendingMetadataDraft) => void;
   onPrepareAudio?: (
     id: string | number,
@@ -210,6 +212,7 @@ export const ReviewCard = memo(function ReviewCard({
   audioUrl,
   id,
   onReject,
+  onAfterPublish,
   onMetadataChange,
   onPrepareAudio,
   onPublishPrepared,
@@ -322,35 +325,39 @@ export const ReviewCard = memo(function ReviewCard({
 
 
 
-  // Track object URLs for cleanup — revoke on change or unmount to prevent memory leaks
+  // Track object URLs for cleanup — managed in an effect (not useMemo) so
+  // re-renders don't revoke the URL mid-playback.
+  const [playableAudioUrl, setPlayableAudioUrl] = useState<string | null>(() =>
+    getProxiedAudioUrl(audioUrl) ?? null,
+  );
   const blobUrlRef = useRef<string | null>(null);
 
-  const playableAudioUrl = useMemo(() => {
-    // Revoke the previous object URL before creating a new one
+  useEffect(() => {
     if (blobUrlRef.current) {
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     }
+
     const activeBlob =
       activeKhataniTab === "khatani" && preparedKhataniBlob
         ? preparedKhataniBlob
         : preparedBlob;
+
     if (activeBlob) {
       const url = URL.createObjectURL(activeBlob);
       blobUrlRef.current = url;
-      return url;
+      setPlayableAudioUrl(url);
+      return () => {
+        URL.revokeObjectURL(url);
+        if (blobUrlRef.current === url) {
+          blobUrlRef.current = null;
+        }
+      };
     }
-    return getProxiedAudioUrl(audioUrl);
-  }, [preparedBlob, preparedKhataniBlob, audioUrl, activeKhataniTab]);
 
-  // Final cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (blobUrlRef.current) {
-        URL.revokeObjectURL(blobUrlRef.current);
-      }
-    };
-  }, []);
+    setPlayableAudioUrl(getProxiedAudioUrl(audioUrl) ?? null);
+    return undefined;
+  }, [preparedBlob, preparedKhataniBlob, audioUrl, activeKhataniTab]);
 
 
 
@@ -410,6 +417,13 @@ export const ReviewCard = memo(function ReviewCard({
       }
       if (khataniBlob) {
         setPreparedKhataniBlob(khataniBlob);
+      }
+
+      if ((blob || khataniBlob) && !publishDestinations.cloudDriveEnabled && !publishDestinations.podcastEnabled) {
+        toast.info("Audio prepared — destinations off", {
+          description: "Turn on Captivate and/or Dropbox on this card, then click Publish. Nothing is sent until then.",
+          duration: 7000,
+        });
       }
     } finally {
       setIsProcessing(false);
@@ -496,19 +510,22 @@ export const ReviewCard = memo(function ReviewCard({
         onReject?.(id as string);
         if (isDual) {
           toast.success("Dual publish complete", {
-            description: "iHilal and Khatani were both sent to Dropbox / Captivate and logged to the sheet.",
+            description: "iHilal and Khatani were both sent. Open Published to confirm.",
             duration: 7000,
           });
         }
+        onAfterPublish?.();
       } else if (hilalOk || khataniOk) {
         onReject?.(id as string);
         toast.warning("Partial publish", {
           description: [
             hilalOk ? "iHilal OK" : "iHilal failed",
             khataniOk ? "Khatani OK" : "Khatani failed",
+            "Open Published to review.",
           ].join(" · "),
           duration: 8000,
         });
+        onAfterPublish?.();
       }
     } finally {
       setIsPublishing(false);
@@ -563,25 +580,27 @@ export const ReviewCard = memo(function ReviewCard({
     void handleProcess();
   }, [isPrepared, handlePublish, handleProcess]);
 
+  // Keep binder in a ref so parent re-renders (new inline callbacks) don't
+  // re-fire this effect and thrash the card.
+  const onBindShortcutActionsRef = useRef(onBindShortcutActions);
+  onBindShortcutActionsRef.current = onBindShortcutActions;
+
   useEffect(() => {
-    if (!onBindShortcutActions) {
+    const bind = onBindShortcutActionsRef.current;
+    if (!bind) {
       return;
     }
 
-    onBindShortcutActions({
+    bind({
       approve: handleApprove,
       reject: () => handleReject(true),
       isBlocked: () => isEditingMetadata || isBusy,
     });
 
-    return () => onBindShortcutActions(null);
-  }, [
-    handleApprove,
-    handleReject,
-    isEditingMetadata,
-    isBusy,
-    onBindShortcutActions,
-  ]);
+    return () => {
+      onBindShortcutActionsRef.current?.(null);
+    };
+  }, [handleApprove, handleReject, isEditingMetadata, isBusy]);
 
   const processLabel = isEditingMetadata
     ? "Save Metadata First"
@@ -595,7 +614,7 @@ export const ReviewCard = memo(function ReviewCard({
     <div
       onMouseEnter={handleMouseEnter}
       className={cn(
-        "glass-card !p-0 overflow-hidden queue-card-contain outline outline-2 outline-offset-2 transition-all duration-300",
+        "glass-card !p-0 overflow-hidden queue-card-contain outline outline-2 outline-offset-2 transition-[outline-color,box-shadow] duration-200",
         focused ? "outline-green-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]" : "outline-transparent",
       )}
     >

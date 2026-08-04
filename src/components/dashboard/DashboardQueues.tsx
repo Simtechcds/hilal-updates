@@ -31,9 +31,15 @@ interface DashboardQueuesProps {
   publishDestinations: PublishDestinationSettings;
   handleTogglePublishDestination: (dest: "podcastEnabled" | "cloudDriveEnabled") => void;
   handlePrepareAudio: (id: string | number, metadata: PendingMetadataDraft, audioUrl?: string) => Promise<Blob | null>;
-  handlePublishPrepared: (id: string | number, metadata: PendingMetadataDraft, audioUrl?: string) => Promise<boolean>;
+  handlePublishPrepared: (
+    id: string | number,
+    metadata: PendingMetadataDraft,
+    audioUrl?: string,
+    options?: { keepInReview?: boolean },
+  ) => Promise<boolean>;
   onBindShortcutActions: (reviewCardId: string, actions: ReviewCardShortcutActions | null) => void;
   setReviewItems: React.Dispatch<React.SetStateAction<ReviewQueueItem[]>>;
+  onAfterPublish?: () => void;
 }
 
 export const DashboardQueues = ({
@@ -56,6 +62,7 @@ export const DashboardQueues = ({
   handlePublishPrepared,
   onBindShortcutActions,
   setReviewItems,
+  onAfterPublish,
 }: DashboardQueuesProps) => {
   const [isPublishingAll, setIsPublishingAll] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -96,11 +103,19 @@ export const DashboardQueues = ({
 
   const handleRejectReviewItem = useCallback(
     (id: string | number) => {
+      const sid = String(id);
       setReviewItems((prev) =>
-        prev.filter((it) => String(it.id ?? it.title) !== String(id)),
+        prev.filter((it) => String(it.id ?? it.title) !== sid),
       );
+      // Process also shows Tagging (pending) cards — clear those too so the
+      // queue doesn't look stuck after publish/reject.
+      removePendingItem(id);
+      const baseId = sid.includes(":") ? sid.slice(sid.indexOf(":") + 1) : sid;
+      if (baseId !== sid) {
+        removePendingItem(baseId);
+      }
     },
-    [setReviewItems],
+    [removePendingItem, setReviewItems],
   );
 
   // Count ready items in Pending
@@ -335,7 +350,7 @@ export const DashboardQueues = ({
               detail={getReviewEmptyStateDetail(scanSnapshot)}
             />
           ) : (
-            allProcessItems.map((item, index) => {
+            allProcessItems.map((item) => {
               const reviewCardId = String(item.id ?? item.title);
               const isSelected = selectedIds.has(reviewCardId);
               return (
@@ -351,11 +366,11 @@ export const DashboardQueues = ({
                       <Square className="w-4 h-4 text-muted-foreground opacity-60 group-hover:opacity-100" />
                     )}
                   </button>
-                  <div className={isSelected ? "pl-7 transition-all" : "transition-all"}>
+                  <div className={isSelected ? "pl-7" : undefined}>
                     <ReviewCard
                       {...item}
                       id={reviewCardId}
-                      focused={index === focusedReviewIndex}
+                      focused={false}
                       publishDestinations={publishDestinations}
                       onToggleDestination={handleTogglePublishDestination}
                       onPrepareAudio={handlePrepareAudio}
@@ -363,6 +378,7 @@ export const DashboardQueues = ({
                       onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
                       onMetadataChange={handleMetadataChange}
                       onReject={handleRejectReviewItem}
+                      onAfterPublish={onAfterPublish}
                     />
                   </div>
                 </div>
@@ -518,6 +534,7 @@ export const DashboardQueues = ({
                   onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
                   onMetadataChange={handleMetadataChange}
                   onReject={handleRejectReviewItem}
+                  onAfterPublish={onAfterPublish}
                 />
               </div>
             );

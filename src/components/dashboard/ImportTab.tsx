@@ -43,9 +43,6 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
-const titleFromFilename = (name: string) =>
-  name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-
 const scanItemToAudioItem = (
   item: { id: string; title?: string; audioUrl?: string; size?: string; duration?: string; recordedAt?: string; section?: string },
   provider: string,
@@ -506,11 +503,10 @@ export function ImportTab({ scanResults, isScanning, onRunScan, onImport }: Impo
   const handleImportFromInbox = useCallback(async (f: InboxFile) => {
     setImporting(f.id);
     try {
-      const titleRaw = titleFromFilename(f.name);
       const parsed = parseAudioTitle(f.name);
       const audioItem: AudioItem = {
         id: f.id,
-        title: titleRaw,
+        title: parsed.cleanTitle || f.name.replace(/\.[^.]+$/, ""),
         source: "local",
         duration: "",
         size: formatFileSize(f.size),
