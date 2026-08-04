@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
-import { ClipboardList, CheckCircle2, Send, UploadCloud, Loader2, Layers } from "lucide-react";
+import { ClipboardList, CheckCircle2, Send, UploadCloud, Loader2, Layers, CheckSquare, Square, Trash2, UserCheck, FolderCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { AudioCard } from "@/components/dashboard/AudioCard";
@@ -12,6 +12,7 @@ import type { PendingMetadataDraft } from "@/components/dashboard/PendingMetadat
 import type { ReviewCardShortcutActions } from "@/hooks/use-review-keyboard-shortcuts";
 import type { AudioItem, TabId } from "@/types/dashboard";
 import type { PublishDestinationSettings } from "@/lib/publish-destinations";
+import { rememberCustomSpeaker, rememberCustomCategory } from "@/lib/speaker-memory";
 
 interface DashboardQueuesProps {
   activeTab: TabId;
@@ -57,6 +58,7 @@ export const DashboardQueues = ({
   setReviewItems,
 }: DashboardQueuesProps) => {
   const [isPublishingAll, setIsPublishingAll] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Convert pendingItems to ReviewQueueItem format on the fly for unified Process view
   const convertedPendingItems = useMemo<ReviewQueueItem[]>(() => {
@@ -173,6 +175,72 @@ export const DashboardQueues = ({
     }
   };
 
+  const toggleSelectCard = useCallback((cardId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+      } else {
+        next.add(cardId);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAllProcess = useCallback(() => {
+    if (selectedIds.size >= allProcessItems.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(allProcessItems.map((it) => String(it.id ?? it.title))));
+    }
+  }, [allProcessItems, selectedIds.size]);
+
+  const handleBulkSetSpeaker = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    const input = window.prompt("Enter speaker name for selected items:", "Mufti Yusuf Desai");
+    if (!input || !input.trim()) return;
+    const speaker = input.trim();
+    rememberCustomSpeaker(speaker);
+
+    setReviewItems((prev) =>
+      prev.map((it) => {
+        const key = String(it.id ?? it.title);
+        return selectedIds.has(key) ? { ...it, artist: speaker } : it;
+      }),
+    );
+    toast.success("Bulk Speaker Updated", {
+      description: `Set speaker to "${speaker}" for ${selectedIds.size} item(s).`,
+    });
+  }, [selectedIds, setReviewItems]);
+
+  const handleBulkSetCategory = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    const input = window.prompt("Enter category name for selected items:", "Morning");
+    if (!input || !input.trim()) return;
+    const category = input.trim();
+    rememberCustomCategory(category);
+
+    setReviewItems((prev) =>
+      prev.map((it) => {
+        const key = String(it.id ?? it.title);
+        return selectedIds.has(key) ? { ...it, category, album: category } : it;
+      }),
+    );
+    toast.success("Bulk Category Updated", {
+      description: `Set category to "${category}" for ${selectedIds.size} item(s).`,
+    });
+  }, [selectedIds, setReviewItems]);
+
+  const handleBulkReject = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    const count = selectedIds.size;
+    setReviewItems((prev) => prev.filter((it) => !selectedIds.has(String(it.id ?? it.title))));
+    setSelectedIds(new Set());
+    toast.error("Bulk Rejected", {
+      description: `Removed ${count} item(s) from the process queue.`,
+    });
+  }, [selectedIds, setReviewItems]);
+
   const isProcessTabActive = activeTab === "process" || (showProcess && !showPending && !showReview);
 
   if (!showPending && !showReview && !isProcessTabActive) {
@@ -180,7 +248,7 @@ export const DashboardQueues = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative pb-12">
       {/* Unified Process View */}
       {isProcessTabActive && (
         <section className="space-y-4">
@@ -189,6 +257,21 @@ export const DashboardQueues = ({
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
                 Process queue ({allProcessItems.length})
               </h2>
+              {allProcessItems.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={toggleSelectAllProcess}
+                  className="h-8 gap-1 text-xs font-semibold rounded-xl"
+                >
+                  {selectedIds.size >= allProcessItems.length ? (
+                    <CheckSquare className="w-3.5 h-3.5 text-primary" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 text-muted-foreground" />
+                  )}
+                  {selectedIds.size >= allProcessItems.length ? "Deselect All" : "Select All"}
+                </Button>
+              )}
               {readyReviewItems.length > 0 && (
                 <Button
                   size="sm"
@@ -206,10 +289,10 @@ export const DashboardQueues = ({
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Shortcuts: <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+              Shortcuts: <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
             </p>
           </div>
 
@@ -223,25 +306,83 @@ export const DashboardQueues = ({
           ) : (
             allProcessItems.map((item, index) => {
               const reviewCardId = String(item.id ?? item.title);
+              const isSelected = selectedIds.has(reviewCardId);
               return (
-                <div key={reviewCardId} id={`review-card-${reviewCardId}`}>
-                  <ReviewCard
-                    {...item}
-                    id={reviewCardId}
-                    focused={index === focusedReviewIndex}
-                    publishDestinations={publishDestinations}
-                    onToggleDestination={handleTogglePublishDestination}
-                    onPrepareAudio={handlePrepareAudio}
-                    onPublishPrepared={handlePublishPrepared}
-                    onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
-                    onMetadataChange={handleMetadataChange}
-                    onReject={handleRejectReviewItem}
-                  />
+                <div key={reviewCardId} id={`review-card-${reviewCardId}`} className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => toggleSelectCard(reviewCardId)}
+                    className="absolute left-3 top-3 z-30 flex items-center justify-center p-1 rounded-lg bg-background/80 border border-border/60 hover:bg-background transition-colors"
+                  >
+                    {isSelected ? (
+                      <CheckSquare className="w-4 h-4 text-primary" />
+                    ) : (
+                      <Square className="w-4 h-4 text-muted-foreground opacity-60 group-hover:opacity-100" />
+                    )}
+                  </button>
+                  <div className={isSelected ? "pl-7 transition-all" : "transition-all"}>
+                    <ReviewCard
+                      {...item}
+                      id={reviewCardId}
+                      focused={index === focusedReviewIndex}
+                      publishDestinations={publishDestinations}
+                      onToggleDestination={handleTogglePublishDestination}
+                      onPrepareAudio={handlePrepareAudio}
+                      onPublishPrepared={handlePublishPrepared}
+                      onBindShortcutActions={(actions) => onBindShortcutActions(reviewCardId, actions)}
+                      onMetadataChange={handleMetadataChange}
+                      onReject={handleRejectReviewItem}
+                    />
+                  </div>
                 </div>
               );
             })
           )}
         </section>
+      )}
+
+      {/* Floating Batch Action Bar */}
+      {selectedIds.size > 0 && isProcessTabActive && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-background/95 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
+          <span className="px-3 text-xs font-bold text-primary">
+            {selectedIds.size} selected
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleBulkSetSpeaker}
+            className="h-8 gap-1.5 text-xs font-semibold rounded-xl"
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            Set Speaker
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleBulkSetCategory}
+            className="h-8 gap-1.5 text-xs font-semibold rounded-xl"
+          >
+            <FolderCheck className="w-3.5 h-3.5" />
+            Set Category
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={handleBulkReject}
+            className="h-8 gap-1.5 text-xs font-semibold rounded-xl"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Reject ({selectedIds.size})
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSelectedIds(new Set())}
+            className="h-8 w-8 p-0 rounded-xl"
+          >
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
       )}
       {activeTab === "pending" && pendingItems.length === 0 && (
         <EmptyStatePanel
@@ -325,10 +466,10 @@ export const DashboardQueues = ({
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Shortcuts: <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
-              <kbd className="rounded border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
+              Shortcuts: <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">A</kbd> approve ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">R</kbd> reject ·{" "}
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">J</kbd>/
+              <kbd className="rounded border border-border/60 bg-white/40 px-1.5 py-0.5 font-mono text-[10px]">K</kbd> navigate
             </p>
           </div>
           {reviewItems.map((item, index) => {

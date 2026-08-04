@@ -1,8 +1,8 @@
 import { Bell, CheckCircle2, Cloud, Eye, HelpCircle, RadioTower, Settings, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { GLASS_BORDER } from "@/lib/constants";
+import { GLASS_BORDER, GLASS_SURFACE } from "@/lib/constants";
 
-const helpCardClassName = cn("rounded-3xl border-2 bg-background/94 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER);
+const helpCardClassName = cn("rounded-3xl border-2 p-5 shadow-md", GLASS_SURFACE, GLASS_BORDER);
 const helpBulletClassName = "flex items-start gap-3 text-sm leading-6 text-foreground/80";
 
 const helpSections = [
@@ -84,7 +84,7 @@ const quickChecks = [
 export const HelpContent = () => {
   return (
     <div className="space-y-6">
-      <div className={cn("rounded-3xl bg-background/92 p-6 shadow-lg backdrop-blur-xl", GLASS_BORDER)}>
+      <div className={cn("rounded-3xl p-6 shadow-lg", GLASS_SURFACE, GLASS_BORDER)}>
         <div className="flex items-start gap-3">
           <div className="rounded-full bg-primary/12 p-3 text-primary shadow-sm">
             <CheckCircle2 className="h-5 w-5" />

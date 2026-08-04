@@ -171,7 +171,7 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
                         key={item.id}
                         className={cn(
                           "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
-                          isSelected ? "border-green-700/25 bg-green-700/10 shadow-sm" : "border-transparent bg-background/70",
+                          isSelected ? "border-green-700/25 bg-green-700/10 shadow-sm" : "border-transparent bg-white/40",
                         )}
                       >
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -235,14 +235,14 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-border/50 bg-white/40 px-4 py-6 text-center text-sm text-muted-foreground">
             No review-ready Masjid Site, MEGA, or Mixlr items yet. Run a scan after existing sources are checked.
           </div>
         )}
 
         {reviewTotalItems > 0 && (
           <div className={cn(
-            "mt-4 rounded-2xl border-2 border-emerald-800 bg-background/95 p-4 shadow-lg backdrop-blur-md",
+            "mt-4 rounded-2xl border-2 border-emerald-800 bg-white/40 p-4 shadow-lg backdrop-blur-md",
             hasSelectedQueueItems && "sticky bottom-4 z-10",
           )}>
             <div className="flex items-center justify-between gap-3">

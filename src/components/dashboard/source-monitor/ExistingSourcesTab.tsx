@@ -46,7 +46,7 @@ const ManageFeedRow = ({ feed, onUpdateFeed, onToggleFeed, onRemoveFeed }: Manag
   <div
     className={cn(
       "space-y-2 rounded-xl border p-3",
-      feed.enabled ? "border-border/60 bg-background/60" : "border-slate-300/60 bg-slate-100/50",
+      feed.enabled ? "border-border/60 bg-white/40" : "border-slate-300/60 bg-slate-100/50",
     )}
   >
     <div className="flex items-center gap-2">
@@ -240,7 +240,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
             {hasVisibleExistingCsvBlock && (
               <div
                 id="existing-source-csv"
-                className={cn("mt-4 rounded-2xl p-4 transition-all", existingAudioCsvEnabled ? "bg-background/70" : "border border-border/60 bg-slate-100/60")}
+                className={cn("mt-4 rounded-2xl p-4 transition-all", existingAudioCsvEnabled ? "bg-white/40" : "border border-border/60 bg-slate-100/60")}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -306,7 +306,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                             {visibleCsvItemsForTab.map((item) => (
                               <div
                                 key={`csv-${item.category ?? "item"}-${item.topic ?? "topic"}-${item.year ?? "year"}-${item.date ?? "date"}-${item.title}`}
-                                className="rounded-xl border border-border/40 bg-background/80 px-3 py-2 text-sm text-foreground"
+                                className="rounded-xl border border-border/40 bg-white/40 px-3 py-2 text-sm text-foreground"
                               >
                                 <div className="flex flex-wrap items-center gap-2">
                                   {item.category && (
@@ -333,7 +333,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                               </div>
                             ))}
                             {visibleCsvItemsForTab.length === 0 && (
-                              <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                              <div className="rounded-2xl border border-border/50 bg-white/40 px-3 py-3 text-sm text-muted-foreground">
                                 No CSV rows in this category tab.
                               </div>
                             )}
@@ -342,7 +342,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                       )}
                     </div>
                   ) : (
-                    <div className="mt-3 rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                    <div className="mt-3 rounded-2xl border border-border/50 bg-white/40 px-3 py-3 text-sm text-muted-foreground">
                       Scan Existing to preview the latest CSV category rows.
                     </div>
                   )
@@ -355,7 +355,7 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
             )}
 
             {hasVisibleExistingRssBlock && (
-              <div id="existing-source-rss" className="mt-4 rounded-2xl bg-background/70 p-4">
+              <div id="existing-source-rss" className="mt-4 rounded-2xl bg-white/40 p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-medium text-foreground">RSS Feeds Podcasts</p>
@@ -409,13 +409,13 @@ export const ExistingSourcesTab = ({ vm }: ExistingSourcesTabProps) => {
                   />
                 ))}
                 {visibleRssFeedsForTab.length === 0 && (
-                  <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                  <div className="rounded-2xl border border-border/50 bg-white/40 px-3 py-3 text-sm text-muted-foreground">
                     No RSS feeds in this tab yet. Use Manage sources to add one.
                   </div>
                 )}
                 {visibleRssFeedsForTab.some((feed) => feed.enabled) &&
                   !visibleRssFeedsForTab.some((feed) => existingAudioResultsById.get(feed.id)) && (
-                  <div className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 text-sm text-muted-foreground">
+                  <div className="rounded-2xl border border-border/50 bg-white/40 px-3 py-3 text-sm text-muted-foreground">
                     Scan Existing to preview the latest RSS items for enabled feeds in this tab.
                   </div>
                 )}

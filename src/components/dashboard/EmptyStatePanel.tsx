@@ -11,7 +11,7 @@ type EmptyStatePanelProps = {
 
 export const EmptyStatePanel = ({ icon: Icon, title, description, detail }: EmptyStatePanelProps) => {
   return (
-    <div className={cn("rounded-2xl bg-secondary/20 p-5", GLASS_BORDER)}>
+    <div className={cn("glass-card", GLASS_BORDER)}>
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-full bg-slate-100 p-2.5 text-slate-600">
           <Icon className="h-4 w-4" />
@@ -21,7 +21,7 @@ export const EmptyStatePanel = ({ icon: Icon, title, description, detail }: Empt
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="rounded-xl border border-dashed border-slate-300/80 bg-background/60 px-4 py-4 text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-slate-300/80 bg-white/40 px-4 py-4 text-sm text-muted-foreground">
         {detail}
       </div>
     </div>

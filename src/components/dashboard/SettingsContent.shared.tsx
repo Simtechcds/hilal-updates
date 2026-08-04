@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { GLASS_BORDER } from "@/lib/constants";
+import { GLASS_BORDER, GLASS_SURFACE } from "@/lib/constants";
 import { CAPTIVATE_PROGRAMME_FEEDS } from "@/lib/captivate-feeds";
 
 export type TestState = {
@@ -163,7 +163,7 @@ export const ConfigurationBlock = ({
   onSave,
   onTest,
 }: ConfigurationBlockProps) => (
-  <div className={cn("rounded-2xl bg-background/92 p-4 sm:p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+  <div className={cn("rounded-2xl p-4 sm:p-5 shadow-md", GLASS_SURFACE, GLASS_BORDER)}>
     <div className="flex items-start justify-between gap-3 mb-4">
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="rounded-xl bg-primary/10 p-2 text-primary">

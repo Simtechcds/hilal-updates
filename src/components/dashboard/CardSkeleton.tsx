@@ -12,7 +12,7 @@ export const CardSkeleton = ({ className, count = 1 }: CardSkeletonProps) => {
         <div
           key={i}
           className={cn(
-            "glass-card animate-pulse space-y-3 p-4 rounded-2xl border border-border/40 bg-card/40",
+            "glass-card animate-pulse space-y-3 p-4",
             className,
           )}
         >

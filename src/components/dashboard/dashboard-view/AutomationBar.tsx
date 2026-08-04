@@ -20,7 +20,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
       tooltip: "Overall automation mode — determined by your scan/process/approve settings",
       active: !isManual,
       activeClass: "border-green-600/40 bg-green-600/10 text-green-700",
-      inactiveClass: "border-border/60 bg-background/70 text-muted-foreground",
+      inactiveClass: "border-border/60 bg-white/40 text-muted-foreground",
       onClick: undefined,
     },
     {
@@ -30,7 +30,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
         : `Auto-scan every ${settings.scanInterval} min — click to disable`,
       active: settings.scanInterval !== "disabled",
       activeClass: "border-green-700/30 bg-green-700/10 text-green-800",
-      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      inactiveClass: "border-slate-400/60 bg-white/40 text-muted-foreground hover:bg-accent/50 cursor-pointer",
       onClick: () =>
         onChange?.({
           ...settings,
@@ -44,7 +44,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
         : "Auto-scan is off — click to automatically move new scan items to Approve (no publish)",
       active: settings.autoProcess,
       activeClass: "border-blue-700/30 bg-blue-700/10 text-blue-800",
-      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      inactiveClass: "border-slate-400/60 bg-white/40 text-muted-foreground hover:bg-accent/50 cursor-pointer",
       onClick: () => onChange?.({ ...settings, autoProcess: !settings.autoProcess }),
     },
     {
@@ -54,7 +54,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
         : "Auto-process is off — click to publish automatically after scan+process (requires Auto-Scan on)",
       active: settings.autoApprove,
       activeClass: "border-violet-600/30 bg-violet-600/10 text-violet-700",
-      inactiveClass: "border-slate-400/60 bg-background/80 text-muted-foreground hover:bg-accent/50 cursor-pointer",
+      inactiveClass: "border-slate-400/60 bg-white/40 text-muted-foreground hover:bg-accent/50 cursor-pointer",
       onClick: () => onChange?.({ ...settings, autoApprove: !settings.autoApprove }),
     },
   ];

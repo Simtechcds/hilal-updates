@@ -23,7 +23,7 @@ export const CsvCategoryTabBar = ({ tabs, activeTab, onChange, getCount }: CsvCa
             "rounded-xl border px-4 py-2 text-sm font-semibold transition-all",
             isActive
               ? "border-green-700 bg-green-700 text-white shadow-sm"
-              : "border-border/50 bg-background/85 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              : "border-border/50 bg-white/40 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
           )}
         >
           {tab.label}

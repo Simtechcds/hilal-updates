@@ -113,7 +113,7 @@ export const LogsContent = ({ entries, onClearLogs }: LogsContentProps) => {
               "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
               filter === option.id
                 ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border/60 bg-background/70 text-muted-foreground hover:text-foreground",
+                : "border-border/60 bg-white/40 text-muted-foreground hover:text-foreground",
             )}
           >
             {option.label}
@@ -156,7 +156,7 @@ export const LogsContent = ({ entries, onClearLogs }: LogsContentProps) => {
                         >
                           {entry.level}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-white/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                           <CategoryIcon className="h-3 w-3" />
                           {categoryLabels[entry.category]}
                         </span>
