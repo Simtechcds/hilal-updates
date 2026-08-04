@@ -5,6 +5,7 @@ import type {
 } from "@/components/dashboard/source-monitor/types";
 import { DEFAULT_RSS_FEEDS } from "@/components/dashboard/source-monitor/constants";
 import { safeStorage } from "@/lib/safe-storage";
+import { apiFetch, readApiJson } from "@/lib/api-client";
 
 const SCAN_RESULTS_KEY = "ihilal.source-scan.results";
 const SCAN_META_KEY = "ihilal.source-scan.meta";
@@ -15,6 +16,15 @@ const EXISTING_AUDIO_FEEDS_KEY = "ihilal.existing-audio.feeds";
 type CachedSourceScanMeta = {
   lastScanLabel: string | null;
   scanNotice: string | null;
+  savedAt?: string | null;
+};
+
+export type DiskSourceScanCache = {
+  savedAt: string | null;
+  lastScanLabel: string | null;
+  scanNotice: string | null;
+  results: SourceScanSummary[];
+  newItems: CachedNewSourceItem[];
 };
 
 /** Flat list of still-new audio files with URLs — hydrated on load for Import/New. */
@@ -50,7 +60,39 @@ export const readCachedSourceScanMeta = (): CachedSourceScanMeta => {
   return {
     lastScanLabel: typeof parsed.lastScanLabel === "string" ? parsed.lastScanLabel : null,
     scanNotice: typeof parsed.scanNotice === "string" ? parsed.scanNotice : null,
+    savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : null,
   };
+};
+
+const buildDiskPayload = ({
+  results,
+  lastScanLabel,
+  scanNotice,
+  savedAt,
+}: {
+  results: SourceScanSummary[];
+  lastScanLabel: string | null;
+  scanNotice: string | null;
+  savedAt?: string | null;
+}): DiskSourceScanCache => ({
+  savedAt: savedAt ?? new Date().toISOString(),
+  lastScanLabel,
+  scanNotice,
+  results,
+  newItems: readCachedNewSourceItems(),
+});
+
+/** Fire-and-forget write to data/source-scan-cache.json via the local API. */
+const syncSourceScanCacheToDisk = (payload: DiskSourceScanCache) => {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  void apiFetch("/api/source-scan-cache", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => undefined);
 };
 
 export const persistSourceScanCache = ({
@@ -62,8 +104,10 @@ export const persistSourceScanCache = ({
   lastScanLabel: string | null;
   scanNotice: string | null;
 }) => {
+  const savedAt = new Date().toISOString();
   safeStorage.setJSON(SCAN_RESULTS_KEY, results);
-  safeStorage.setJSON(SCAN_META_KEY, { lastScanLabel, scanNotice });
+  safeStorage.setJSON(SCAN_META_KEY, { lastScanLabel, scanNotice, savedAt });
+  syncSourceScanCacheToDisk(buildDiskPayload({ results, lastScanLabel, scanNotice, savedAt }));
 };
 
 export const clearSourceScanCache = () => {
@@ -90,6 +134,19 @@ export const readCachedNewSourceItems = (): CachedNewSourceItem[] => {
 /** Replace the persisted new-files list (call after each matched snapshot). */
 export const persistNewSourceItems = (items: CachedNewSourceItem[]) => {
   safeStorage.setJSON(NEW_ITEMS_KEY, items);
+  // Keep disk JSON in sync so Import can cold-load without a fresh scan.
+  const meta = readCachedSourceScanMeta();
+  const results = readCachedSourceScanResults();
+  if (results.length > 0 || items.length > 0) {
+    syncSourceScanCacheToDisk(
+      buildDiskPayload({
+        results,
+        lastScanLabel: meta.lastScanLabel,
+        scanNotice: meta.scanNotice,
+        savedAt: meta.savedAt ?? new Date().toISOString(),
+      }),
+    );
+  }
 };
 
 /** Drop items from the new-files list once they're queued or processed. */
@@ -101,6 +158,43 @@ export const pruneNewSourceItems = (idsToRemove: Iterable<string>) => {
   );
   persistNewSourceItems(next);
   return next;
+};
+
+/**
+ * If browser localStorage is empty, pull the last saved scan from
+ * data/source-scan-cache.json (via API) so site load can show prior results
+ * without scanning.
+ */
+export const hydrateSourceScanCacheFromDisk = async (): Promise<boolean> => {
+  if (readCachedSourceScanResults().length > 0) {
+    return false;
+  }
+
+  try {
+    const response = await apiFetch("/api/source-scan-cache");
+    const payload = await readApiJson<{ ok?: boolean; cache?: DiskSourceScanCache }>(response);
+    if (!response.ok || !payload?.ok || !payload.cache) {
+      return false;
+    }
+
+    const { results, lastScanLabel, scanNotice, savedAt, newItems } = payload.cache;
+    if (!Array.isArray(results) || results.length === 0) {
+      return false;
+    }
+
+    safeStorage.setJSON(SCAN_RESULTS_KEY, results);
+    safeStorage.setJSON(SCAN_META_KEY, {
+      lastScanLabel: lastScanLabel ?? null,
+      scanNotice: scanNotice ?? null,
+      savedAt: savedAt ?? null,
+    });
+    if (Array.isArray(newItems) && newItems.length > 0) {
+      safeStorage.setJSON(NEW_ITEMS_KEY, newItems.filter(isCachedNewSourceItem));
+    }
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const isExistingAudioScanResult = (entry: unknown): entry is ExistingAudioScanResult =>

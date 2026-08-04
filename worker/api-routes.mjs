@@ -28,10 +28,13 @@ import {
   handleResetWorkspace,
 } from "./routes/system-routes.mjs";
 
+import { handleSourceScanCache } from "./routes/scan-cache-routes.mjs";
+
 import { handleTriggerAutoScan } from "./server-cron.js";
 
 const API_ROUTES = [
   { path: "/api/health", handler: handleHealth },
+  { path: "/api/source-scan-cache", handler: handleSourceScanCache },
   { path: "/api/delete-published-record", handler: handleDeletePublishedRecord },
   { path: "/api/local-publish", handler: handleLocalPublish },
   { path: "/api/publish-runtime", handler: handlePublishRuntime },

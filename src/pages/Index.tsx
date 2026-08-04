@@ -176,7 +176,11 @@ const Index = () => {
     isScanning: scanSnapshot.isScanning,
   });
 
-  const configuredScan = useConfiguredSourceScan({ onRegisterRunScan: registerRunScan });
+  const configuredScan = useConfiguredSourceScan({
+    onRegisterRunScan: registerRunScan,
+    // Auto-scan ON → no scan on site load (use saved JSON). OFF → one load scan.
+    autoScanEnabled: automationSettings.scanInterval !== "disabled",
+  });
   const scanSnapshotKeyRef = useRef(buildSourceScanSnapshotKey(scanSnapshot));
 
   const applyScanSnapshot = useCallback((snapshot: SourceScanSnapshot) => {

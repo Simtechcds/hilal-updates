@@ -23,6 +23,7 @@ dist-ssr
 # Temporary files
 data/temp
 data/auto-scan-state.json
+data/source-scan-cache.json
 
 # Google service account key (secret)
 config/google-service-account.json

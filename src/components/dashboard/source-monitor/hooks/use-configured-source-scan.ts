@@ -11,6 +11,7 @@ import {
 import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import { persistMegaFolderLinks, readMegaFolderLinks } from "@/lib/mega-folder-links";
 import {
+  hydrateSourceScanCacheFromDisk,
   persistSourceScanCache,
   readCachedSourceScanMeta,
   readCachedSourceScanResults,
@@ -20,6 +21,8 @@ import { claimInitialSourceScan, bumpSourceScanGeneration } from "@/lib/source-s
 
 type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
+  /** When true (scan interval enabled), skip the mount scan and show saved JSON. */
+  autoScanEnabled?: boolean;
 };
 
 export type ConfiguredSourceScanApi = {
@@ -43,12 +46,16 @@ export type ConfiguredSourceScanApi = {
 /** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
 // Initial-scan claim lives in source-scan-session (shared with login pre-scan).
 
-export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSourceScanOptions = {}): ConfiguredSourceScanApi => {
+export const useConfiguredSourceScan = ({
+  onRegisterRunScan,
+  autoScanEnabled = false,
+}: UseConfiguredSourceScanOptions = {}): ConfiguredSourceScanApi => {
   const scanInFlightRef = useRef(false);
   const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
   const lastScanLabelRef = useRef<string | null>(readCachedSourceScanMeta().lastScanLabel);
   const pendingResultsRef = useRef<SourceScanSummary[] | null>(null);
   const resultsFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoScanEnabledRef = useRef(autoScanEnabled);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>(() => readCachedSourceScanResults());
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -62,6 +69,7 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
 
   lastScanLabelRef.current = lastScanLabel;
   megaFolderLinksRef.current = megaFolderLinks;
+  autoScanEnabledRef.current = autoScanEnabled;
   const scanResultsRef = useRef(scanResults);
   // Don't clobber in-flight coalesced merges with stale React state.
   if (!pendingResultsRef.current) {
@@ -277,16 +285,56 @@ export const useConfiguredSourceScan = ({ onRegisterRunScan }: UseConfiguredSour
   runScanRef.current = runScan;
 
   useEffect(() => {
-    // Skip if login (or another mount) already claimed the initial scan —
-    // parallel scans fight over cache and flash Import/New counts.
+    // One-shot site-load policy:
+    // - Auto-scan ON  → show saved JSON (localStorage / disk). No load scan.
+    //                   Interval + manual Scan still refresh later.
+    // - Auto-scan OFF → run one scan on load so the desk starts fresh.
+    // - Empty cache   → hydrate from disk JSON; bootstrap scan only if still empty.
     if (!claimInitialSourceScan()) {
       return;
     }
 
-    // Always run a fresh scan on mount so Sources, Existing and New
-    // always reflect the latest audio — cached results stay visible
-    // during the scan while each source updates in the background.
-    void runScanRef.current();
+    void (async () => {
+      const hadLocal = readCachedSourceScanResults().length > 0;
+      if (!hadLocal) {
+        const hydrated = await hydrateSourceScanCacheFromDisk();
+        if (hydrated) {
+          const results = readCachedSourceScanResults();
+          const meta = readCachedSourceScanMeta();
+          scanResultsRef.current = results;
+          setScanResults(results);
+          setLastScanLabel(meta.lastScanLabel);
+          lastScanLabelRef.current = meta.lastScanLabel;
+          setScanNotice(
+            meta.scanNotice ??
+              (meta.lastScanLabel
+                ? `Showing saved scan (${meta.lastScanLabel})`
+                : "Showing saved scan from disk"),
+          );
+        }
+      }
+
+      const cachedCount = readCachedSourceScanResults().length;
+      const autoScanOn = autoScanEnabledRef.current;
+
+      if (autoScanOn) {
+        if (cachedCount > 0) {
+          const label = lastScanLabelRef.current;
+          setScanNotice(
+            label
+              ? `Showing saved scan (${label}) — tap Scan to refresh, or wait for auto-scan.`
+              : "Showing saved scan — tap Scan to refresh, or wait for auto-scan.",
+          );
+          return;
+        }
+        // First run with nothing saved: bootstrap once so Import isn't empty.
+        void runScanRef.current();
+        return;
+      }
+
+      // Auto-scan off → refresh once on site load.
+      void runScanRef.current();
+    })();
   }, []);
 
   useEffect(() => {

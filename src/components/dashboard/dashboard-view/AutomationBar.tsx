@@ -26,8 +26,8 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
     {
       label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : `Every ${settings.scanInterval}m`}`,
       tooltip: settings.scanInterval === "disabled"
-        ? "Auto-scan is off — click to enable (every 60 min)"
-        : `Auto-scan every ${settings.scanInterval} min — click to disable`,
+        ? "Manual mode — site load runs one scan; refresh only when you tap Scan"
+        : `Auto-scan every ${settings.scanInterval} min — site load shows saved JSON (no scan until interval or manual Scan)`,
       active: settings.scanInterval !== "disabled",
       activeClass: "border-green-700/30 bg-green-700/10 text-green-800",
       inactiveClass: "border-slate-400/60 bg-white/75 text-muted-foreground hover:bg-accent/50 cursor-pointer",

@@ -3,11 +3,20 @@ import path from "node:path";
 import { resolveFromRoot } from "./captivate/shared.js";
 
 const PUBLISH_DATA_DIRS = ["data/publish-jobs", "data/publish-results"];
+const SCAN_CACHE_FILE = "data/source-scan-cache.json";
 
 const shouldKeepPublishFile = (fileName) => fileName.startsWith("example-");
 
 export async function resetWorkspaceDataFiles() {
   const removed = [];
+
+  const scanCachePath = resolveFromRoot(SCAN_CACHE_FILE);
+  try {
+    await fs.unlink(scanCachePath);
+    removed.push(SCAN_CACHE_FILE);
+  } catch {
+    // missing is fine
+  }
 
   for (const relativeDir of PUBLISH_DATA_DIRS) {
     const directory = resolveFromRoot(relativeDir);
