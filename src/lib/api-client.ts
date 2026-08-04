@@ -91,6 +91,26 @@ export const apiFetch = (path: string, init: RequestInit = {}) => {
   });
 };
 
+/** Fetch helper with exponential backoff retry for network resilience. */
+export const apiFetchWithRetry = async (
+  path: string,
+  init: RequestInit = {},
+  maxRetries = 2,
+): Promise<Response> => {
+  let attempt = 0;
+  while (attempt <= maxRetries) {
+    try {
+      const res = await apiFetch(path, init);
+      if (res.ok || attempt === maxRetries) return res;
+    } catch (err) {
+      if (attempt === maxRetries) throw err;
+    }
+    attempt += 1;
+    await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+  }
+  return apiFetch(path, init);
+};
+
 /** Proxy cross-origin audio through the dev/publish API so playback and tagging work. */
 export const getProxiedAudioUrl = (audioUrl?: string) => {
   if (!audioUrl) {

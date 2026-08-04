@@ -100,9 +100,22 @@ export const parseDurationToSeconds = (value?: string) => {
 };
 
 export const getLikelyLiveMasjidType = (item: SourceScanItem): LikelyLiveMasjidType | undefined => {
+  const titleLower = (item.title || "").toLowerCase();
   const sizeInMb = parseSizeToMb(item.size);
   const durationInSeconds = parseDurationToSeconds(item.duration);
 
+  // Title keyword pattern matching for maximum precision
+  if (/\b(adhan|azan|adhaan|azaan)\b/i.test(titleLower)) {
+    return "Likely Adhan";
+  }
+  if (/\b(bayan|discourse|lecture|programme|program|jumuah|jummah|tafseer|hadith|nasiha|advice)\b/i.test(titleLower)) {
+    return "Likely Program";
+  }
+  if (/\b(salaah|salah|namaz|fajr|zohr|zuhr|asr|maghrib|esha|isha|taraweeh)\b/i.test(titleLower)) {
+    return "Likely Salaah";
+  }
+
+  // Size / Duration fallback heuristics
   if (sizeInMb !== undefined && sizeInMb < 2) {
     return "Likely Adhan";
   }

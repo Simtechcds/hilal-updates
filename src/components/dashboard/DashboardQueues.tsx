@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { ClipboardList, CheckCircle2, Send, UploadCloud, Loader2, Layers, CheckSquare, Square, Trash2, UserCheck, FolderCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
@@ -212,6 +212,34 @@ export const DashboardQueues = ({
       setSelectedIds(new Set(allProcessItems.map((it) => String(it.id ?? it.title))));
     }
   }, [allProcessItems, selectedIds.size]);
+
+  // Global keyboard shortcuts for Process tab: Ctrl+A / Cmd+A to select all, Esc to clear
+  useEffect(() => {
+    if (activeTab !== "process" && !showProcess) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        toggleSelectAllProcess();
+      } else if (e.key === "Escape" && selectedIds.size > 0) {
+        e.preventDefault();
+        setSelectedIds(new Set());
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTab, showProcess, toggleSelectAllProcess, selectedIds.size]);
 
   const handleBulkSetSpeaker = useCallback(() => {
     if (selectedIds.size === 0) return;
