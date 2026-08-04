@@ -115,51 +115,38 @@ export default function Login() {
     setBooting(true);
     setLoadPct(0);
 
-    // Kick off Import bundle preload + CSV hydrate only.
-    // Source audio scan is owned solely by Index (claimInitialSourceScan) —
-    // a parallel login scan races the same cache and flashes counts.
-    const importTabPromise = import("@/components/dashboard/ImportTab");
-    const csvHydratePromise = (async () => {
+    // Keep login snappy — hydrate CSV/Import in the background after navigation.
+    // Blocking scans here made the login screen feel stuck and raced Index scans.
+    void import("@/components/dashboard/ImportTab").catch(() => undefined);
+    void (async () => {
       try {
         const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
         const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import("@/components/dashboard/source-monitor/constants");
         const { persistExistingAudioScanCache } = await import("@/lib/source-scan-cache");
-
         const existingAudioResults = await scanExistingAudioSources({
           existingAudioCsvEnabled: true,
           existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
           existingAudioFeeds: DEFAULT_RSS_FEEDS,
           lookbackCount: 15,
         }).catch(() => []);
-
         if (existingAudioResults.length > 0) {
           persistExistingAudioScanCache({
             results: existingAudioResults,
             feeds: DEFAULT_RSS_FEEDS,
           });
         }
-      } catch (err) {
-        console.warn("Login CSV hydrate notice:", err);
+      } catch {
+        // non-blocking
       }
     })();
 
-    // Animate progress bar 0% -> 75% while bundle & CSV hydrate execute
-    const initialProgress = animateProgress(0, 75, 450, setLoadPct, cancelRef.current);
-    await Promise.all([initialProgress, importTabPromise]);
+    const initialProgress = animateProgress(0, 88, 420, setLoadPct, cancelRef.current);
+    await Promise.all([initialProgress, waitMs(260, cancelRef.current)]);
     if (cancelRef.current.cancelled) return;
 
-    // Brief wait for CSV so matching is ready when Index mounts (don't hang login)
-    await Promise.race([
-      csvHydratePromise,
-      waitMs(1200, cancelRef.current),
-    ]);
+    await animateProgress(88, 100, 140, setLoadPct, cancelRef.current);
     if (cancelRef.current.cancelled) return;
 
-    // Finish progress bar 75% -> 100%
-    await animateProgress(75, 100, 160, setLoadPct, cancelRef.current);
-    if (cancelRef.current.cancelled) return;
-
-    // Fade login away, light-green cover, then reveal Import page
     setExiting(true);
     await waitMs(260, cancelRef.current);
     if (cancelRef.current.cancelled) return;

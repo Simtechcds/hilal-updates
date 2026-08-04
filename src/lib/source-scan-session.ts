@@ -15,6 +15,11 @@ export const claimInitialSourceScan = (): boolean => {
   return true;
 };
 
+/** Allow the next Index mount (e.g. after logout → login) to run one initial scan. */
+export const resetInitialSourceScanClaim = (): void => {
+  initialScanClaimed = false;
+};
+
 export const hasClaimedInitialSourceScan = (): boolean => initialScanClaimed;
 
 /** Bump whenever a scan cycle finishes — useful for UI identity checks. */

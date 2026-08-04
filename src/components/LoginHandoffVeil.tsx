@@ -32,6 +32,13 @@ export const LoginHandoffVeil = () => {
     prevPathRef.current = location.pathname;
   }, [location.pathname, setPhase]);
 
+  // Safety: never leave the veil stuck covering the app (missed path change / remount).
+  useEffect(() => {
+    if (phase !== "cover") return;
+    const stuck = window.setTimeout(() => setPhase("reveal"), 1200);
+    return () => window.clearTimeout(stuck);
+  }, [phase, setPhase]);
+
   useEffect(() => {
     if (phase !== "reveal") return;
     const timeout = window.setTimeout(() => setPhase("idle"), REVEAL_DURATION_MS);

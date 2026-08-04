@@ -23,4 +23,8 @@ export const grantAuth = (remember: boolean) => {
 export const revokeAuth = () => {
   window.localStorage.removeItem(AUTH_STORAGE_KEY);
   window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+  // Next login → Index mount may claim one fresh source scan again.
+  void import("@/lib/source-scan-session")
+    .then(({ resetInitialSourceScanClaim }) => resetInitialSourceScanClaim())
+    .catch(() => undefined);
 };

@@ -30,6 +30,8 @@ type UseQueueHandlersParams = {
   onAfterQueueFromSources?: () => void;
   /** New scan items to auto-queue when autoProcess is on — fed from scan results after scan completes */
   autoQueueItems?: AudioItem[];
+  /** When this changes, allow previously tracked IDs to be auto-queued again (real new scan). */
+  autoQueueScanKey?: string | null;
 };
 
 export const useQueueHandlers = ({
@@ -43,8 +45,10 @@ export const useQueueHandlers = ({
   recordActivity,
   onAfterQueueFromSources,
   autoQueueItems = [],
+  autoQueueScanKey = null,
 }: UseQueueHandlersParams) => {
   const processedPendingIdsRef = useRef(new Set<string>());
+  const autoQueueScanKeyRef = useRef(autoQueueScanKey);
 
   const enqueueReviewItem = useCallback(
     async (item: AudioItem, metadata: PendingMetadataDraft) => {
@@ -221,22 +225,18 @@ export const useQueueHandlers = ({
 
   // Auto-process: when autoProcess is on and new scan items arrive,
   // enqueue to Review AND prepare audio. Only publish if autoApprove is also on.
-  // Reset tracking when scan results change so removed items can be re-queued.
+  // IMPORTANT: never clear queued-id tracking when items leave the "new" list —
+  // that caused a queue→pipeline→duplicate→prune→requeue flash loop.
+  // Only reset when a real scan finishes (autoQueueScanKey / lastScanLabel).
   const autoQueuedIdsRef = useRef(new Set<string>());
-  const prevAutoQueueItemsRef = useRef<AudioItem[]>([]);
 
   useEffect(() => {
-    if (!autoProcess || autoQueueItems.length === 0) return;
-
-    // If the scan produced a completely new set of items, clear the tracking
-    // so items that were removed from Review can be re-queued on next scan
-    const currentIds = new Set(autoQueueItems.map((i) => String(i.id)));
-    const prevIds = new Set(prevAutoQueueItemsRef.current.map((i) => String(i.id)));
-    const isNewScan = [...prevIds].some((id) => !currentIds.has(id)) || prevIds.size === 0;
-    if (isNewScan) {
+    if (autoQueueScanKey !== autoQueueScanKeyRef.current) {
+      autoQueueScanKeyRef.current = autoQueueScanKey;
       autoQueuedIdsRef.current = new Set();
     }
-    prevAutoQueueItemsRef.current = autoQueueItems;
+
+    if (!autoProcess || autoQueueItems.length === 0) return;
 
     for (const item of autoQueueItems) {
       const id = String(item.id);
@@ -252,7 +252,7 @@ export const useQueueHandlers = ({
         })();
       }
     }
-  }, [autoQueueItems, autoProcess, autoApprove, enqueueReviewItem, handleProcess]);
+  }, [autoQueueItems, autoProcess, autoApprove, autoQueueScanKey, enqueueReviewItem, handleProcess]);
 
   // Auto-process: promote complete pending items to Review
   useEffect(() => {

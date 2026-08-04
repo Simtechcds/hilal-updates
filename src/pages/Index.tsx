@@ -133,7 +133,10 @@ const Index = () => {
   const frozenSourcesViewRef = useRef<"existing" | "new" | "review">("new");
   const reviewShortcutActionsRef = useRef<Map<string, ReviewCardShortcutActions>>(new Map());
   const { pendingItems, pendingItemIds, addPendingItems, removePendingItem } = usePendingItems();
+  const pendingItemsRef = useRef(pendingItems);
+  pendingItemsRef.current = pendingItems;
   const [scanSnapshot, setScanSnapshot] = useState<SourceScanSnapshot>(readCachedSourceScanSnapshot);
+  const [existingAudioEpoch, setExistingAudioEpoch] = useState(0);
   const {
     activityLogs,
     notifications,
@@ -193,9 +196,48 @@ const Index = () => {
     [applyScanSnapshot],
   );
 
-  // After every scan completes (or when CSV data hydrates): flush Process/Approve
-  // cards that already exist on the CSV sheet or publish history.
+  // Hydrate CSV early so Import matching / Auto-Process don't flip after mount.
   useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
+        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import(
+          "@/components/dashboard/source-monitor/constants"
+        );
+        const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
+          "@/lib/source-scan-cache"
+        );
+        if (readCachedExistingAudioResults().length > 0) {
+          return;
+        }
+        const results = await scanExistingAudioSources({
+          existingAudioCsvEnabled: true,
+          existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
+          existingAudioFeeds: DEFAULT_RSS_FEEDS,
+          lookbackCount: 15,
+        }).catch(() => []);
+        if (cancelled || results.length === 0) {
+          return;
+        }
+        persistExistingAudioScanCache({ results, feeds: DEFAULT_RSS_FEEDS });
+        setExistingAudioEpoch((n) => n + 1);
+      } catch {
+        // non-blocking
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // After a scan settles: drop Process/Approve cards already on the CSV / publish history.
+  // Skip while scanning so progressive match flips don't thrash the queue.
+  useEffect(() => {
+    if (scanSnapshot.isScanning) {
+      return;
+    }
+
     const csvKeys = collectCsvExistingKeys(readCachedExistingAudioResults());
     const existingKeys = new Set([
       ...csvKeys,
@@ -205,7 +247,7 @@ const Index = () => {
         .filter((t): t is string => Boolean(t)),
       ...scanSnapshot.scanResults
         .flatMap((r) => r.items)
-        .filter((item) => item.state === "duplicate")
+        .filter((item) => item.state === "duplicate" && item.matchReason && item.matchReason !== "pipeline")
         .flatMap((item) => [
           item.title?.trim().toLowerCase(),
           item.audioUrl?.trim().toLowerCase(),
@@ -220,7 +262,7 @@ const Index = () => {
     const isExisting = (title?: string, audioUrl?: string) => {
       const t = title?.trim().toLowerCase() ?? "";
       const u = audioUrl?.trim().toLowerCase() ?? "";
-      return (t && existingKeys.has(t)) || (u && existingKeys.has(u));
+      return Boolean((t && existingKeys.has(t)) || (u && existingKeys.has(u)));
     };
 
     setReviewItems((prev) => {
@@ -228,13 +270,21 @@ const Index = () => {
       return filtered.length !== prev.length ? filtered : prev;
     });
 
-    const stalePendingIds = pendingItems
-      .filter((item) => isExisting(item.title, item.audioUrl))
-      .map((item) => item.id);
-    for (const id of stalePendingIds) {
-      removePendingItem(id);
+    for (const id of [...pendingItemIds]) {
+      const item = pendingItemsRef.current.find((entry) => String(entry.id) === String(id));
+      if (item && isExisting(item.title, item.audioUrl)) {
+        removePendingItem(id);
+      }
     }
-  }, [scanSnapshot.scanResults, publishedItems, pendingItemIds, pendingItems, removePendingItem, setReviewItems]);
+  }, [
+    scanSnapshot.isScanning,
+    scanSnapshot.lastScanLabel,
+    scanSnapshot.scanResults,
+    publishedItems,
+    pendingItemIds,
+    removePendingItem,
+    setReviewItems,
+  ]);
 
   useScanActivityLog({ scanSnapshot, recordActivity });
 
@@ -280,14 +330,22 @@ const Index = () => {
     handleProcess,
     recordActivity,
     onAfterQueueFromSources: handleNavigateAfterQueue,
-    // Auto-Process: only New items that are not on the CSV sheet.
+    // Auto-Process: only settled New items not on CSV — never mid-scan.
     autoQueueItems: useMemo(
       () =>
-        automationSettings.autoProcess
+        automationSettings.autoProcess && !scanSnapshot.isScanning
           ? collectAutoProcessAudioItems(scanSnapshot, readCachedExistingAudioResults())
           : [],
-      [automationSettings.autoProcess, scanSnapshot],
+      [
+        automationSettings.autoProcess,
+        scanSnapshot.isScanning,
+        scanSnapshot.lastScanLabel,
+        scanSnapshot.scanResults,
+        scanSnapshot.csvItemCount,
+        existingAudioEpoch,
+      ],
     ),
+    autoQueueScanKey: scanSnapshot.lastScanLabel,
   });
 
   const queuedSourceItemIdsRaw = useMemo(
@@ -411,7 +469,7 @@ const Index = () => {
       return;
     }
 
-    const delayMs = configuredScan.isScanning ? 400 : 120;
+    const delayMs = configuredScan.isScanning ? 450 : 180;
     const timer = setTimeout(() => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
@@ -435,6 +493,7 @@ const Index = () => {
     configuredScan.scanError,
     queuedSourceItemIds,
     deferredPipelineAudioRefs,
+    existingAudioEpoch,
     applyScanSnapshot,
   ]);
 
