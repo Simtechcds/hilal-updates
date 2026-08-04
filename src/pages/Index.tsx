@@ -16,7 +16,6 @@ import { Header } from "@/components/dashboard/Header";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { DashboardView } from "@/components/dashboard/DashboardView";
-import { DashboardQueues } from "@/components/dashboard/DashboardQueues";
 import { PAGE_TITLES } from "@/config/page-config";
 import { useDashboardSettings } from "@/hooks/use-dashboard-settings";
 import { usePendingItems } from "@/hooks/use-pending-items";
@@ -76,7 +75,16 @@ const SourceMonitor = lazy(() =>
     default: module.SourceMonitor,
   })),
 );
-import { ImportTab } from "@/components/dashboard/ImportTab";
+const ImportTab = lazy(() =>
+  import("@/components/dashboard/ImportTab").then((module) => ({
+    default: module.ImportTab,
+  })),
+);
+const DashboardQueues = lazy(() =>
+  import("@/components/dashboard/DashboardQueues").then((module) => ({
+    default: module.DashboardQueues,
+  })),
+);
 
 
 const TabLoadingFallback = () => (
@@ -262,7 +270,7 @@ const Index = () => {
     ),
   });
 
-  const queuedSourceItemIds = useMemo(
+  const queuedSourceItemIdsRaw = useMemo(
     () => [
       ...pendingItemIds.map(String),
       ...pendingItems.flatMap((item) => [String(item.id), `${item.source}:${item.id}`]),
@@ -272,6 +280,11 @@ const Index = () => {
         .flatMap((r) => [String(r.reviewItemId), `${r.provider}:${r.reviewItemId}`]),
     ],
     [pendingItemIds, pendingItems, reviewItems, publishedItems],
+  );
+  const queuedSourceKey = useMemo(() => queuedSourceItemIdsRaw.join("|"), [queuedSourceItemIdsRaw]);
+  const queuedSourceItemIds = useMemo(
+    () => (queuedSourceKey ? queuedSourceKey.split("|") : []),
+    [queuedSourceKey],
   );
 
   const pipelineAudioRefs = useMemo(
@@ -373,18 +386,22 @@ const Index = () => {
   // Import hide items as soon as they enter processing. Persist new-files JSON for
   // same-time hydrate on the next site load.
   useEffect(() => {
-    const snapshot = buildSourceScanSnapshot({
-      scanResults: configuredScan.scanResults,
-      existingAudioResults: readCachedExistingAudioResults(),
-      existingAudioFeeds: readCachedExistingAudioFeeds(),
-      lastScanLabel: configuredScan.lastScanLabel,
-      isScanning: configuredScan.isScanning,
-      lastScanError: configuredScan.scanError,
-      queuedItemIds: queuedSourceItemIds,
-      pipelineItems: deferredPipelineAudioRefs,
-    });
-    setScanSnapshot(snapshot);
-    syncPersistedNewSourceItems(snapshot.scanResults);
+    const timer = setTimeout(() => {
+      const snapshot = buildSourceScanSnapshot({
+        scanResults: configuredScan.scanResults,
+        existingAudioResults: readCachedExistingAudioResults(),
+        existingAudioFeeds: readCachedExistingAudioFeeds(),
+        lastScanLabel: configuredScan.lastScanLabel,
+        isScanning: configuredScan.isScanning,
+        lastScanError: configuredScan.scanError,
+        queuedItemIds: queuedSourceItemIds,
+        pipelineItems: deferredPipelineAudioRefs,
+      });
+      setScanSnapshot(snapshot);
+      syncPersistedNewSourceItems(snapshot.scanResults);
+    }, 60);
+
+    return () => clearTimeout(timer);
   }, [
     configuredScan.scanResults,
     configuredScan.lastScanLabel,
@@ -543,12 +560,14 @@ const Index = () => {
           {showImport && (
             <div className="mb-6 md:mb-7">
               <ErrorBoundary>
-                <ImportTab
-                  scanResults={scanSnapshot.scanResults}
-                  isScanning={configuredScan.isScanning}
-                  onRunScan={configuredScan.runScan}
-                  onImport={handleSendToReviewFromSources}
-                />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <ImportTab
+                    scanResults={scanSnapshot.scanResults}
+                    isScanning={configuredScan.isScanning}
+                    onRunScan={configuredScan.runScan}
+                    onImport={handleSendToReviewFromSources}
+                  />
+                </Suspense>
               </ErrorBoundary>
             </div>
           )}
@@ -653,33 +672,35 @@ const Index = () => {
 
           {/* Audio Queues */}
           <ErrorBoundary>
-            <DashboardQueues
-            activeTab={activeTab}
-            showPending={showPending}
-            showReview={showReview}
-            showProcess={showProcess}
-            pendingItems={pendingItems}
-            reviewItems={reviewItems}
-            queueSections={queueSections}
-            scanSnapshot={scanSnapshot}
-            automationSettings={automationSettings}
-            removePendingItem={removePendingItem}
-            handleSendToReviewFromPending={handleSendToReviewFromPending}
-            handleSendAllReadyFromPending={handleSendAllReadyFromPending}
-            focusedReviewIndex={focusedReviewIndex}
-            publishDestinations={publishDestinations}
-            handleTogglePublishDestination={handleTogglePublishDestination}
-            handlePrepareAudio={handlePrepareAudio}
-            handlePublishPrepared={handlePublishPrepared}
-            onBindShortcutActions={(reviewCardId, actions) => {
-              if (actions) {
-                reviewShortcutActionsRef.current.set(reviewCardId, actions);
-              } else {
-                reviewShortcutActionsRef.current.delete(reviewCardId);
-              }
-            }}
-            setReviewItems={setReviewItems}
-          />
+            <Suspense fallback={<TabLoadingFallback />}>
+              <DashboardQueues
+                activeTab={activeTab}
+                showPending={showPending}
+                showReview={showReview}
+                showProcess={showProcess}
+                pendingItems={pendingItems}
+                reviewItems={reviewItems}
+                queueSections={queueSections}
+                scanSnapshot={scanSnapshot}
+                automationSettings={automationSettings}
+                removePendingItem={removePendingItem}
+                handleSendToReviewFromPending={handleSendToReviewFromPending}
+                handleSendAllReadyFromPending={handleSendAllReadyFromPending}
+                focusedReviewIndex={focusedReviewIndex}
+                publishDestinations={publishDestinations}
+                handleTogglePublishDestination={handleTogglePublishDestination}
+                handlePrepareAudio={handlePrepareAudio}
+                handlePublishPrepared={handlePublishPrepared}
+                onBindShortcutActions={(reviewCardId, actions) => {
+                  if (actions) {
+                    reviewShortcutActionsRef.current.set(reviewCardId, actions);
+                  } else {
+                    reviewShortcutActionsRef.current.delete(reviewCardId);
+                  }
+                }}
+                setReviewItems={setReviewItems}
+              />
+            </Suspense>
           </ErrorBoundary>
           </div>
         </div>

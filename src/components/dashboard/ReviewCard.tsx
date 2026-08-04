@@ -572,7 +572,7 @@ export const ReviewCard = memo(function ReviewCard({
   return (
     <div
       className={cn(
-        "glass-card !p-0 overflow-hidden outline outline-2 outline-offset-2 transition-all duration-300",
+        "glass-card !p-0 overflow-hidden queue-card-contain outline outline-2 outline-offset-2 transition-all duration-300",
         focused ? "outline-green-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]" : "outline-transparent",
       )}
     >

@@ -1,5 +1,5 @@
 import { AlertTriangle, Edit3, Music, Repeat, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATUS_STYLES, getCategoryThumbnail } from "@/lib/constants";
@@ -42,7 +42,7 @@ const getPendingRibbonClass = (value: string) => {
   return "border-amber-700/20 bg-amber-600/15 text-amber-800";
 };
 
-export const AudioCard = ({
+export const AudioCard = memo(function AudioCard({
   id,
   title,
   source,
@@ -53,7 +53,7 @@ export const AudioCard = ({
   onIgnore,
   onProcess,
   autoProcess = false,
-}: AudioCardProps) => {
+}: AudioCardProps) {
   const item = useMemo<AudioItem>(
     () => ({
       id,
@@ -172,7 +172,7 @@ export const AudioCard = ({
   const QUICK_CATEGORIES = ["After Asr", "After Maghrib", "Jumuah", "Morning", "Shubguzari"];
 
   return (
-      <div className="glass-card !p-0 overflow-hidden">
+      <div className="glass-card !p-0 overflow-hidden queue-card-contain">
         <div className="flex flex-row !gap-0">
           <div
             className={cn(
@@ -319,4 +319,4 @@ export const AudioCard = ({
       </div>
 
   );
-};
+});
