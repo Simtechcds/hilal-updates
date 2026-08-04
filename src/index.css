@@ -126,7 +126,7 @@
 @layer components {
   /* iOS Liquid Glass effect - optimized blur depth for GPU compositing */
   .glass {
-    @apply bg-white/55 backdrop-blur-xl border-2 border-green-900/40;
+    @apply bg-white/38 backdrop-blur-xl border-2 border-green-900/40;
     box-shadow: 
       0 4px 24px -1px hsl(var(--glass-shadow)),
       inset 0 1px 0 0 hsl(0 0% 100% / 0.2);
@@ -142,7 +142,7 @@
   }
 
   .glass-card:hover {
-    @apply bg-white/65;
+    @apply bg-white/48;
     box-shadow: 
       0 8px 32px -4px hsl(var(--glass-shadow)),
       0 0 0 1px hsl(var(--glass-border)),
@@ -167,19 +167,19 @@
 /* ── Login: grid backdrop + cursor glow ─────────────────────────────────── */
 .login-grid-base {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.72) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.72) 1px, transparent 1px);
   background-size: 48px 48px;
-  animation: login-grid-breathe 9s ease-in-out infinite;
+  animation: login-grid-breathe 7.5s ease-in-out infinite;
 }
 
 @keyframes login-grid-breathe {
   0%,
   100% {
-    opacity: 0.04;
+    opacity: 0.08;
   }
   50% {
-    opacity: 0.12;
+    opacity: 0.22;
   }
 }
 
@@ -193,7 +193,7 @@
     linear-gradient(90deg, #fff 1px, transparent 1px);
   -webkit-mask-size: 48px 48px;
   mask-size: 48px 48px;
-  opacity: 0.7;
+  opacity: 0.9;
   background-repeat: no-repeat;
 }
 
@@ -201,13 +201,13 @@
   background-image: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.02) 42%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.02) 58%,
+    rgba(255, 255, 255, 0.04) 40%,
+    rgba(190, 242, 100, 0.22) 50%,
+    rgba(255, 255, 255, 0.04) 60%,
     transparent 100%
   );
-  background-size: 100% 28%;
-  animation: login-grid-scan-y 7s ease-in-out infinite;
+  background-size: 100% 32%;
+  animation: login-grid-scan-y 6s ease-in-out infinite;
 }
 
 @keyframes login-grid-scan-y {
@@ -223,13 +223,13 @@
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.02) 42%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0.02) 58%,
+    rgba(255, 255, 255, 0.04) 40%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.04) 60%,
     transparent 100%
   );
-  background-size: 28% 100%;
-  animation: login-grid-scan-x 9s ease-in-out infinite;
+  background-size: 32% 100%;
+  animation: login-grid-scan-x 7.5s ease-in-out infinite;
 }
 
 @keyframes login-grid-scan-x {
@@ -243,10 +243,10 @@
 
 .login-grid-glow {
   background: radial-gradient(
-    380px circle at var(--login-glow-x, 50%) var(--login-glow-y, 45%),
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0.12) 38%,
-    transparent 68%
+    460px circle at var(--login-glow-x, 50%) var(--login-glow-y, 45%),
+    rgba(255, 255, 255, 0.78),
+    rgba(187, 247, 208, 0.28) 36%,
+    transparent 70%
   );
   -webkit-mask-image:
     linear-gradient(#fff 1px, transparent 1px),
@@ -257,11 +257,11 @@
   -webkit-mask-size: 48px 48px;
   mask-size: 48px 48px;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.28s ease;
 }
 
 .login-grid-glow.is-active {
-  opacity: 0.55;
+  opacity: 0.82;
 }
 
 /* ── Login → Import: fade out / light-green veil / fade in ──────────────── */
@@ -327,7 +327,7 @@
 @media (prefers-reduced-motion: reduce) {
   .login-grid-base {
     animation: none;
-    opacity: 0.08;
+    opacity: 0.14;
   }
   .login-grid-scan,
   .login-grid-scan-x {

@@ -166,14 +166,14 @@ export default function Login() {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "linear-gradient(165deg, rgba(6,26,16,0.55) 0%, rgba(8,36,22,0.72) 45%, rgba(4,18,11,0.85) 100%)",
+            "linear-gradient(165deg, rgba(6,26,16,0.48) 0%, rgba(8,36,22,0.68) 45%, rgba(4,18,11,0.88) 100%)",
         }}
       />
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(900px 480px at 15% 10%, rgba(255,255,255,0.1), transparent 55%), radial-gradient(700px 420px at 90% 85%, rgba(34,153,84,0.28), transparent 50%)",
+            "radial-gradient(980px 520px at 12% 8%, rgba(255,255,255,0.18), transparent 58%), radial-gradient(780px 460px at 92% 88%, rgba(34,197,94,0.42), transparent 52%), radial-gradient(520px 340px at 50% 40%, rgba(250,204,21,0.08), transparent 60%)",
         }}
       />
       <div className="login-grid-base pointer-events-none absolute inset-0" aria-hidden />
@@ -243,13 +243,13 @@ export default function Login() {
             <img
               src={masjidLogo}
               alt="Masjid Al Hilal"
-              className="h-full w-full object-contain drop-shadow-[0_12px_28px_rgba(6,36,20,0.4)]"
+              className="h-full w-full object-contain drop-shadow-[0_16px_36px_rgba(6,36,20,0.55)]"
             />
           </div>
-          <h1 className="mt-5 text-[28px] font-semibold tracking-tight text-white">
+          <h1 className="mt-5 text-[28px] font-semibold tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)]">
             Masjid Al Hilal
           </h1>
-          <p className="mt-1.5 text-[14px] text-white/65">
+          <p className="mt-1.5 text-[14px] text-white/75">
             iHilal Updates Hub
           </p>
         </div>
@@ -259,10 +259,10 @@ export default function Login() {
           className="rounded-3xl p-6 md:p-7 border backdrop-blur-3xl"
           style={{
             background:
-              "linear-gradient(165deg, rgba(255,255,255,0.88) 0%, rgba(248,252,249,0.78) 55%, rgba(255,255,255,0.72) 100%)",
+              "linear-gradient(165deg, rgba(255,255,255,0.92) 0%, rgba(248,252,249,0.82) 55%, rgba(255,255,255,0.76) 100%)",
             borderColor: "rgba(0,0,0,0.85)",
             boxShadow:
-              "0 28px 70px rgba(6,36,20,0.42), 0 0 0 1px rgba(255,255,255,0.35), inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(21,128,61,0.06)",
+              "0 32px 80px rgba(6,36,20,0.5), 0 0 0 1px rgba(255,255,255,0.45), 0 0 48px rgba(34,197,94,0.18), inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(21,128,61,0.08)",
           }}
         >
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-green-700">
