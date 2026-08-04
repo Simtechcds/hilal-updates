@@ -312,7 +312,7 @@ export const DashboardQueues = ({
                   <button
                     type="button"
                     onClick={() => toggleSelectCard(reviewCardId)}
-                    className="absolute left-3 top-3 z-30 flex items-center justify-center p-1 rounded-lg bg-background/80 border border-border/60 hover:bg-background transition-colors"
+                    className="absolute left-3 top-3 z-30 flex items-center justify-center p-1 rounded-lg bg-white/40 border border-border/60 hover:bg-white/40 transition-colors"
                   >
                     {isSelected ? (
                       <CheckSquare className="w-4 h-4 text-primary" />
@@ -343,7 +343,7 @@ export const DashboardQueues = ({
 
       {/* Floating Batch Action Bar */}
       {selectedIds.size > 0 && isProcessTabActive && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-background/95 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/40 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
           <span className="px-3 text-xs font-bold text-primary">
             {selectedIds.size} selected
           </span>
