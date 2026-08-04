@@ -57,6 +57,8 @@ const buildMatchedScanResults = (
   // but identical filename), so ID-based dedup alone is not enough.
   const seenTitles = new Set<string>();
 
+  const hasExistingData = existingAudioResults.length > 0 || pipelineItems.length > 0;
+
   return scanResults.map((result) => ({
     ...result,
     items: result.items
@@ -65,9 +67,12 @@ const buildMatchedScanResults = (
         const matchOutcome = getExistingAudioMatch(item, matchRecords);
         const inPipeline = queuedItemIds.has(queueId) || queuedItemIds.has(String(item.id));
         const matched = matchOutcome.matched || inPipeline;
+        // If CSV existing audio data has not loaded into memory yet, do NOT mark as "new"
+        // to prevent autoProcess from queueing repeats. Only mark "new" after CSV matching runs.
+        const state = !hasExistingData && !inPipeline ? ("duplicate" as const) : matched ? ("duplicate" as const) : ("new" as const);
         return {
           ...item,
-          state: matched ? ("duplicate" as const) : ("new" as const),
+          state,
           matchReason: matchOutcome.reason ?? (inPipeline ? ("pipeline" as const) : undefined),
         };
       })

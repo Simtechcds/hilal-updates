@@ -179,30 +179,35 @@ const Index = () => {
   // After every scan completes: flush Review items that are already in publish history,
   // then auto-process any remaining new items if autoProcess is on.
   const prevIsScanningRef = useRef(false);
+  // After every scan completes (or when CSV data hydrates): flush Review items
+  // that match CSV existing audio rows or publish history.
   useEffect(() => {
-    const wasScanning = prevIsScanningRef.current;
-    prevIsScanningRef.current = configuredScan.isScanning;
+    const existingTitles = new Set([
+      ...publishedItems
+        .filter((r) => r.status === "published")
+        .map((r) => r.title?.trim().toLowerCase())
+        .filter((t): t is string => Boolean(t)),
+      ...scanSnapshot.scanResults
+        .flatMap((r) => r.items)
+        .filter((item) => item.state === "duplicate")
+        .flatMap((item) => [
+          item.title?.trim().toLowerCase(),
+          item.audioUrl?.trim().toLowerCase(),
+        ])
+        .filter((t): t is string => Boolean(t)),
+    ]);
 
-    // Only fire when scan transitions from running → done
-    if (!wasScanning || configuredScan.isScanning) return;
-
-    // Step 1: Remove stale Review items whose title matches publish history
-    if (publishedItems.length > 0) {
-      const publishedTitles = new Set(
-        publishedItems
-          .filter((r) => r.status === "published")
-          .map((r) => r.title?.trim().toLowerCase())
-          .filter(Boolean),
-      );
-
+    if (existingTitles.size > 0) {
       setReviewItems((prev) => {
         const filtered = prev.filter(
-          (item) => !publishedTitles.has(item.title?.trim().toLowerCase() ?? ""),
+          (item) =>
+            !existingTitles.has(item.title?.trim().toLowerCase() ?? "") &&
+            !existingTitles.has(item.audioUrl?.trim().toLowerCase() ?? ""),
         );
         return filtered.length !== prev.length ? filtered : prev;
       });
     }
-  }, [configuredScan.isScanning, publishedItems, setReviewItems]);
+  }, [scanSnapshot.scanResults, publishedItems, setReviewItems]);
 
   useScanActivityLog({ scanSnapshot, recordActivity });
 
@@ -248,10 +253,10 @@ const Index = () => {
     handleProcess,
     recordActivity,
     onAfterQueueFromSources: handleNavigateAfterQueue,
-    // Feed new scan items so autoProcess can queue them after scan completes
+    // Feed new scan items so autoProcess can queue them ONLY after CSV verification finishes
     autoQueueItems: useMemo(
       () =>
-        automationSettings.autoProcess
+        automationSettings.autoProcess && scanSnapshot.csvItemCount > 0
           ? scanSnapshot.scanResults.flatMap((r) =>
               r.items
                 .filter((item) => item.state === "new" && item.audioUrl)
@@ -267,7 +272,7 @@ const Index = () => {
                 })),
             )
           : [],
-      [automationSettings.autoProcess, scanSnapshot.scanResults],
+      [automationSettings.autoProcess, scanSnapshot.scanResults, scanSnapshot.csvItemCount],
     ),
   });
 

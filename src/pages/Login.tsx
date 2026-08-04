@@ -120,17 +120,37 @@ export default function Login() {
     const scanPromise = (async () => {
       try {
         const { scanConfiguredAudioSources } = await import("@/lib/audio-sources/index");
+        const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
+        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import("@/components/dashboard/source-monitor/constants");
         const {
           buildSourceScanSnapshot,
           syncPersistedNewSourceItems,
         } = await import("@/lib/source-scan-snapshot");
         const {
           persistSourceScanCache,
+          persistExistingAudioScanCache,
           readCachedExistingAudioFeeds,
           readCachedExistingAudioResults,
         } = await import("@/lib/source-scan-cache");
 
-        const results = await scanConfiguredAudioSources({ limit: 10 });
+        // Fetch CSV data & remote sources in parallel
+        const [existingAudioResults, results] = await Promise.all([
+          scanExistingAudioSources({
+            existingAudioCsvEnabled: true,
+            existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
+            existingAudioFeeds: DEFAULT_RSS_FEEDS,
+            lookbackCount: 15,
+          }).catch(() => []),
+          scanConfiguredAudioSources({ limit: 10 }),
+        ]);
+
+        if (existingAudioResults.length > 0) {
+          persistExistingAudioScanCache({
+            results: existingAudioResults,
+            feeds: DEFAULT_RSS_FEEDS,
+          });
+        }
+
         const lastLabel = "Just now";
 
         persistSourceScanCache({
@@ -139,9 +159,11 @@ export default function Login() {
           scanNotice: null,
         });
 
+        const activeExistingAudioResults = existingAudioResults.length > 0 ? existingAudioResults : readCachedExistingAudioResults();
+
         const snapshot = buildSourceScanSnapshot({
           scanResults: results,
-          existingAudioResults: readCachedExistingAudioResults(),
+          existingAudioResults: activeExistingAudioResults,
           existingAudioFeeds: readCachedExistingAudioFeeds(),
           lastScanLabel: lastLabel,
           isScanning: false,
