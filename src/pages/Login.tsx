@@ -115,14 +115,62 @@ export default function Login() {
     setBooting(true);
     setLoadPct(0);
 
-    const progress = animateProgress(0, 88, 420, setLoadPct, cancelRef.current);
-    await Promise.all([progress, waitMs(260, cancelRef.current)]);
+    // Kick off parallel component bundle pre-load & audio source pre-scan
+    const importTabPromise = import("@/components/dashboard/ImportTab");
+    const scanPromise = (async () => {
+      try {
+        const { scanConfiguredAudioSources } = await import("@/lib/audio-sources/index");
+        const {
+          buildSourceScanSnapshot,
+          syncPersistedNewSourceItems,
+        } = await import("@/lib/source-scan-snapshot");
+        const {
+          persistSourceScanCache,
+          readCachedExistingAudioFeeds,
+          readCachedExistingAudioResults,
+        } = await import("@/lib/source-scan-cache");
+
+        const results = await scanConfiguredAudioSources({ limit: 10 });
+        const lastLabel = "Just now";
+
+        persistSourceScanCache({
+          results,
+          lastScanLabel: lastLabel,
+          scanNotice: null,
+        });
+
+        const snapshot = buildSourceScanSnapshot({
+          scanResults: results,
+          existingAudioResults: readCachedExistingAudioResults(),
+          existingAudioFeeds: readCachedExistingAudioFeeds(),
+          lastScanLabel: lastLabel,
+          isScanning: false,
+        });
+        syncPersistedNewSourceItems(results);
+        return snapshot;
+      } catch (err) {
+        console.warn("Login pre-scan notice:", err);
+        return null;
+      }
+    })();
+
+    // Animate progress bar 0% -> 75% while bundle & scanner execute
+    const initialProgress = animateProgress(0, 75, 450, setLoadPct, cancelRef.current);
+    await Promise.all([initialProgress, importTabPromise]);
     if (cancelRef.current.cancelled) return;
 
-    await animateProgress(88, 100, 140, setLoadPct, cancelRef.current);
+    // Wait for pre-scan to finish (with a safety timeout so login never hangs on bad network)
+    await Promise.race([
+      scanPromise,
+      waitMs(2200, cancelRef.current),
+    ]);
     if (cancelRef.current.cancelled) return;
 
-    // Fade login away, light-green cover, then fade into Import.
+    // Finish progress bar 75% -> 100%
+    await animateProgress(75, 100, 160, setLoadPct, cancelRef.current);
+    if (cancelRef.current.cancelled) return;
+
+    // Fade login away, light-green cover, then reveal pre-scanned Import page
     setExiting(true);
     await waitMs(260, cancelRef.current);
     if (cancelRef.current.cancelled) return;
