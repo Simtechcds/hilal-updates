@@ -315,11 +315,14 @@ export const handleScanMasjidSite = async (req, res, ctx = {}) => {
   if (req.method !== "GET") return false;
 
   try {
+    const requestUrl = getRequestUrl(req);
+    const rawLimit = Number(requestUrl.searchParams.get("limit") ?? "30");
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200) : 30;
     const { scanMasjidSiteSource } = await loadSourceScanModule(
       "/src/lib/audio-sources/masjid-site.ts",
       ctx,
     );
-    const summary = await scanMasjidSiteSource({ limit: 30 });
+    const summary = await scanMasjidSiteSource({ limit });
     sendJson(res, 200, { ok: true, summary });
   } catch (error) {
     sendError(res, error);

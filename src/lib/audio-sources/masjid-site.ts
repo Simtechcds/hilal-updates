@@ -144,7 +144,6 @@ export async function scanMasjidSiteSource({
   const sourceFetcher: SourceFetcher = fetcher ?? defaultSourceFetcher;
 
   const items: SourceScanItem[] = [];
-  const itemsBySection = new Map<string, number>();
   const seenAudioUrls = new Set<string>();
 
   for (const page of MASJID_SITE_SOURCE_CONFIG.pages) {
@@ -171,21 +170,18 @@ export async function scanMasjidSiteSource({
     const iframeContent = await iframeResponse.text();
     const audioUrls = extractMp3Urls(iframeContent);
 
+    // Soundupload pages are NOT date-sorted (newest can sit mid-list).
+    // Collect the section fully, then keep only the newest `limit` items.
+    const sectionItems: SourceScanItem[] = [];
     for (const audioUrl of audioUrls) {
-      const currentSectionCount = itemsBySection.get(page.label) ?? 0;
-
-      if (currentSectionCount >= limit) {
-        break;
-      }
-
       if (seenAudioUrls.has(audioUrl)) {
         continue;
       }
-
       seenAudioUrls.add(audioUrl);
-      items.push(createMasjidSiteItem(page, audioUrl));
-      itemsBySection.set(page.label, currentSectionCount + 1);
+      sectionItems.push(createMasjidSiteItem(page, audioUrl));
     }
+
+    items.push(...sortSourceScanItemsByNewest(sectionItems).slice(0, limit));
   }
 
   return createSourceScanSummary({
