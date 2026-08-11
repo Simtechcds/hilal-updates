@@ -118,11 +118,20 @@ export default function Login() {
     // Keep login snappy — hydrate CSV/Import in the background after navigation.
     // Blocking scans here made the login screen feel stuck and raced Index scans.
     void import("@/components/dashboard/ImportTab").catch(() => undefined);
+    void import("@/pages/Index").catch(() => undefined);
     void (async () => {
       try {
+        const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
+          "@/lib/source-scan-cache"
+        );
+        // Warm cache already covers matching — skip a second Google CSV/RSS fetch.
+        if (readCachedExistingAudioResults().length > 0) {
+          return;
+        }
         const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
-        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import("@/components/dashboard/source-monitor/constants");
-        const { persistExistingAudioScanCache } = await import("@/lib/source-scan-cache");
+        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import(
+          "@/components/dashboard/source-monitor/constants"
+        );
         const existingAudioResults = await scanExistingAudioSources({
           existingAudioCsvEnabled: true,
           existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
@@ -183,7 +192,7 @@ export default function Login() {
         muted
         loop
         playsInline
-        preload="auto"
+        preload="metadata"
         aria-hidden
       />
       <div

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import {
   Upload, Inbox, Radio, Building2, RefreshCw,
   Loader2, CheckCircle2, FolderOpen, Link2, AlertCircle, Cloud,
@@ -6,7 +6,8 @@ import {
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { toast } from "@/components/ui/sonner";
-import { sortSourceScanItemsByNewest, type SourceScanSummary } from "@/lib/audio-sources/index";
+import { sortSourceScanItemsByNewest } from "@/lib/audio-sources/shared";
+import type { SourceScanSummary } from "@/lib/audio-sources/types";
 import type { AudioItem } from "@/types/dashboard";
 import {
   buildMetadataFromAudioItem,
@@ -308,11 +309,21 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
   const [source, setSource] = useState<"mega" | "masjid-site">("mega");
   const [showNewOnly, setShowNewOnly] = useState(false);
   const active = sources.find((s) => s.id === source)!;
-  const sorted = sortSourceScanItemsByNewest(active.result?.items ?? []);
+  const sorted = useMemo(
+    () => sortSourceScanItemsByNewest(active.result?.items ?? []),
+    [active.result?.items],
+  );
   // New = not on CSV / RSS / queue. Unticked = latest 10 by date.
   const items = showNewOnly
     ? sorted.filter((item) => item.state === "new")
     : sorted.slice(0, 10);
+  const readyById = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const item of items) {
+      map.set(String(item.id), isItemReady(scanItemToAudioItem(item, active.provider)));
+    }
+    return map;
+  }, [items, active.provider]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -401,7 +412,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
                 subtitle={[item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 importing={importing === String(item.id)}
-                ready={isItemReady(audioItem)}
+                ready={readyById.get(String(item.id)) ?? false}
                 isNew={item.state === "new"}
                 onImport={() => onImport(audioItem)} />
             );
@@ -429,7 +440,17 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
   const [source, setSource] = useState<"livemasjid" | "mixlr">("livemasjid");
   const active = sources.find((s) => s.id === source)!;
   // Newest by date first (same rule as MEGA / Masjid Site).
-  const items = sortSourceScanItemsByNewest(active.result?.items ?? []).slice(0, 10);
+  const items = useMemo(
+    () => sortSourceScanItemsByNewest(active.result?.items ?? []).slice(0, 10),
+    [active.result?.items],
+  );
+  const readyById = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const item of items) {
+      map.set(String(item.id), isItemReady(scanItemToAudioItem(item, active.provider)));
+    }
+    return map;
+  }, [items, active.provider]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -487,7 +508,7 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
                 category={item.section}
                 likelyType={likelyType}
                 importing={importing === String(item.id)}
-                ready={isItemReady(audioItem)}
+                ready={readyById.get(String(item.id)) ?? false}
                 isNew={item.state === "new"}
                 onImport={() => onImport(audioItem)} />
             );

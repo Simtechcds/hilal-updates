@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AUTOMATION_SETTINGS_EVENT,
   AUTOMATION_SETTINGS_STORAGE_KEY,
-  defaultAutomationSettings,
   persistAutomationSettings,
   readAutomationSettings,
   type AutomationSettings,
@@ -16,7 +15,6 @@ import {
   type PodcastFeedConfig,
 } from "@/lib/publish-config";
 import {
-  defaultPublishDestinationSettings,
   PUBLISH_DESTINATIONS_EVENT,
   PUBLISH_DESTINATIONS_STORAGE_KEY,
   persistPublishDestinationSettings,
@@ -43,32 +41,25 @@ const WATCHED_STORAGE_KEYS = new Set([
 
 export const useDashboardSettings = () => {
   const [reviewItems, setReviewItems] = useState<ReviewQueueItem[]>(() => readReviewQueue());
-  const [publishedItems, setPublishedItems] = useState<PublishRecord[]>([]);
+  const [publishedItems, setPublishedItems] = useState<PublishRecord[]>(() => readPublishHistory());
   const [automationSettings, setAutomationSettings] = useState<AutomationSettings>(
-    defaultAutomationSettings,
+    () => readAutomationSettings(),
   );
   const [publishDestinations, setPublishDestinations] = useState<PublishDestinationSettings>(
-    defaultPublishDestinationSettings,
+    () => readPublishDestinationSettings(),
   );
-  const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(defaultCloudDriveConfig);
-  const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(defaultPodcastFeedConfig);
+  const [cloudDriveConfig, setCloudDriveConfig] = useState<CloudDriveConfig>(() =>
+    readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig),
+  );
+  const [podcastFeedConfig, setPodcastFeedConfig] = useState<PodcastFeedConfig>(() =>
+    readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig),
+  );
 
   useEffect(() => {
     persistReviewQueue(reviewItems);
   }, [reviewItems]);
 
   useEffect(() => {
-    // Hydrate all settings on mount
-    setPublishDestinations(readPublishDestinationSettings());
-    setCloudDriveConfig(
-      readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.cloudDrive, defaultCloudDriveConfig),
-    );
-    setPodcastFeedConfig(
-      readStoredPublishConfig(PUBLISH_CONFIG_STORAGE_KEYS.podcastFeed, defaultPodcastFeedConfig),
-    );
-    setPublishedItems(readPublishHistory());
-    setAutomationSettings(readAutomationSettings());
-
     // Custom events fire in the same tab — re-read all settings on any relevant change.
     const syncAll = () => {
       setPublishDestinations(readPublishDestinationSettings());

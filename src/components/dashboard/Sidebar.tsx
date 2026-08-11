@@ -3,7 +3,7 @@ import {
   ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox, LogOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import masjidLogo from "@/assets/masjid-logo.jpg";
+import masjidLogo from "@/assets/masjid-logo.webp";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";

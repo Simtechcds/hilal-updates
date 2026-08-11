@@ -13,7 +13,6 @@ import masjidBackground from "@/assets/masjid-exterior.webp";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
-import { KeyboardShortcutsDialog } from "@/components/dashboard/KeyboardShortcutsDialog";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { DashboardView } from "@/components/dashboard/DashboardView";
@@ -89,6 +88,11 @@ const DashboardQueues = lazy(() =>
     default: module.DashboardQueues,
   })),
 );
+const KeyboardShortcutsDialog = lazy(() =>
+  import("@/components/dashboard/KeyboardShortcutsDialog").then((module) => ({
+    default: module.KeyboardShortcutsDialog,
+  })),
+);
 
 
 const TabLoadingFallback = () => (
@@ -129,6 +133,8 @@ const Index = () => {
   const [sourcesMounted, setSourcesMounted] = useState(false);
   const [publishedMounted, setPublishedMounted] = useState(false);
   const [settingsMounted, setSettingsMounted] = useState(false);
+  const [queuesMounted, setQueuesMounted] = useState(false);
+  const [shortcutsReady, setShortcutsReady] = useState(false);
   const frozenSourcesPipelineRef = useRef<PipelineAudioRef[]>([]);
   const frozenSourcesViewRef = useRef<"existing" | "new" | "review">("new");
   const reviewShortcutActionsRef = useRef<Map<string, ReviewCardShortcutActions>>(new Map());
@@ -419,6 +425,7 @@ const Index = () => {
   // Full queue cards only on their own tabs — "all" used to mount every ReviewCard.
   const showPending = activeTab === "pending";
   const showReview = activeTab === "review";
+  const showQueues = showProcess || showPending || showReview;
   const showAutomation = activeTab === "automation";
   const showLogs = activeTab === "logs";
   const showNotifications = activeTab === "notifications";
@@ -434,7 +441,35 @@ const Index = () => {
     if (showSources) setSourcesMounted(true);
     if (showPublished) setPublishedMounted(true);
     if (showSettings) setSettingsMounted(true);
-  }, [showSources, showPublished, showSettings]);
+    if (showQueues) setQueuesMounted(true);
+  }, [showSources, showPublished, showSettings, showQueues]);
+
+  // Defer shortcut help UI until idle / first "?" — keeps Import first paint lighter.
+  useEffect(() => {
+    const enable = () => setShortcutsReady(true);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "?" || (event.shiftKey && event.key === "/")) {
+        enable();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    let idleHandle: number | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    if (typeof window.requestIdleCallback === "function") {
+      idleHandle = window.requestIdleCallback(enable, { timeout: 2500 });
+    } else {
+      timeoutHandle = setTimeout(enable, 1800);
+    }
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (idleHandle !== undefined && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== undefined) {
+        clearTimeout(timeoutHandle);
+      }
+    };
+  }, []);
 
   const sourcesView: "existing" | "new" | "review" =
     activeTab === "sources-existing"
@@ -767,37 +802,45 @@ const Index = () => {
             </div>
           )}
 
-          {/* Audio Queues */}
-          <ErrorBoundary>
-            <Suspense fallback={<TabLoadingFallback />}>
-              <DashboardQueues
-                activeTab={activeTab}
-                showPending={showPending}
-                showReview={showReview}
-                showProcess={showProcess}
-                pendingItems={pendingItems}
-                reviewItems={reviewItems}
-                queueSections={queueSections}
-                scanSnapshot={scanSnapshot}
-                automationSettings={automationSettings}
-                removePendingItem={removePendingItem}
-                handleSendToReviewFromPending={handleSendToReviewFromPending}
-                handleSendAllReadyFromPending={handleSendAllReadyFromPending}
-                focusedReviewIndex={focusedReviewIndex}
-                publishDestinations={publishDestinations}
-                handleTogglePublishDestination={handleTogglePublishDestination}
-                handlePrepareAudio={handlePrepareAudio}
-                handlePublishPrepared={handlePublishPrepared}
-                onBindShortcutActions={handleBindShortcutActions}
-                setReviewItems={setReviewItems}
-                onAfterPublish={handleAfterPublish}
-              />
-            </Suspense>
-          </ErrorBoundary>
+          {/* Audio Queues — load only after Process / Pending / Review is opened */}
+          {queuesMounted && (
+            <div className={cn("mb-6 md:mb-7", !showQueues && "hidden")}>
+              <ErrorBoundary>
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <DashboardQueues
+                    activeTab={activeTab}
+                    showPending={showPending}
+                    showReview={showReview}
+                    showProcess={showProcess}
+                    pendingItems={pendingItems}
+                    reviewItems={reviewItems}
+                    queueSections={queueSections}
+                    scanSnapshot={scanSnapshot}
+                    automationSettings={automationSettings}
+                    removePendingItem={removePendingItem}
+                    handleSendToReviewFromPending={handleSendToReviewFromPending}
+                    handleSendAllReadyFromPending={handleSendAllReadyFromPending}
+                    focusedReviewIndex={focusedReviewIndex}
+                    publishDestinations={publishDestinations}
+                    handleTogglePublishDestination={handleTogglePublishDestination}
+                    handlePrepareAudio={handlePrepareAudio}
+                    handlePublishPrepared={handlePublishPrepared}
+                    onBindShortcutActions={handleBindShortcutActions}
+                    setReviewItems={setReviewItems}
+                    onAfterPublish={handleAfterPublish}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          )}
           </div>
         </div>
       </main>
-      <KeyboardShortcutsDialog />
+      {shortcutsReady && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsDialog />
+        </Suspense>
+      )}
     </div>
   );
 };

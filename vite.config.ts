@@ -59,7 +59,16 @@ export default defineConfig(async ({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes("node_modules")) {
-              if (id.includes("react") || id.includes("react-dom") || id.includes("react-router-dom") || id.includes("@radix-ui")) {
+              // Keep Radix out of the React core chunk so Login can load without dialog/select weight.
+              if (id.includes("@radix-ui")) {
+                return "vendor-radix";
+              }
+              if (
+                id.includes("node_modules/react-dom") ||
+                id.includes("node_modules/react-router") ||
+                id.includes("node_modules/scheduler") ||
+                /node_modules[/\\]react[/\\]/.test(id)
+              ) {
                 return "vendor-framework";
               }
               if (id.includes("lucide-react") || id.includes("sonner") || id.includes("class-variance-authority")) {

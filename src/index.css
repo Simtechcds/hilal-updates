@@ -127,7 +127,7 @@
   /* Shared glass fill — solid enough to read text while working */
   .glass,
   .sidebar-glass {
-    @apply bg-white/75 backdrop-blur-xl;
+    @apply bg-white/75 backdrop-blur-md;
   }
 
   .glass {
@@ -164,7 +164,7 @@
 
   /* Nested panels / blocks — same fill as glass cards */
   .glass-panel {
-    @apply bg-white/75 backdrop-blur-xl;
+    @apply bg-white/75 backdrop-blur-md;
   }
 }
 
