@@ -47,8 +47,9 @@ export const WaveformVisualizer = ({
       onClick={handleClick}
     >
       {bars.map((height, i) => {
-        const played = i < progressIndex;
-        const isHead = i === progressIndex;
+        const played = progress > 0 && i < progressIndex;
+        // At 0:00 don't treat bar 0 as the playhead — that caused a perpetual flash.
+        const isHead = progress > 0 && i === progressIndex;
         const animDelay = `${(i % 8) * 90}ms`;
 
         return (

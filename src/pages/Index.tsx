@@ -32,7 +32,7 @@ import { useBackendStatus } from "@/hooks/use-backend-status";
 import {
   buildSourceScanSnapshot,
   collectAutoProcessAudioItems,
-  collectCsvExistingKeys,
+  isQueueItemAlreadyPublished,
   readCachedSourceScanSnapshot,
   syncPersistedNewSourceItems,
   type SourceScanSnapshot,
@@ -241,46 +241,58 @@ const Index = () => {
     };
   }, []);
 
-  // After a scan settles: only drop Process cards that are truly on the CSV sheet
-  // or already in Published history. Never use scan "duplicate" matches here —
-  // pipeline/RSS rematches were wiping freshly imported Process cards.
+  // After a scan settles: drop Process/Pending cards already on CSV/RSS or in
+  // publish history (localStorage JSON). Use the Import matcher — not exact titles —
+  // so "16 July 2026 - Morning…" still matches sheet rows / prior uploads.
   useEffect(() => {
     if (scanSnapshot.isScanning) {
       return;
     }
 
-    const existingKeys = new Set([
-      ...collectCsvExistingKeys(readCachedExistingAudioResults()),
-      ...publishedItems
-        .filter((r) => r.status === "published")
-        .map((r) => r.title?.trim().toLowerCase())
-        .filter((t): t is string => Boolean(t)),
-    ]);
+    const existingAudioResults = readCachedExistingAudioResults();
+    const publishedRefs = publishedItems
+      .filter((r) => r.status === "published" || r.status === "dry-run")
+      .map((r) => ({
+        title: r.title,
+        speaker: r.speaker,
+        category: r.category,
+        album: r.album,
+        audioUrl: r.audioUrl,
+        source: r.provider,
+      }));
 
-    if (existingKeys.size === 0) {
+    if (existingAudioResults.length === 0 && publishedRefs.length === 0) {
       return;
     }
 
-    const isExisting = (title?: string, audioUrl?: string) => {
-      const t = title?.trim().toLowerCase() ?? "";
-      const u = audioUrl?.trim().toLowerCase() ?? "";
-      return Boolean((t && existingKeys.has(t)) || (u && existingKeys.has(u)));
-    };
+    const alreadyDone = (item: {
+      title?: string;
+      artist?: string;
+      speaker?: string;
+      category?: string;
+      album?: string;
+      audioUrl?: string;
+    }) =>
+      isQueueItemAlreadyPublished(item, {
+        existingAudioResults,
+        publishedRefs,
+      });
 
     setReviewItems((prev) => {
-      const filtered = prev.filter((item) => !isExisting(item.title, item.audioUrl));
+      const filtered = prev.filter((item) => !alreadyDone(item));
       return filtered.length !== prev.length ? filtered : prev;
     });
 
     for (const id of [...pendingItemIds]) {
       const item = pendingItemsRef.current.find((entry) => String(entry.id) === String(id));
-      if (item && isExisting(item.title, item.audioUrl)) {
+      if (item && alreadyDone(item)) {
         removePendingItem(id);
       }
     }
   }, [
     scanSnapshot.isScanning,
     scanSnapshot.lastScanLabel,
+    existingAudioEpoch,
     publishedItems,
     pendingItemIds,
     removePendingItem,

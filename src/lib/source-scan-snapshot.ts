@@ -265,6 +265,50 @@ export const collectCsvExistingKeys = (
   return keys;
 };
 
+type QueueDedupeItem = {
+  title?: string;
+  speaker?: string;
+  artist?: string;
+  category?: string;
+  album?: string;
+  audioUrl?: string;
+};
+
+/**
+ * True when a Process/Pending card is already on CSV/RSS or in publish history.
+ * Uses the same date/speaker/category matcher as Import "New" badges — not exact
+ * title equality — so dashed titles still match sheet rows.
+ */
+export const isQueueItemAlreadyPublished = (
+  item: QueueDedupeItem,
+  options?: {
+    existingAudioResults?: ExistingAudioScanResult[];
+    publishedRefs?: PipelineAudioRef[];
+  },
+): boolean => {
+  const existingAudioResults = options?.existingAudioResults ?? readCachedExistingAudioResults();
+  const publishedRefs = options?.publishedRefs ?? [];
+  const { matchRecords } = buildExistingAudioReference(existingAudioResults, publishedRefs);
+
+  if (matchRecords.length === 0) {
+    return false;
+  }
+
+  const title = item.title?.trim() ?? "";
+  const speaker = item.speaker?.trim() || item.artist?.trim() || "";
+  const category = item.category?.trim() || item.album?.trim() || "";
+
+  return getExistingAudioMatch(
+    {
+      id: title || item.audioUrl || "queue-item",
+      title: title || [category, speaker].filter(Boolean).join(" - "),
+      audioUrl: item.audioUrl,
+      section: category || undefined,
+    },
+    matchRecords,
+  ).matched;
+};
+
 /** Persist the current new-files JSON so cold loads show the same processable list. */
 export const syncPersistedNewSourceItems = (matchedScanResults: SourceScanSummary[]) => {
   persistNewSourceItems(collectNewSourceItems(matchedScanResults));
