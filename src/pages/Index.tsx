@@ -121,7 +121,17 @@ const isSourcesTab = (tab: TabId) =>
   tab === "sources-existing";
 
 const Index = () => {
-  const { currentBg, bgIndex, nextBg, prevBg, setIndex, toastMessage } = useBackgroundManager();
+  const {
+    currentBg,
+    bgIndex,
+    mode,
+    nextBg,
+    prevBg,
+    selectIndex,
+    syncToTimeMode,
+    toggleSlideshowMode,
+    toastMessage,
+  } = useBackgroundManager();
   const location = useLocation();
   const loginLanding = (location.state as { fromLogin?: boolean; landingTab?: TabId } | null)?.fromLogin
     ? ((location.state as { landingTab?: TabId }).landingTab ?? "import")
@@ -650,9 +660,12 @@ const Index = () => {
       <BackgroundLayer
         currentBg={currentBg}
         bgIndex={bgIndex}
+        mode={mode}
         onNext={nextBg}
         onPrev={prevBg}
-        onSelect={setIndex}
+        onSelect={selectIndex}
+        onSyncTime={syncToTimeMode}
+        onToggleSlideshow={toggleSlideshowMode}
         toastMessage={toastMessage}
       />
       {/* Sidebar */}
