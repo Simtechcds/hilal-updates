@@ -9,7 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
-import masjidBackground from "@/assets/masjid-exterior.webp";
+import { BackgroundLayer } from "@/components/dashboard/BackgroundLayer";
+import { useBackgroundManager } from "@/hooks/use-background-manager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
@@ -120,6 +121,7 @@ const isSourcesTab = (tab: TabId) =>
   tab === "sources-existing";
 
 const Index = () => {
+  const { currentBg, bgIndex, nextBg, prevBg, setIndex, toastMessage } = useBackgroundManager();
   const location = useLocation();
   const loginLanding = (location.state as { fromLogin?: boolean; landingTab?: TabId } | null)?.fromLogin
     ? ((location.state as { landingTab?: TabId }).landingTab ?? "import")
@@ -625,18 +627,34 @@ const Index = () => {
   }, [focusedReviewIndex, reviewItems, showReview]);
 
   return (
-    <div className={cn("min-h-screen relative", fromLoginEnter && "login-app-enter")}>
-      {/* Background Image */}
-      <div
-        className="fixed inset-0 z-0"
-        style={{
-          backgroundImage: `url(${masjidBackground})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="absolute inset-0 bg-background/15" />
-      </div>
+    <div
+      className={cn("min-h-screen relative", fromLoginEnter && "login-app-enter")}
+      onClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (
+          target.closest("button") ||
+          target.closest("a") ||
+          target.closest("input") ||
+          target.closest("textarea") ||
+          target.closest("select") ||
+          target.closest("[role='button']") ||
+          target.closest("[data-no-bg-click='true']") ||
+          target.closest(".bg-card")
+        ) {
+          return;
+        }
+        nextBg();
+      }}
+    >
+      {/* Background Image Layer */}
+      <BackgroundLayer
+        currentBg={currentBg}
+        bgIndex={bgIndex}
+        onNext={nextBg}
+        onPrev={prevBg}
+        onSelect={setIndex}
+        toastMessage={toastMessage}
+      />
       {/* Sidebar */}
       <Sidebar
         activeTab={activeTab}
