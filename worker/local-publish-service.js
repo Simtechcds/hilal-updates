@@ -4,12 +4,12 @@ import { parseBuffer } from "music-metadata";
 import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson, readJson } from "./captivate/shared.js";
-import { uploadToDropbox } from "./dropbox-upload-service.js";
+import { uploadToDropbox, normalizeDropboxFolderPath } from "./dropbox-upload-service.js";
 import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig, resolveDropboxAccessToken } from "./dropbox-runtime.js";
 import { loadArtworkBuffer } from "./load-artwork-buffer.js";
 import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
-import { readPreparedAudio, getPreparedAudioPath } from "./prepared-audio-store.js";
+import { readPreparedAudio, getPreparedAudioPath, savePreparedAudio } from "./prepared-audio-store.js";
 import { AUDIO_OUTPUT_BITRATE_KBPS } from "./audio-output-config.js";
 
 const sanitizeSlug = (value) =>
@@ -197,11 +197,65 @@ const resolveTaggedAudio = async ({ audioUrl, metadata, preparedAudioKey }) => {
     artworkBuffer,
   );
 
+  // Persist so Captivate can reuse the same tagged file (avoids a second download).
+  let preparedAudioPath = null;
+  if (preparedAudioKey) {
+    await savePreparedAudio(preparedAudioKey, embeddedResult.audioBuffer);
+    preparedAudioPath = getPreparedAudioPath(preparedAudioKey);
+  }
+
   return {
     audioBuffer: embeddedResult.audioBuffer,
     bitrate: embeddedResult.bitrate,
-    preparedAudioPath: null,
+    preparedAudioPath,
   };
+};
+
+/**
+ * Resolve a local MP3 path for Captivate. Prefer prepared/tagged audio so we never
+ * re-fetch a source URL that may 404 after Process already succeeded.
+ */
+const resolvePodcastAudioPath = async ({
+  sharedPreparedAudioPath,
+  preparedAudioKey,
+  audioUrl,
+  metadata,
+}) => {
+  if (sharedPreparedAudioPath) {
+    try {
+      await fs.access(sharedPreparedAudioPath);
+      return sharedPreparedAudioPath;
+    } catch {
+      console.log(
+        `[Podcast] Shared prepared path missing (${sharedPreparedAudioPath}); trying prepared key / download.`,
+      );
+    }
+  }
+
+  if (preparedAudioKey) {
+    try {
+      const candidate = getPreparedAudioPath(preparedAudioKey);
+      await fs.access(candidate);
+      console.log(`[Podcast] Using prepared audio for Captivate: ${candidate}`);
+      return candidate;
+    } catch {
+      console.log(
+        `[Podcast] Prepared audio not found for key "${preparedAudioKey}"; downloading source for Captivate.`,
+      );
+    }
+  }
+
+  // Last resort — same download stack as Process/Dropbox (MEGA-aware, Referer headers).
+  const tagged = await resolveTaggedAudio({ audioUrl, metadata, preparedAudioKey });
+  if (tagged.preparedAudioPath) {
+    return tagged.preparedAudioPath;
+  }
+
+  const tempDir = resolveFromRoot("data", "temp");
+  await fs.mkdir(tempDir, { recursive: true });
+  const tempPath = path.join(tempDir, `captivate-${sanitizeSlug(metadata.title)}-${Date.now()}.mp3`);
+  await fs.writeFile(tempPath, tagged.audioBuffer);
+  return tempPath;
 };
 
 const executeSinglePublish = async ({
@@ -346,6 +400,13 @@ const executeSinglePublish = async ({
 
   if (destinations.podcastEnabled) {
     try {
+      const podcastPreparedPath = await resolvePodcastAudioPath({
+        sharedPreparedAudioPath,
+        preparedAudioKey,
+        audioUrl,
+        metadata,
+      });
+
       const captivateRuntimeStatus = await validateCaptivateRuntime(configPath);
       const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
       const podcastJob = createPodcastJobPayload({
@@ -353,10 +414,13 @@ const executeSinglePublish = async ({
         reviewItemId,
         metadata,
         audioUrl,
-        preparedAudioPath: sharedPreparedAudioPath,
+        preparedAudioPath: podcastPreparedPath,
       });
       const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
       await writeJson(podcastJobPath, podcastJob);
+      console.log(
+        `[Podcast] Captivate job ${podcastJobId} audio=${podcastPreparedPath || "(none)"} source=${audioUrl || "(none)"}`,
+      );
       const publishSummary = await runPublishJob({
         jobPath: podcastJobPath,
         configPath,
@@ -379,7 +443,9 @@ const executeSinglePublish = async ({
         }),
       );
     } catch (podcastError) {
-      console.error(`[Podcast] Captivate publish failed: ${podcastError.message}`);
+      console.error(
+        `[Podcast] Captivate publish failed: ${podcastError.message} | source=${audioUrl || "(none)"} | key=${preparedAudioKey || "(none)"}`,
+      );
       // Push a failed record so the UI can show the error and allow retry
       records.push({
         id: `podcast-failed-${Date.now()}`,
@@ -418,7 +484,8 @@ export const executeLocalPublish = async (params) => {
 
   if (isKhataniRequest) {
     console.log(`[Publish Routing] Khatani request detected. Executing publish with Khatani configurations.`);
-    const khataniFolder = process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani";
+    const khataniFolder =
+      normalizeDropboxFolderPath(process.env.DROPBOX_UPLOAD_FOLDER_KHATANI) || "/Khatani";
     console.log(`[Publish Routing] Dropbox target folder: ${khataniFolder}`);
     const khataniCloudDriveConfig = {
       ...params.cloudDriveConfig,
@@ -435,7 +502,8 @@ export const executeLocalPublish = async (params) => {
   }
 
   // Normal Hilal request — ensure folder is set from env
-  const hilalFolder = process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal";
+  const hilalFolder =
+    normalizeDropboxFolderPath(process.env.DROPBOX_UPLOAD_FOLDER_HILAL) || "/iHilal";
   console.log(`[Dual Publish] Hilal request. Dropbox target folder: ${hilalFolder}`);
   const hilalCloudDriveConfig = {
     ...params.cloudDriveConfig,

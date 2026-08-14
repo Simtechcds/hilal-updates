@@ -39,7 +39,7 @@ const buildHttpFetchHeaders = (url) => {
     Accept: "audio/mpeg,audio/*,*/*",
   };
 
-  if (/alhilal\.co\.za/i.test(url)) {
+  if (/alhilal\.co\.za|soundupload\.co\.za/i.test(url)) {
     headers.Referer = "https://alhilal.co.za/";
   }
 

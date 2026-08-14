@@ -13,6 +13,20 @@ const DROPBOX_ACCOUNT_URL = 'https://api.dropboxapi.com/2/users/get_current_acco
 const DROPBOX_CREATE_FOLDER_URL = 'https://api.dropboxapi.com/2/files/create_folder_v2';
 const DROPBOX_GET_METADATA_URL = 'https://api.dropboxapi.com/2/files/get_metadata';
 
+/**
+ * Dropbox rejects paths with leading/trailing whitespace in any segment
+ * (`path/malformed_path`), which is easy to introduce via env vars such as
+ * `DROPBOX_UPLOAD_FOLDER_KHATANI="/Khatani "`.
+ */
+export function normalizeDropboxFolderPath(folder) {
+  const segments = String(folder ?? "")
+    .split('/')
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+
+  return segments.length > 0 ? `/${segments.join('/')}` : '';
+}
+
 async function ensureDropboxFolder({ accessToken, targetFolder }) {
   if (!targetFolder || targetFolder === "/") {
     return;
@@ -65,12 +79,13 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
 
     const fileBuffer = await fs.readFile(audioFilePath);
     const fileSize = fileBuffer.length;
-    const dropboxPath = `${targetFolder}/${fileName}`.replace(/\/+/g, '/');
+    const normalizedFolder = normalizeDropboxFolderPath(targetFolder);
+    const dropboxPath = `${normalizedFolder}/${String(fileName).trim()}`.replace(/\/+/g, '/');
 
     console.log(`[Dropbox Upload] File size: ${(fileSize / 1024 / 1024).toFixed(2)} MB`);
     console.log(`[Dropbox Upload] Target path: ${dropboxPath}`);
 
-    await ensureDropboxFolder({ accessToken, targetFolder });
+    await ensureDropboxFolder({ accessToken, targetFolder: normalizedFolder });
 
     // Upload file (with retry for transient network failures)
     const uploadResult = await withRetry(
@@ -159,7 +174,7 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
       fileShareLink,
       folderShareLink: null,
       uploadedAt: new Date().toISOString(),
-      targetFolder,
+      targetFolder: normalizedFolder,
       locationVerified: true,
     };
   } catch (error) {

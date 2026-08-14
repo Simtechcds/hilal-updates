@@ -8,14 +8,24 @@ export const DEFAULT_PRODUCTION_API_BASE_URL =
 const configuredApiBaseUrl = (viteEnv?.VITE_PUBLISH_API_BASE_URL as string | undefined)?.trim();
 const configuredApiSecret = (viteEnv?.VITE_API_SECRET as string | undefined)?.trim();
 
+const isStaticFrontendHost = () => {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === "updates.ihilal.durban" ||
+    host.endsWith(".lovable.app") ||
+    host.endsWith(".lovableproject.com")
+  );
+};
+
 const resolveApiBaseUrl = () => {
   const explicit = configuredApiBaseUrl?.replace(/\/+$/, "") ?? "";
   if (explicit) {
     return explicit;
   }
 
-  // Lovable / static hosts serve only index.html — production builds must call Railway.
-  if (viteEnv?.PROD) {
+  // Lovable / static hosts serve only index.html — always call Railway.
+  if (viteEnv?.PROD || isStaticFrontendHost()) {
     return DEFAULT_PRODUCTION_API_BASE_URL;
   }
 

@@ -1,5 +1,5 @@
 export const LOCAL_PUBLISH_WORKER_MESSAGE =
-  "Publishing and runtime tests need a publish backend. Use the local Vite publish worker during local development, or set VITE_PUBLISH_API_BASE_URL to a hosted backend when running on Lovable hosting.";
+  "Publish API unreachable (got HTML/404 from the static site). Rebuild the frontend so it calls https://hilal-updates-production.up.railway.app, or set VITE_PUBLISH_API_BASE_URL to that Railway URL.";
 
 export const readJsonSafely = async (response: Response) => {
   const text = await response.text();

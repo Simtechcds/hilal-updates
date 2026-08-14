@@ -5,6 +5,7 @@
  */
 
 import { resolveDropboxAccessToken as resolveAccessToken } from "./dropbox-auth.js";
+import { normalizeDropboxFolderPath } from "./dropbox-upload-service.js";
 
 const readDropboxEnv = () => {
   const appKey = process.env.DROPBOX_APP_KEY || process.env.DROPBOX_API_KEY || "";
@@ -17,8 +18,11 @@ const readDropboxEnv = () => {
     appSecret,
     refreshToken,
     legacyAccessToken,
-    uploadFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || process.env.DROPBOX_UPLOAD_FOLDER || "/iHilal",
-    shareUrl: process.env.DROPBOX_SHARE_URL || "",
+    uploadFolder:
+      normalizeDropboxFolderPath(
+        process.env.DROPBOX_UPLOAD_FOLDER_HILAL || process.env.DROPBOX_UPLOAD_FOLDER,
+      ) || "/iHilal",
+    shareUrl: (process.env.DROPBOX_SHARE_URL || "").trim(),
     usesRefreshToken: Boolean(appKey && appSecret && refreshToken),
     configured: Boolean(
       (appKey && appSecret && refreshToken) || legacyAccessToken,

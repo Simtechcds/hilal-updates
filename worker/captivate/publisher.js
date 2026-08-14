@@ -1,10 +1,9 @@
-import { createWriteStream } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js";
+import { fetchRemoteAudioBuffer } from "../fetch-remote-audio.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue, CAPTIVATE_API_BASE_URL } from "./shared.js";
 
 /**
@@ -171,22 +170,24 @@ const downloadAudioToTempFile = async (audioUrl) => {
     throw new Error("Audio URL is required for live Captivate publishing.");
   }
 
-  const response = await withRetry(
-    async () => {
-      const res = await fetchWithTimeout(audioUrl, {}, AUDIO_FETCH_TIMEOUT_MS);
-      if (!res.ok || !res.body) {
-        throw new Error(`Unable to download source audio (${res.status}).`);
-      }
-      return res;
-    },
-    { retries: 2, delayMs: 5_000, label: `Captivate audio download from ${audioUrl}` },
-  );
+  let audioBuffer;
+  try {
+    audioBuffer = await fetchRemoteAudioBuffer(audioUrl);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Unable to download source audio for Captivate (${audioUrl}): ${detail}`);
+  }
 
-  const extensionFromUrl = path.extname(new URL(audioUrl).pathname) || ".mp3";
+  const extensionFromUrl = (() => {
+    try {
+      return path.extname(new URL(audioUrl).pathname) || ".mp3";
+    } catch {
+      return ".mp3";
+    }
+  })();
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), "hilal-captivate-"));
   const filePath = path.join(tempDirectory, `episode${extensionFromUrl}`);
-
-  await pipeline(response.body, createWriteStream(filePath));
+  await writeFile(filePath, audioBuffer);
 
   return {
     filePath,
