@@ -127,7 +127,8 @@
   /* Shared glass fill — stronger solid surface for crisp text contrast */
   .glass,
   .sidebar-glass {
-    @apply bg-white/92 backdrop-blur-xl;
+    background-color: rgb(255 255 255 / 0.92);
+    @apply backdrop-blur-xl;
   }
 
   .glass {
@@ -149,7 +150,7 @@
   }
 
   .glass-card:hover {
-    @apply bg-white/96;
+    background-color: rgb(255 255 255 / 0.96);
     box-shadow: 
       0 8px 32px -4px hsl(var(--glass-shadow)),
       0 0 0 1px hsl(var(--glass-border)),
@@ -164,7 +165,8 @@
 
   /* Nested panels / blocks — same fill as glass cards */
   .glass-panel {
-    @apply bg-white/92 backdrop-blur-xl;
+    background-color: rgb(255 255 255 / 0.92);
+    @apply backdrop-blur-xl;
   }
 }
 
