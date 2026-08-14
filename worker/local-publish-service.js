@@ -478,9 +478,10 @@ const executeSinglePublish = async ({
 };
 
 export const executeLocalPublish = async (params) => {
-  const isKhataniRequest =
-    String(params.reviewItemId).endsWith("-khatani") ||
-    /khatani/i.test(params.metadata?.speaker || "");
+  // Only the review id decides the feed. Matching on the speaker name would send
+  // the Hilal half of a dual publish to Khatani whenever the speaker is
+  // "Moulana A.S Khatani" (e.g. Hilal Morning Discourses).
+  const isKhataniRequest = String(params.reviewItemId).endsWith("-khatani");
 
   if (isKhataniRequest) {
     console.log(`[Publish Routing] Khatani request detected. Executing publish with Khatani configurations.`);
