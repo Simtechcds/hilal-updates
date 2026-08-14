@@ -147,7 +147,7 @@ export const DEFAULT_RSS_FEEDS = [
   { id: "ramadaan-2019", category: "Ramadaan 2019", url: "https://feeds.captivate.fm/ramadaan-2019/", enabled: false },
   { id: "jalsa-collection", category: "Jalsa Collection", url: "https://feeds.captivate.fm/h-jalsa-collection/", enabled: false },
   { id: "miscellaneous", category: "Miscellaneous", url: "https://feeds.captivate.fm/miscellaneous/", enabled: false },
-  { id: "shubguzari-after-asar", category: "Shubguzari After Asar", url: "https://feeds.captivate.fm/shubguzari-after-asr/", enabled: false },
+  { id: "shubguzari-after-asr", category: "Shubguzari After Asar", url: "https://feeds.captivate.fm/shubguzari-after-asr/", enabled: false },
   { id: "shubguzari-after-maghrib", category: "Shubguzari After Maghrib", url: "https://feeds.captivate.fm/shubguzari-after/", enabled: false },
   { id: "shubguzari-hayaatus-sahaba", category: "Shubguzari Hayaatus Sahaba", url: "https://feeds.captivate.fm/shubguzari-hayaatus/", enabled: false },
   { id: "shubguzari-saturday", category: "Shubguzari Saturday", url: "https://feeds.captivate.fm/shubguzari-saturday/", enabled: false },

@@ -37,8 +37,8 @@
       "label": "Morning Program",
       "feedUrl": "https://feeds.captivate.fm/morning-program/",
       "match": {
-        "album": ["Morning", "Morning Program"],
-        "category": ["Morning", "Morning Program"]
+        "album": ["Morning", "Morning Program", "Morning Discourses"],
+        "category": ["Morning", "Morning Program", "Morning Discourses"]
       },
       "artwork": "/audio/iHilal_webp/02iHilalMorning.webp"
     },
@@ -113,7 +113,7 @@
   ],
   "specialRoutes": [
     {
-      "id": "shubguzari-after-asar",
+      "id": "shubguzari-after-asr",
       "feedUrl": "https://feeds.captivate.fm/shubguzari-after-asr/",
       "match": {
         "album": ["After Asr", "After Asar", "Shubguzari After Asar", "Shubguzari After Asr", "Shubguzri After Asr", "Shubguzri After Asar"],

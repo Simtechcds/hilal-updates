@@ -117,7 +117,17 @@ const normalizeUrl = (value) => normalizeValue(String(value ?? "").replace(/\/+$
 const PLACEHOLDER_VALUES = new Set(["pending", "todo", "tbd", "placeholder", "none", "n/a"]);
 
 const getShowIdFromMap = ({ route, showIdMap }) => {
-  const mappedId = showIdMap?.[route.routeId] ?? showIdMap?.[route.feedUrl];
+  const feedSlug = String(route.feedUrl ?? "")
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter(Boolean)
+    .at(-1);
+
+  const mappedId =
+    showIdMap?.[route.routeId] ??
+    showIdMap?.[route.feedUrl] ??
+    (feedSlug ? showIdMap?.[feedSlug] : undefined);
+
   if (typeof mappedId !== "string" || mappedId.trim().length === 0) {
     return undefined;
   }
