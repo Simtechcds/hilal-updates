@@ -490,13 +490,14 @@ export const ReviewCard = memo(function ReviewCard({
           (await onPublishPrepared(id, draft, audioUrl, { keepInReview })) !== false;
       }
 
-      // Mandatory 5-second pause between iHilal and Khatani uploads to clear Dropbox API buffers
+      // Pause between iHilal and Khatani so Dropbox/Captivate/Sheets don't collide.
       if (willPublishHilal && willPublishKhatani && khataniDraft && hilalOk) {
-        toast.info("Pausing 5s for Dropbox API...", {
-          description: "Waiting 5 seconds before uploading Khatani audio to prevent Dropbox rate limits.",
-          duration: 5000,
+        const gapMs = 8_000;
+        toast.info("Pausing 8s before Khatani…", {
+          description: "Waiting so Dropbox and Captivate can finish the Hilal upload first.",
+          duration: gapMs,
         });
-        await new Promise((resolve) => setTimeout(resolve, 5000));
+        await new Promise((resolve) => setTimeout(resolve, gapMs));
       }
 
       if (willPublishKhatani && khataniDraft) {

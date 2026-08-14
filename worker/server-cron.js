@@ -22,8 +22,8 @@ import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
-/** Delay between sequential publishes to avoid API rate limiting. */
-const PUBLISH_DELAY_MS = 2_000;
+/** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
+const PUBLISH_DELAY_MS = 8_000;
 
 const readScanState = async () => {
   try {
