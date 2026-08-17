@@ -34,7 +34,6 @@ type UseScanDerivedDataOptions = {
 export const useScanDerivedData = ({
   scanResults,
   existingAudioResults,
-  pipelineItems = [],
   queuedItemIds,
   filters,
 }: UseScanDerivedDataOptions) => {
@@ -55,8 +54,10 @@ export const useScanDerivedData = ({
   } = filters;
 
   const existingAudioReference = useMemo(
-    () => buildExistingAudioReference(existingAudioResults, pipelineItems),
-    [existingAudioResults, pipelineItems],
+    // New/Existing badges are catalogue-only: CSV + RSS. Pipeline state only
+    // controls whether an item can be queued again.
+    () => buildExistingAudioReference(existingAudioResults),
+    [existingAudioResults],
   );
   const existingMatchRecords = existingAudioReference.matchRecords;
   const existingCsvLatestDate = existingAudioReference.latestCsvDate;
@@ -74,11 +75,10 @@ export const useScanDerivedData = ({
           const queueId = `${result.provider}:${item.id}`;
           const matchOutcome = getExistingAudioMatch(item, existingMatchRecords);
           const inPipeline = queuedPipelineItemIds.has(queueId);
-          const matched = matchOutcome.matched || inPipeline;
 
           return {
             ...item,
-            state: matched ? ("duplicate" as const) : ("new" as const),
+            state: matchOutcome.matched ? ("duplicate" as const) : ("new" as const),
             matchReason: matchOutcome.reason ?? (inPipeline ? ("pipeline" as const) : undefined),
           };
         }),

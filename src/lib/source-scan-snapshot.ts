@@ -51,17 +51,18 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
 const buildMatchedScanResults = (
   scanResults: SourceScanSummary[],
   existingAudioResults: ExistingAudioScanResult[],
-  pipelineItems: PipelineAudioRef[] = [],
   queuedItemIds: Set<string> = new Set(),
 ): SourceScanSummary[] => {
-  const { matchRecords } = buildExistingAudioReference(existingAudioResults, pipelineItems);
+  // "New" is strictly a catalogue status: absent from both CSV and RSS.
+  // Pipeline/queue state is handled separately and must not change the badge.
+  const { matchRecords } = buildExistingAudioReference(existingAudioResults);
 
   // Deduplicate items across ALL scan results by normalized title.
   // The same file can appear from multiple MEGA locations (different node IDs
   // but identical filename), so ID-based dedup alone is not enough.
   const seenTitles = new Set<string>();
 
-  const hasExistingData = existingAudioResults.length > 0 || pipelineItems.length > 0;
+  const hasExistingData = existingAudioResults.length > 0;
 
   return scanResults.map((result) => ({
     ...result,
@@ -70,10 +71,9 @@ const buildMatchedScanResults = (
         const queueId = `${result.provider}:${item.id}`;
         const matchOutcome = getExistingAudioMatch(item, matchRecords);
         const inPipeline = queuedItemIds.has(queueId) || queuedItemIds.has(String(item.id));
-        const matched = matchOutcome.matched || inPipeline;
         // If CSV existing audio data has not loaded into memory yet, do NOT mark as "new"
         // to prevent autoProcess from queueing repeats. Only mark "new" after CSV matching runs.
-        const state = !hasExistingData && !inPipeline ? ("duplicate" as const) : matched ? ("duplicate" as const) : ("new" as const);
+        const state = !hasExistingData ? ("duplicate" as const) : matchOutcome.matched ? ("duplicate" as const) : ("new" as const);
         return {
           ...item,
           state,
@@ -133,7 +133,6 @@ export const buildSourceScanSnapshot = ({
   isScanning = false,
   lastScanError = null,
   queuedItemIds = [],
-  pipelineItems = [],
 }: {
   scanResults: SourceScanSummary[];
   existingAudioResults: ExistingAudioScanResult[];
@@ -142,13 +141,13 @@ export const buildSourceScanSnapshot = ({
   isScanning?: boolean;
   lastScanError?: string | null;
   queuedItemIds?: string[];
+  /** @deprecated Ignored — New badges are CSV/RSS catalogue-only. */
   pipelineItems?: PipelineAudioRef[];
 }): SourceScanSnapshot => {
   const queuedSet = new Set(queuedItemIds.map(String));
   const matchedScanResults = buildMatchedScanResults(
     scanResults,
     existingAudioResults,
-    pipelineItems,
     queuedSet,
   );
   const existingMatchCounts: Record<string, number> = {};
@@ -158,6 +157,7 @@ export const buildSourceScanSnapshot = ({
     const duplicateCount = result.items.filter((item) => item.state === "duplicate").length;
     const newCount = result.items.filter((item) => item.state === "new").length;
     existingMatchCounts[result.provider] = duplicateCount;
+    // Count every provider using the same rule as Imports: absent from CSV and RSS.
     newSourceCount += newCount;
   });
 
