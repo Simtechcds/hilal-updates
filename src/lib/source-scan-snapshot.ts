@@ -31,6 +31,7 @@ export type SourceScanSnapshot = {
   csvItemCount: number;
   rssItemCount: number;
   enabledRssFeedCount: number;
+  catalogueWarning: string | null;
   isScanning: boolean;
   lastScanError: string | null;
 };
@@ -44,9 +45,35 @@ export const emptySourceScanSnapshot = (): SourceScanSnapshot => ({
   csvItemCount: 0,
   rssItemCount: 0,
   enabledRssFeedCount: 0,
+  catalogueWarning: null,
   isScanning: false,
   lastScanError: null,
 });
+
+/** Short constructive warning when CSV/RSS failed — New badges would otherwise go quiet. */
+export const getCatalogueLoadWarning = (
+  existingAudioResults: ExistingAudioScanResult[],
+): string | null => {
+  const failed = existingAudioResults.filter((result) => result.status === "error");
+  if (failed.length === 0) {
+    return null;
+  }
+
+  const csvFailed = failed.some((result) => result.type === "csv");
+  const rssFailed = failed.filter((result) => result.type === "rss");
+  const parts: string[] = [];
+
+  if (csvFailed) {
+    parts.push("CSV sheet");
+  }
+  if (rssFailed.length === 1) {
+    parts.push(`RSS (${rssFailed[0].label})`);
+  } else if (rssFailed.length > 1) {
+    parts.push(`${rssFailed.length} RSS feeds`);
+  }
+
+  return `${parts.join(" and ")} couldn't load — refresh Existing sources so New badges stay accurate.`;
+};
 
 const buildMatchedScanResults = (
   scanResults: SourceScanSummary[],
@@ -62,7 +89,9 @@ const buildMatchedScanResults = (
   // but identical filename), so ID-based dedup alone is not enough.
   const seenTitles = new Set<string>();
 
-  const hasExistingData = existingAudioResults.length > 0;
+  // Empty CSV/RSS results still count as "not loaded" — a scan with no catalogue
+  // rows would otherwise mark every file new.
+  const hasExistingData = matchRecords.length > 0;
 
   return scanResults.map((result) => ({
     ...result,
@@ -175,6 +204,7 @@ export const buildSourceScanSnapshot = ({
     csvItemCount,
     rssItemCount,
     enabledRssFeedCount,
+    catalogueWarning: getCatalogueLoadWarning(existingAudioResults),
     isScanning,
     lastScanError,
   };

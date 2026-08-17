@@ -14,6 +14,7 @@ import {
   getScopedLiveMasjidDates,
   getScopedMasjidSiteDates,
 } from "@/lib/source-display-filters";
+import { getCatalogueLoadWarning } from "@/lib/source-scan-snapshot";
 import {
   buildExistingAudioReference,
   getExistingAudioMatch,
@@ -67,13 +68,23 @@ export const useScanDerivedData = ({
     [queuedItemIds],
   );
 
+  // Nothing can be called "new" until the CSV/RSS catalogue is in memory —
+  // otherwise every scanned file looks unmatched and New sources fills up.
+  const canClassifyNew = existingMatchRecords.length > 0;
+  const catalogueWarning = useMemo(
+    () => getCatalogueLoadWarning(existingAudioResults),
+    [existingAudioResults],
+  );
+
   const matchedScanResults = useMemo(
     () =>
       scanResults.map((result) => ({
         ...result,
         items: result.items.map((item) => {
           const queueId = `${result.provider}:${item.id}`;
-          const matchOutcome = getExistingAudioMatch(item, existingMatchRecords);
+          const matchOutcome = canClassifyNew
+            ? getExistingAudioMatch(item, existingMatchRecords)
+            : { matched: true, reason: undefined };
           const inPipeline = queuedPipelineItemIds.has(queueId);
 
           return {
@@ -83,7 +94,7 @@ export const useScanDerivedData = ({
           };
         }),
       })),
-    [existingMatchRecords, queuedPipelineItemIds, scanResults],
+    [canClassifyNew, existingMatchRecords, queuedPipelineItemIds, scanResults],
   );
 
   const liveMasjidAvailableDates = useMemo(() => {
@@ -304,6 +315,8 @@ export const useScanDerivedData = ({
   }, [megaSectionCounts, selectedMegaSection, setSelectedMegaSection]);
 
   return {
+    catalogueLoaded: canClassifyNew,
+    catalogueWarning,
     matchedScanResults,
     displayScanResults,
     reviewScanResults,

@@ -64,7 +64,26 @@ export const useExistingAudioMonitor = ({
       setExistingAudioResults(results);
       const formattedCompletedAt = formatScanTimestamp(new Date().toISOString());
       setExistingAudioLastScanLabel(formattedCompletedAt);
-      setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
+      const failed = results.filter((result) => result.status === "error");
+      if (failed.length > 0) {
+        const labels = failed.map((result) =>
+          result.type === "csv" ? "CSV sheet" : result.label,
+        );
+        const summary =
+          labels.length === 1
+            ? `${labels[0]} couldn't load`
+            : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)} couldn't load`;
+        setExistingAudioScanNotice(
+          `${summary}. Retry so New badges stay accurate. Checked at ${formattedCompletedAt}.`,
+        );
+        if (showToast) {
+          toast.error("Catalogue source failed", {
+            description: "Refresh Existing sources before trusting New badges.",
+          });
+        }
+      } else {
+        setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
+      }
       persistExistingAudioScanCache({ results, feeds: existingAudioFeeds });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to scan existing audio sources.";

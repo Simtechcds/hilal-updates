@@ -74,8 +74,8 @@ export const scanExistingAudioSources = async ({
           label: "CSV Source",
           type: "csv",
           url: existingAudioCsvUrl,
-          status: "configured",
-          message: `CSV source is configured, but the browser could not fetch it directly (${message}).`,
+          status: "error",
+          message: `CSV sheet could not be loaded (${message}). New badges may hide real new files until this succeeds.`,
           items: [],
         });
       }
@@ -131,8 +131,8 @@ export const scanExistingAudioSources = async ({
           label: feed.category,
           type: "rss" as const,
           url: feed.url,
-          status: "configured" as const,
-          message: `Feed is configured for the last ${lookbackCount} entries, but the browser could not fetch it directly (${message}).`,
+          status: "error" as const,
+          message: `RSS feed could not be loaded (${message}). New badges may hide real new files until this succeeds.`,
           items: [],
         };
       }

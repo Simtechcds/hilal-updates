@@ -103,6 +103,8 @@ export function useSourceMonitor({
     scanError: configuredScan.scanError,
     newSourceFilter: filters.newSourceFilter,
     setNewSourceFilter: filters.setNewSourceFilter,
+    catalogueLoaded: derivedData.catalogueLoaded,
+    catalogueWarning: derivedData.catalogueWarning,
     displayScanResults: derivedData.displayScanResults,
     reviewScanResults: derivedData.reviewScanResults,
     existingCsvLatestDate: derivedData.existingCsvLatestDate,

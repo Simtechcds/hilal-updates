@@ -27,6 +27,7 @@ interface ImportTabProps {
   isScanning: boolean;
   onRunScan: () => Promise<void>;
   onImport: (items: AudioItem[]) => Promise<void>;
+  catalogueWarning?: string | null;
 }
 
 interface InboxFile {
@@ -521,7 +522,13 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
 
 // ─── Main ImportTab ────────────────────────────────────────────────────────
 
-export function ImportTab({ scanResults, isScanning, onRunScan, onImport }: ImportTabProps) {
+export function ImportTab({
+  scanResults,
+  isScanning,
+  onRunScan,
+  onImport,
+  catalogueWarning = null,
+}: ImportTabProps) {
   const [inboxFiles, setInboxFiles] = useState<InboxFile[]>([]);
   const [importing, setImporting] = useState<string | null>(null);
 
@@ -571,6 +578,13 @@ export function ImportTab({ scanResults, isScanning, onRunScan, onImport }: Impo
 
   return (
     <div className="space-y-4">
+      {catalogueWarning && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-600/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{catalogueWarning}</span>
+        </div>
+      )}
+
       {/* Row 1: Local / URL  +  Inbox */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <LocalPanel onAddToInbox={handleAddToInbox} />

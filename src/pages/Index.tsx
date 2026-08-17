@@ -741,6 +741,7 @@ const Index = () => {
                     isScanning={configuredScan.isScanning}
                     onRunScan={configuredScan.runScan}
                     onImport={handleSendToReviewFromSources}
+                    catalogueWarning={scanSnapshot.catalogueWarning}
                   />
                 </Suspense>
               </ErrorBoundary>
