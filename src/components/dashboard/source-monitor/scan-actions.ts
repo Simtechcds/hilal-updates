@@ -4,6 +4,8 @@ import type { MegaFolderLink } from "@/lib/mega-folder-links";
 import type { ExistingAudioFeed, ExistingAudioScanResult } from "./types";
 import { formatScanTimestamp, isValidHttpUrl } from "./utils";
 import { getCsvPreviewItems, getRssPreviewItems } from "./utils-feed-preview";
+import { mergeRssScanResults } from "@/lib/rss-catalogue";
+import { readCachedExistingAudioResults } from "@/lib/source-scan-cache";
 
 export const runConfiguredSourceScan = async ({
   megaFolderLinks,
@@ -27,12 +29,14 @@ export const scanExistingAudioSources = async ({
   existingAudioCsvEnabled,
   existingAudioCsvUrl,
   existingAudioFeeds,
-  lookbackCount,
+  lookbackCount: _lookbackCount,
+  previousResults = readCachedExistingAudioResults(),
 }: {
   existingAudioCsvEnabled: boolean;
   existingAudioCsvUrl: string;
   existingAudioFeeds: ExistingAudioFeed[];
   lookbackCount: number;
+  previousResults?: ExistingAudioScanResult[];
 }): Promise<ExistingAudioScanResult[]> => {
   const results: ExistingAudioScanResult[] = [];
 
@@ -107,7 +111,8 @@ export const scanExistingAudioSources = async ({
         }
 
         const rssContent = await response.text();
-        const items = getRssPreviewItems(rssContent, lookbackCount).map((item) => ({
+        // Matching uses the full feed, not the UI lookback. Lookback only previews Existing sources.
+        const items = getRssPreviewItems(rssContent).map((item) => ({
           ...item,
           category: feed.category,
         }));
@@ -120,8 +125,8 @@ export const scanExistingAudioSources = async ({
           status: items.length > 0 ? ("success" as const) : ("configured" as const),
           message:
             items.length > 0
-              ? `Loaded ${items.length} feed item${items.length === 1 ? "" : "s"} from the latest ${lookbackCount} entries.`
-              : `Feed is configured, but no RSS items were parsed from the latest ${lookbackCount} entries.`,
+              ? `Loaded ${items.length} RSS episode${items.length === 1 ? "" : "s"} into the catalogue.`
+              : `Feed is configured, but no RSS items were parsed.`,
           items,
         };
       } catch (error) {
@@ -140,5 +145,5 @@ export const scanExistingAudioSources = async ({
   );
   results.push(...rssResults);
 
-  return results;
+  return mergeRssScanResults(previousResults, results);
 };

@@ -75,7 +75,7 @@ export const getCsvPreviewItems = (content: string) =>
     });
   };
 
-export const getRssPreviewItems = (content: string, lookback: number) => {
+export const getRssPreviewItems = (content: string, lookback?: number) => {
   if (typeof window === "undefined") {
     return [];
   }
@@ -87,7 +87,7 @@ export const getRssPreviewItems = (content: string, lookback: number) => {
     return [];
   }
 
-  return Array.from(xmlDocument.querySelectorAll("item"))
+  const items = Array.from(xmlDocument.querySelectorAll("item"))
     .map((node) => {
       const title = node.querySelector("title")?.textContent?.trim() ?? "";
       const pubDate = node.querySelector("pubDate")?.textContent?.trim() ?? undefined;
@@ -103,6 +103,11 @@ export const getRssPreviewItems = (content: string, lookback: number) => {
         episodeId: extractCaptivateEpisodeId(audioUrl) ?? extractCaptivateEpisodeId(enclosureUrl),
       };
     })
-    .filter(item => Boolean(item.title))
-    .slice(0, lookback);
+    .filter(item => Boolean(item.title));
+
+  if (lookback && lookback > 0) {
+    return items.slice(0, lookback);
+  }
+
+  return items;
 };

@@ -230,8 +230,10 @@ const Index = () => {
         const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
           "@/lib/source-scan-cache"
         );
-        if (readCachedExistingAudioResults().length > 0) {
-          return;
+        const { hydrateRssCatalogueFromDisk } = await import("@/lib/rss-catalogue");
+        await hydrateRssCatalogueFromDisk();
+        if (readCachedExistingAudioResults().some((result) => result.items.length > 0)) {
+          setExistingAudioEpoch((n) => n + 1);
         }
         const results = await scanExistingAudioSources({
           existingAudioCsvEnabled: true,

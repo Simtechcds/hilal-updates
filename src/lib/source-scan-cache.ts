@@ -3,7 +3,7 @@ import type {
   ExistingAudioFeed,
   ExistingAudioScanResult,
 } from "@/components/dashboard/source-monitor/types";
-import { DEFAULT_RSS_FEEDS } from "@/components/dashboard/source-monitor/constants";
+import { DEFAULT_RSS_FEEDS, EXISTING_AUDIO_FEEDS_VERSION } from "@/components/dashboard/source-monitor/constants";
 import { safeStorage } from "@/lib/safe-storage";
 import { apiFetch, readApiJson } from "@/lib/api-client";
 
@@ -12,6 +12,7 @@ const SCAN_META_KEY = "ihilal.source-scan.meta";
 const NEW_ITEMS_KEY = "ihilal.source-scan.new-items";
 const EXISTING_AUDIO_RESULTS_KEY = "ihilal.existing-audio.results";
 const EXISTING_AUDIO_FEEDS_KEY = "ihilal.existing-audio.feeds";
+const EXISTING_AUDIO_FEEDS_VERSION_KEY = "ihilal.existing-audio.feeds-version";
 
 type CachedSourceScanMeta = {
   lastScanLabel: string | null;
@@ -222,12 +223,22 @@ export const readCachedExistingAudioResults = (): ExistingAudioScanResult[] => {
 
 export const readCachedExistingAudioFeeds = (): ExistingAudioFeed[] => {
   const parsed = safeStorage.getJSON<unknown>(EXISTING_AUDIO_FEEDS_KEY, []);
-  if (!Array.isArray(parsed)) {
-    return DEFAULT_RSS_FEEDS;
-  }
+  const storedVersion = Number(safeStorage.get(EXISTING_AUDIO_FEEDS_VERSION_KEY) ?? 0);
+  const stored = Array.isArray(parsed) ? parsed.filter(isExistingAudioFeed) : [];
 
-  const feeds = parsed.filter(isExistingAudioFeed);
-  return feeds.length > 0 ? feeds : DEFAULT_RSS_FEEDS;
+  const storedById = new Map(stored.map((feed) => [feed.id, feed]));
+  const mergedDefaults = DEFAULT_RSS_FEEDS.map((feed) => {
+    const existing = storedById.get(feed.id);
+    if (!existing) {
+      return feed;
+    }
+    if (storedVersion < EXISTING_AUDIO_FEEDS_VERSION) {
+      return { ...existing, enabled: feed.enabled, url: feed.url, category: feed.category };
+    }
+    return existing;
+  });
+  const extras = stored.filter((feed) => !DEFAULT_RSS_FEEDS.some((def) => def.id === feed.id));
+  return [...mergedDefaults, ...extras];
 };
 
 export const persistExistingAudioScanCache = ({
@@ -239,4 +250,8 @@ export const persistExistingAudioScanCache = ({
 }) => {
   safeStorage.setJSON(EXISTING_AUDIO_RESULTS_KEY, results);
   safeStorage.setJSON(EXISTING_AUDIO_FEEDS_KEY, feeds);
+  safeStorage.set(EXISTING_AUDIO_FEEDS_VERSION_KEY, String(EXISTING_AUDIO_FEEDS_VERSION));
+  void import("@/lib/rss-catalogue").then(({ persistRssCatalogueToDisk }) => {
+    persistRssCatalogueToDisk(results);
+  });
 };

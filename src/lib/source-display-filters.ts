@@ -21,6 +21,23 @@ export type SourceDisplayFilterPrefs = {
   mixlrLookback: string;
 };
 
+const takeNewestPerMegaSection = (items: SourceScanItem[], lookback: number) => {
+  const takenPerSection = new Map<string, number>();
+  const taken: SourceScanItem[] = [];
+
+  for (const item of items) {
+    const section = getMegaSection(item);
+    const count = takenPerSection.get(section) ?? 0;
+    if (count >= lookback) {
+      continue;
+    }
+    taken.push(item);
+    takenPerSection.set(section, count + 1);
+  }
+
+  return taken;
+};
+
 const distinctRecordedDates = (items: SourceScanItem[], getDate: (item: SourceScanItem) => string | undefined) =>
   Array.from(
     new Set(items.map((item) => getDate(item)).filter((value): value is string => Boolean(value))),
@@ -90,12 +107,24 @@ export const applySourceDisplayFilter = (
   }
 
   if (result.provider === "mega-drive") {
+    const lookback = Math.max(1, Number(prefs.megaLookback) || 5);
     const sectionFiltered =
       prefs.selectedMegaSection === "all"
         ? result.items
-        : result.items.filter((item) => getMegaSection(item) === prefs.selectedMegaSection);
+        : result.items.filter((item) => {
+            const section = getMegaSection(item);
+            if (section === prefs.selectedMegaSection) return true;
+            if (prefs.selectedMegaSection === "Shubguzari") {
+              return ["After Asr", "After Maghrib", "Hayatus Sahaba", "Saturday Morning"].includes(section);
+            }
+            return false;
+          });
     const sortedItems = sortItemsByRecordedDateDesc(sectionFiltered, getSourceScanItemDateToken);
-    const items = sortedItems.slice(0, Number(prefs.megaLookback));
+    // "All" must keep recent Morning *and* Shubguzari, not only the newest files globally.
+    const items =
+      prefs.selectedMegaSection === "all"
+        ? takeNewestPerMegaSection(sortedItems, lookback)
+        : sortedItems.slice(0, lookback);
     const sectionLabel = prefs.selectedMegaSection === "all" ? "All sections" : prefs.selectedMegaSection;
 
     return {

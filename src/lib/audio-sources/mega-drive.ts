@@ -133,7 +133,7 @@ const scanMegaAuthenticated = async ({
     if (!isBrowserRuntime) {
       const { scanMegaAccountFolders } = await import(/* @vite-ignore */ MEGA_SCAN_WORKER_MODULE);
       const authResult = (await scanMegaAccountFolders({
-        limit: limit * activeFolderLinks.length,
+        limit,
       })) as SourceScanSummary | null;
       if (authResult && authResult.items.length > 0) {
         return createSourceScanSummary(authResult);
@@ -142,7 +142,7 @@ const scanMegaAuthenticated = async ({
     }
 
     const response = await apiFetch(
-      `/api/scan-mega-all?limit=${limit * activeFolderLinks.length}`,
+      `/api/scan-mega-all?limit=${limit}`,
     );
     if (!response.ok) {
       return null;

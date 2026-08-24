@@ -163,7 +163,14 @@ export const useScanDerivedData = ({
   }, [matchedScanResults]);
 
   const displayScanResults = useMemo(() => {
-    const filtered = applySourceDisplayFilters(matchedScanResults, {
+    // Lookback is "newest unmatched files", not "newest files then hide matches".
+    // Otherwise published Jalsa/Special dumps crowd Morning and Shubguzari out of New sources.
+    const unmatchedOnly = matchedScanResults.map((result) => ({
+      ...result,
+      items: result.items.filter((item) => item.state === "new"),
+    }));
+
+    return applySourceDisplayFilters(unmatchedOnly, {
       selectedMasjidSiteSection,
       masjidSiteLookbackDays,
       selectedMasjidSiteDate,
@@ -172,15 +179,7 @@ export const useScanDerivedData = ({
       selectedMegaSection,
       megaLookback,
       mixlrLookback,
-    });
-
-    // New sources tab: only truly new items — hide Exists / already-in-review.
-    return filtered
-      .map((result) => ({
-        ...result,
-        items: result.items.filter((item) => item.state === "new"),
-      }))
-      .filter((result) => result.items.length > 0);
+    }).filter((result) => result.items.length > 0);
   }, [
     liveMasjidLookbackDays,
     matchedScanResults,

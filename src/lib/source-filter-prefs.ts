@@ -11,7 +11,7 @@ export const DEFAULT_SOURCE_FILTER_PREFS: SourceDisplayFilterPrefs = {
   liveMasjidLookbackDays: "7",
   selectedLiveMasjidDate: "all",
   selectedMegaSection: "all",
-  megaLookback: "5",
+  megaLookback: "10",
   mixlrLookback: "5",
 };
 

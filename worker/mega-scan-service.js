@@ -42,6 +42,11 @@ const parseRecordedDateFromTitle = (title) => {
     }
   }
 
+  const isoMatch = title.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    return isoMatch[0];
+  }
+
   return undefined;
 };
 
@@ -99,7 +104,15 @@ const collectAudioFiles = (node, folderNames = []) => {
 
 const inferMegaSection = ({ folderNames, title }) => {
   const value = [...folderNames, title].join(" ").toLowerCase();
-  // Shubguzari sub-programmes first — Captivate routes by these, not the parent folder.
+  // Programme folder first — New Sources filters by Morning / Jumuah / Shubguzari,
+  // not Captivate sub-routes (After Asr, Saturday Morning, …).
+  const programme = String(folderNames[0] ?? "").toLowerCase();
+  if (programme.includes("morning") && !/shubg/.test(programme)) return "Morning";
+  if (/jumu|jumuah|jummuah/.test(programme)) return "Jumuah";
+  if (/shubg/.test(programme)) return "Shubguzari";
+  if (programme.includes("special")) return "Special";
+  if (programme.includes("jalsa") || programme.includes("hifz")) return "Jalsa";
+
   if (/after\s*as[ar]r?/.test(value)) return "After Asr";
   if (/after\s*maghrib/.test(value)) return "After Maghrib";
   if (/haya+tus/.test(value)) return "Hayatus Sahaba";
@@ -122,6 +135,16 @@ const inferMegaSection = ({ folderNames, title }) => {
 const ensureChildren = async (node) => {
   if (node?.children?.length > 0) return node;
   try { await node?.loadAttributes(); } catch { /* ignore */ }
+  return node;
+};
+
+/** MEGA account folders lazy-load children. Recurse so dated subfolders are included. */
+const loadFolderTree = async (node) => {
+  await ensureChildren(node);
+  const nestedFolders = (node?.children ?? []).filter(
+    (child) => child && (child.directory || child.t === 1),
+  );
+  await Promise.all(nestedFolders.map(loadFolderTree));
   return node;
 };
 
@@ -246,12 +269,36 @@ export const scanMegaAccountFolders = async ({ year = new Date().getFullYear(), 
     (c) => c && (c.directory || c.t === 1),
   );
 
-  console.log(`[MEGA] Authenticated scan: found ${programmeFolders.length} programme folder(s) in ${year}.`);
+  console.log(`[MEGA] Authenticated scan: found ${programmeFolders.length} folder(s) in ${year}.`);
 
-  await Promise.all(programmeFolders.map(ensureChildren));
+  await Promise.all(programmeFolders.map(loadFolderTree));
 
-  const allFiles = programmeFolders.flatMap((folder) => collectAudioFiles(folder));
-  const items = await buildItems(allFiles, limit);
+  const programmeNamePattern = /morning|jumu|shubg|special|jalsa|hifz/i;
+  const namedProgrammeFolders = programmeFolders.filter((folder) =>
+    programmeNamePattern.test(folder.name ?? ""),
+  );
+  const foldersToScan =
+    namedProgrammeFolders.length > 0
+      ? namedProgrammeFolders
+      : programmeFolders.flatMap((folder) =>
+          (folder.children ?? []).filter(
+            (child) =>
+              child &&
+              (child.directory || child.t === 1) &&
+              programmeNamePattern.test(child.name ?? ""),
+          ),
+        );
+
+  const scanFolders = foldersToScan.length > 0 ? foldersToScan : programmeFolders;
+  console.log(`[MEGA] Scanning ${scanFolders.length} programme folder(s): ${scanFolders.map((f) => f.name).join(", ")}`);
+
+  const perFolderLimit = Math.max(20, Number(limit) || 100);
+  const folderItems = await Promise.all(
+    scanFolders.map((folder) =>
+      buildItems(collectAudioFiles(folder), perFolderLimit),
+    ),
+  );
+  const items = folderItems.flat();
 
   return {
     sourceName: "Mega Drive",
@@ -262,7 +309,7 @@ export const scanMegaAccountFolders = async ({ year = new Date().getFullYear(), 
     status: items.length > 0 ? "success" : "empty",
     message:
       items.length > 0
-        ? `Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} from ${programmeFolders.length} MEGA folder${programmeFolders.length === 1 ? "" : "s"} (authenticated).`
+        ? `Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} from ${scanFolders.length} MEGA folder${scanFolders.length === 1 ? "" : "s"} (authenticated).`
         : "No audio files found in MEGA account folders.",
     items,
   };
@@ -290,6 +337,7 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
     };
   }
 
+  await loadFolderTree(folder);
   const files = collectAudioFiles(folder);
   const items = await buildItems(files, limit, { shareUrl });
 

@@ -24,6 +24,7 @@ dist-ssr
 data/temp
 data/auto-scan-state.json
 data/source-scan-cache.json
+data/rss-catalogue.json
 
 # Google service account key (secret)
 config/google-service-account.json

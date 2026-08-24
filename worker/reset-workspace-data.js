@@ -4,6 +4,7 @@ import { resolveFromRoot } from "./captivate/shared.js";
 
 const PUBLISH_DATA_DIRS = ["data/publish-jobs", "data/publish-results"];
 const SCAN_CACHE_FILE = "data/source-scan-cache.json";
+const RSS_CATALOGUE_FILE = "data/rss-catalogue.json";
 
 const shouldKeepPublishFile = (fileName) => fileName.startsWith("example-");
 
@@ -14,6 +15,14 @@ export async function resetWorkspaceDataFiles() {
   try {
     await fs.unlink(scanCachePath);
     removed.push(SCAN_CACHE_FILE);
+  } catch {
+    // missing is fine
+  }
+
+  const rssCataloguePath = resolveFromRoot(RSS_CATALOGUE_FILE);
+  try {
+    await fs.unlink(rssCataloguePath);
+    removed.push(RSS_CATALOGUE_FILE);
   } catch {
     // missing is fine
   }

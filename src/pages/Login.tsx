@@ -124,10 +124,8 @@ export default function Login() {
         const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
           "@/lib/source-scan-cache"
         );
-        // Warm cache already covers matching — skip a second Google CSV/RSS fetch.
-        if (readCachedExistingAudioResults().length > 0) {
-          return;
-        }
+        const { hydrateRssCatalogueFromDisk } = await import("@/lib/rss-catalogue");
+        await hydrateRssCatalogueFromDisk();
         const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
         const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import(
           "@/components/dashboard/source-monitor/constants"
