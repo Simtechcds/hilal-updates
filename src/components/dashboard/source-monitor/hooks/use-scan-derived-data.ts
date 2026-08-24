@@ -141,11 +141,15 @@ export const useScanDerivedData = ({
   const megaSectionCounts = useMemo(() => {
     const megaResult = matchedScanResults.find((result) => result.provider === "mega-drive");
     const counts = new Map<string, number>();
+    const rollupSection = (section: string) =>
+      ["After Asr", "After Maghrib", "Hayatus Sahaba", "Saturday Morning"].includes(section)
+        ? "Shubguzari"
+        : section;
 
     megaResult?.items
       .filter((item) => item.state === "new")
       .forEach((item) => {
-        const section = getMegaSection(item);
+        const section = rollupSection(getMegaSection(item));
         counts.set(section, (counts.get(section) ?? 0) + 1);
       });
 

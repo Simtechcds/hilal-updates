@@ -11,6 +11,7 @@ import { loadArtworkBuffer } from "./load-artwork-buffer.js";
 import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
 import { readPreparedAudio, getPreparedAudioPath, savePreparedAudio } from "./prepared-audio-store.js";
 import { AUDIO_OUTPUT_BITRATE_KBPS } from "./audio-output-config.js";
+import { buildOutputAudioFileName } from "./output-audio-filename.js";
 
 const sanitizeSlug = (value) =>
   String(value ?? "audio")
@@ -331,8 +332,8 @@ const executeSinglePublish = async ({
         // Save tagged audio to temp file
         const tempDir = resolveFromRoot("data", "temp");
         await fs.mkdir(tempDir, { recursive: true });
-        const sanitizedTitle = sanitizeSlug(metadata.title);
-        const tempFilePath = path.join(tempDir, `${sanitizedTitle}.mp3`);
+        const outputFileName = buildOutputAudioFileName(metadata.title);
+        const tempFilePath = path.join(tempDir, outputFileName);
         await fs.writeFile(tempFilePath, taggedAudioBuffer);
 
         try {
@@ -341,7 +342,7 @@ const executeSinglePublish = async ({
             audioFilePath: tempFilePath,
             accessToken: accessToken,
             targetFolder: targetFolder,
-            fileName: `${sanitizedTitle}.mp3`,
+            fileName: outputFileName,
           });
 
           // Add bitrate info to upload result

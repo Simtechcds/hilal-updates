@@ -52,8 +52,6 @@ export const NewSourceResultSection = ({
     selectedMegaSection,
     setSelectedMegaSection,
     megaSectionCounts,
-    megaLookback,
-    setMegaLookback,
     megaFolderLinks,
     editingMegaLinks,
     setEditingMegaLinks,
@@ -231,9 +229,9 @@ export const NewSourceResultSection = ({
                 ))}
             </div>
           </div>
-          <div className="flex justify-center mt-2">
-            <LookbackControl value={megaLookback} onValueChange={setMegaLookback} />
-          </div>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Every MEGA file not already on RSS or CSV is listed here (including Shubguzari).
+          </p>
         </div>
       )}
 

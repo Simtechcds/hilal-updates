@@ -5,6 +5,7 @@ import type { PublishRecord } from "@/lib/publish-history";
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { formatPublishDate, formatPublishTime } from "@/lib/format-utils";
+import { buildOutputAudioFileName } from "@/lib/audio-utils";
 
 type PublishedContentProps = {
   items: PublishRecord[];
@@ -31,7 +32,7 @@ const JobRow = ({ item, onDeletePublished, onRetryPublish, retryingItem, forceEx
     if (!item.audioUrl) return;
     const link = document.createElement("a");
     link.href = item.audioUrl;
-    link.download = `${item.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, "");
+    link.download = buildOutputAudioFileName(item.title || "audio");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -351,7 +352,7 @@ export const PublishedContent = ({ items, retryingItemId, onRetryPublish, onDele
                       if (!event.audioUrl) return;
                       const a = document.createElement("a");
                       a.href = event.audioUrl;
-                      a.download = `${event.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, "");
+                      a.download = buildOutputAudioFileName(event.title || "audio");
                       document.body.appendChild(a);
                       a.click();
                       document.body.removeChild(a);

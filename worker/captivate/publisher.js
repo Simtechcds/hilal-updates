@@ -5,6 +5,7 @@ import path from "node:path";
 import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js";
 import { fetchRemoteAudioBuffer } from "../fetch-remote-audio.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue, CAPTIVATE_API_BASE_URL } from "./shared.js";
+import { buildOutputAudioFileName } from "../output-audio-filename.js";
 
 /**
  * Build a multipart/form-data body as a Buffer without using the native
@@ -280,8 +281,9 @@ const getCaptivateShows = async ({ credentials, token }) => {
   return Array.isArray(data?.shows) ? data.shows : [];
 };
 
-const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
+const uploadCaptivateMedia = async ({ token, showId, filePath, fileName }) => {
   const audioBuffer = await readFile(filePath);
+  const uploadFileName = fileName || path.basename(filePath);
 
   const mediaId = await withRetry(
     async () => {
@@ -289,7 +291,7 @@ const uploadCaptivateMedia = async ({ token, showId, filePath }) => {
         {
           name: "file",
           value: audioBuffer,
-          filename: path.basename(filePath),
+          filename: uploadFileName,
           contentType: "audio/mpeg",
         },
       ]);
@@ -362,12 +364,15 @@ const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
 
   const showId = resolveShowId({ route, shows, showIdMap });
   const { filePath, cleanup } = await resolveEpisodeAudioFile(job);
+  const uploadFileName = buildOutputAudioFileName(payload.metadata.title);
 
   try {
+    console.log(`[Captivate] Uploading media as "${uploadFileName}" (not source basename "${path.basename(filePath)}")`);
     const mediaId = await uploadCaptivateMedia({
       token,
       showId,
       filePath,
+      fileName: uploadFileName,
     });
     const data = await createCaptivateEpisode({ token, payload, showId, mediaId, job });
 

@@ -20,7 +20,7 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { shouldShowShubguzariSaturdayToggle } from "@/lib/audio-utils";
+import { buildOutputAudioFileName, shouldShowShubguzariSaturdayToggle } from "@/lib/audio-utils";
 import { DEFAULT_OUTPUT_BITRATE } from "@/lib/queue-workflow";
 import { getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -445,12 +445,12 @@ export const ReviewCard = memo(function ReviewCard({
     };
 
     if (preparedBlob) {
-      triggerDownload(preparedBlob, `${draft.title || "audio"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+      triggerDownload(preparedBlob, buildOutputAudioFileName(draft.title || "audio"));
     }
 
     if (preparedKhataniBlob && khataniDraft) {
       setTimeout(() => {
-        triggerDownload(preparedKhataniBlob, `${khataniDraft.title || "khatani"}.mp3`.replace(/[^a-z0-9\s\-_]/gi, ""));
+        triggerDownload(preparedKhataniBlob, buildOutputAudioFileName(khataniDraft.title || "khatani"));
       }, preparedBlob ? 500 : 0);
     }
 

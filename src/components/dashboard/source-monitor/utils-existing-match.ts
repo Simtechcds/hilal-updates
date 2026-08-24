@@ -22,7 +22,7 @@ import {
 const CATEGORY_HINT_PATTERN =
   /\b(morning|jumuah|jummah|jummuah|special|shub\s*guz[a-z]*|shubguzari|shubguzri|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|after\s*as[ar]r?|after\s*maghrib|haya+tus)\b/i;
 
-/** Parent MEGA folders and their Captivate/CSV programme children. */
+/** Parent MEGA Shubguzari folder and Captivate/CSV programme children — not Morning. */
 const SHUBGUZARI_FAMILY = new Set([
   "shubguzari",
   "shubguzri",
@@ -30,7 +30,6 @@ const SHUBGUZARI_FAMILY = new Set([
   "after maghrib",
   "hayatus sahaba",
   "saturday morning",
-  "morning",
 ]);
 
 const extractCategoryHint = (...values: Array<string | undefined>) => {
@@ -46,8 +45,16 @@ const extractCategoryHint = (...values: Array<string | undefined>) => {
 
 const categoriesCompatible = (left?: string, right?: string) => {
   if (!left || !right) return false;
-  if (left === right || left.includes(right) || right.includes(left)) return true;
+  if (left === right) return true;
+  // Prefix only ("shubguzari after asr" ↔ "shubguzari"). Never "saturday morning" ↔ "morning".
+  if (left.startsWith(`${right} `) || right.startsWith(`${left} `)) return true;
   return SHUBGUZARI_FAMILY.has(left) && SHUBGUZARI_FAMILY.has(right);
+};
+
+/** Same-day duration/size is not enough if programmes clearly differ (Morning vs Shubguzari). */
+const categoriesAllowSameDayFingerprint = (left?: string, right?: string) => {
+  if (!left || !right) return true;
+  return categoriesCompatible(left, right);
 };
 
 const isOpaqueMegaTitle = (item: SourceScanItem) =>
@@ -314,7 +321,8 @@ export const getExistingAudioMatch = (
     const durationMatch = existingMatchRecords.find(
       (record) =>
         record.dateToken === sourceDateToken &&
-        durationsCloseEnough(sourceDurationSec, record.durationSeconds),
+        durationsCloseEnough(sourceDurationSec, record.durationSeconds) &&
+        categoriesAllowSameDayFingerprint(sourceCategoryToken, record.categoryToken),
     );
     if (durationMatch) {
       return { matched: true, reason: "date-duration" };
@@ -325,7 +333,9 @@ export const getExistingAudioMatch = (
   if (sourceDateToken && sourceSizeMb !== undefined) {
     const sizeMatch = existingMatchRecords.find(
       (record) =>
-        record.dateToken === sourceDateToken && sizesCloseEnough(sourceSizeMb, record.sizeMb),
+        record.dateToken === sourceDateToken &&
+        sizesCloseEnough(sourceSizeMb, record.sizeMb) &&
+        categoriesAllowSameDayFingerprint(sourceCategoryToken, record.categoryToken),
     );
     if (sizeMatch) {
       return { matched: true, reason: "date-size" };
@@ -417,7 +427,10 @@ export const getExistingAudioMatch = (
         sourceDateToken === existingRecord.dateToken,
     );
 
-    if (hasDateSpeakerMatch) {
+    if (
+      hasDateSpeakerMatch &&
+      categoriesAllowSameDayFingerprint(sourceCategoryToken, existingRecord.categoryToken)
+    ) {
       return { matched: true, reason: "date-speaker" };
     }
 

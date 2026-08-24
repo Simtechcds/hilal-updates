@@ -21,23 +21,6 @@ export type SourceDisplayFilterPrefs = {
   mixlrLookback: string;
 };
 
-const takeNewestPerMegaSection = (items: SourceScanItem[], lookback: number) => {
-  const takenPerSection = new Map<string, number>();
-  const taken: SourceScanItem[] = [];
-
-  for (const item of items) {
-    const section = getMegaSection(item);
-    const count = takenPerSection.get(section) ?? 0;
-    if (count >= lookback) {
-      continue;
-    }
-    taken.push(item);
-    takenPerSection.set(section, count + 1);
-  }
-
-  return taken;
-};
-
 const distinctRecordedDates = (items: SourceScanItem[], getDate: (item: SourceScanItem) => string | undefined) =>
   Array.from(
     new Set(items.map((item) => getDate(item)).filter((value): value is string => Boolean(value))),
@@ -107,7 +90,6 @@ export const applySourceDisplayFilter = (
   }
 
   if (result.provider === "mega-drive") {
-    const lookback = Math.max(1, Number(prefs.megaLookback) || 5);
     const sectionFiltered =
       prefs.selectedMegaSection === "all"
         ? result.items
@@ -120,11 +102,9 @@ export const applySourceDisplayFilter = (
             return false;
           });
     const sortedItems = sortItemsByRecordedDateDesc(sectionFiltered, getSourceScanItemDateToken);
-    // "All" must keep recent Morning *and* Shubguzari, not only the newest files globally.
-    const items =
-      prefs.selectedMegaSection === "all"
-        ? takeNewestPerMegaSection(sortedItems, lookback)
-        : sortedItems.slice(0, lookback);
+    // New Sources must list every unmatched MEGA file (Shubguzari included).
+    // Lookback is for Import's last-10 preview, not for hiding files that are not on RSS.
+    const items = sortedItems;
     const sectionLabel = prefs.selectedMegaSection === "all" ? "All sections" : prefs.selectedMegaSection;
 
     return {
@@ -132,8 +112,8 @@ export const applySourceDisplayFilter = (
       items,
       message:
         items.length > 0
-          ? `${sectionLabel} — ${items.length} item${items.length === 1 ? "" : "s"} (last ${prefs.megaLookback})`
-          : `No items found for ${sectionLabel} in the last ${prefs.megaLookback} entries.`,
+          ? `${sectionLabel} — ${items.length} file${items.length === 1 ? "" : "s"} not on RSS/CSV`
+          : `No ${sectionLabel} files missing from RSS/CSV.`,
     };
   }
 
@@ -208,7 +188,7 @@ export const getSourceDisplayContext = (
 
   if (provider === "mega-drive") {
     const sectionLabel = prefs.selectedMegaSection === "all" ? "All sections" : prefs.selectedMegaSection;
-    return `${sectionLabel} · Last ${prefs.megaLookback} entries`;
+    return `${sectionLabel} · not on RSS/CSV`;
   }
 
   if (provider === "mixlr") {

@@ -3,6 +3,9 @@
  */
 
 import { extractSpeakerXtract, normalizeSpeakerName } from "@/lib/speaker-xtract";
+import { buildOutputAudioFileName as buildOutputAudioFileNameFromWorker } from "../../worker/output-audio-filename.js";
+
+export const buildOutputAudioFileName = buildOutputAudioFileNameFromWorker;
 
 /**
  * Speaker title prefixes — the speaker name always starts with one of these.
