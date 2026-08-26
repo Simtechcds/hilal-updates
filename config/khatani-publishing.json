@@ -57,8 +57,8 @@
       "label": "Special",
       "feedUrl": "https://feeds.captivate.fm/khatani-special/",
       "match": {
-        "album": ["Special"],
-        "category": ["Special"]
+        "album": ["Special", "Special Program", "Special Programs"],
+        "category": ["Special", "Special Program", "Special Programs"]
       },
       "artwork": "/audio/khatani_webp/04katSpecial.webp"
     },

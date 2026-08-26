@@ -3,7 +3,12 @@ import {
   type PendingMetadataDraft,
 } from "@/components/dashboard/PendingMetadataDialog";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { detectAudioBitrate, formatEpisodeTitle, parseAudioTitle } from "@/lib/audio-utils";
+import {
+  detectAudioBitrate,
+  formatEpisodeTitle,
+  normalizeProgrammeCategory,
+  parseAudioTitle,
+} from "@/lib/audio-utils";
 import { buildSpeakerRegistry, extractSpeakerXtract, resolveCanonicalSpeaker } from "@/lib/speaker-xtract";
 import type { AudioItem } from "@/types/dashboard";
 
@@ -58,18 +63,21 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
   ];
   const combinedText = `${item.source || ""} ${item.title || ""}`.toLowerCase();
   let sourceCategory = validCategories.find((c) => combinedText.includes(c.toLowerCase()));
-  if (!sourceCategory && (/shub\s*guz.*fajr/i.test(combinedText) || /after\s*fajr/i.test(combinedText))) {
+  if (!sourceCategory && /special\s*programs?/.test(combinedText)) {
+    sourceCategory = "Special";
+  } else if (!sourceCategory && (/shub\s*guz.*fajr/i.test(combinedText) || /after\s*fajr/i.test(combinedText))) {
     sourceCategory = "Saturday Morning";
   } else if (!sourceCategory && /shub\s*guz/i.test(combinedText)) {
     sourceCategory = "Shubguzari";
   }
   // Prefer a real programme category over Miscellaneous from date-only filenames.
   // Sub-programmes (After Asr, etc.) from the title beat a generic MEGA "Shubguzari" section.
-  const category =
+  const rawCategory =
     (parsedCategory && parsedCategory !== "Miscellaneous" ? parsedCategory : undefined) ||
     sourceCategory ||
     parsedCategory ||
     "";
+  const category = normalizeProgrammeCategory(rawCategory) || rawCategory;
 
   return {
     title: formatEpisodeTitle(cleanTitle || item.title, { speaker, category }),
@@ -86,11 +94,24 @@ export const buildMetadataFromAudioItem = (item: AudioItem): PendingMetadataDraf
 export const isMetadataComplete = (metadata: PendingMetadataDraft) =>
   getMissingRequiredMetadataFields(metadata).length === 0;
 
-export const reviewMetadataFromDraft = (metadata: PendingMetadataDraft): PendingMetadataDraft => ({
-  ...metadata,
-  album: metadata.album || metadata.category,
-  thumbnail: metadata.thumbnail || getCategoryThumbnail(metadata.category || metadata.album),
-});
+export const reviewMetadataFromDraft = (metadata: PendingMetadataDraft): PendingMetadataDraft => {
+  const category =
+    normalizeProgrammeCategory(metadata.category || metadata.album) ||
+    metadata.category ||
+    metadata.album ||
+    "";
+  const album =
+    normalizeProgrammeCategory(metadata.album || metadata.category) ||
+    metadata.album ||
+    category;
+
+  return {
+    ...metadata,
+    category,
+    album,
+    thumbnail: metadata.thumbnail || getCategoryThumbnail(category || album),
+  };
+};
 
 export const buildReviewQueueItem = (
   item: AudioItem,

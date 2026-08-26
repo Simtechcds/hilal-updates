@@ -20,7 +20,7 @@ import {
 } from "./PendingMetadataDialog";
 import { toast } from "@/components/ui/sonner";
 import { getCategoryThumbnail } from "@/lib/constants";
-import { buildOutputAudioFileName, shouldShowShubguzariSaturdayToggle } from "@/lib/audio-utils";
+import { buildOutputAudioFileName, shouldShowShubguzariSaturdayToggle, normalizeProgrammeCategory } from "@/lib/audio-utils";
 import { DEFAULT_OUTPUT_BITRATE } from "@/lib/queue-workflow";
 import { getProxiedAudioUrl } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -164,9 +164,14 @@ const resolveKhataniMatch = (
   data: Array<{ Category: string; Albums: string }>,
   hilalCategory: string,
   hilalAlbum: string,
+  hilalTitle = "",
 ): { Category: string; Albums: string } | null => {
-  const catKey = hilalCategory.trim().toLowerCase();
-  const albKey = hilalAlbum.trim().toLowerCase();
+  const catKey = normalizeProgrammeCategory(hilalCategory).trim().toLowerCase() || hilalCategory.trim().toLowerCase();
+  const albKey = normalizeProgrammeCategory(hilalAlbum).trim().toLowerCase() || hilalAlbum.trim().toLowerCase();
+  const titleKey = hilalTitle.trim().toLowerCase();
+
+  const findByCategory = (wanted: string) =>
+    data.find((k) => String(k.Category || "").trim().toLowerCase() === wanted.toLowerCase()) ?? null;
 
   // 1. Direct match by category or album in the JSON
   const direct = data.find((k) => {
@@ -179,23 +184,30 @@ const resolveKhataniMatch = (
   // 2. Alias map — e.g. "morning" → "Fajr Advices"
   const mappedCategory = HILAL_TO_KHATANI_CATEGORY[catKey] || HILAL_TO_KHATANI_CATEGORY[albKey];
   if (mappedCategory) {
-    const aliased = data.find(
-      (k) => String(k.Category || "").trim().toLowerCase() === mappedCategory.toLowerCase(),
-    );
+    const aliased = findByCategory(mappedCategory);
     if (aliased) return aliased;
   }
 
   // 3. Partial match (e.g. "Morning Program" contains "morning")
   for (const [mapKey, khataniCat] of Object.entries(HILAL_TO_KHATANI_CATEGORY)) {
     if (catKey.includes(mapKey) || albKey.includes(mapKey)) {
-      const partial = data.find(
-        (k) => String(k.Category || "").trim().toLowerCase() === khataniCat.toLowerCase(),
-      );
+      const partial = findByCategory(khataniCat);
       if (partial) return partial;
     }
   }
 
-  // 4. Last resort fallback — Jumuah
+  // 4. Title hints — Special Program topics often lack the word "special" in mid-title
+  if (/special|eid|laylatul|milad|moulood|mawlid|isra|miraaj|miraj|muharram|ashura|independence/.test(titleKey)) {
+    const special = findByCategory("Special");
+    if (special) return special;
+  }
+
+  // 5. Last resort — prefer Special over Jumuah when album/category already say special
+  if (/special/.test(`${catKey} ${albKey}`)) {
+    return findByCategory("Special") ?? data[0] ?? null;
+  }
+
+  // 6. Fall back to first Khatani row (Jumuah) only when nothing else matched
   return data[0] ?? null;
 };
 
@@ -231,16 +243,20 @@ export const ReviewCard = memo(function ReviewCard({
   // Per-feed enable/disable — both on by default when dual-feed is active
   const [publishHilal, setPublishHilal] = useState(true);
   const [publishKhatani, setPublishKhatani] = useState(true);
-  const makeDraft = (): PendingMetadataDraft => ({
-    title,
-    speaker: artist,
-    category: category || album || "Miscellaneous",
-    album: album || category || "Miscellaneous",
-    year,
-    genre,
-    bitrate: bitrate || DEFAULT_OUTPUT_BITRATE,
-    thumbnail: thumbnail || getCategoryThumbnail(category || album || "miscellaneous"),
-  });
+  const makeDraft = (): PendingMetadataDraft => {
+    const resolvedCategory =
+      normalizeProgrammeCategory(category || album) || category || album || "Miscellaneous";
+    return {
+      title,
+      speaker: artist,
+      category: resolvedCategory,
+      album: normalizeProgrammeCategory(album || category) || album || resolvedCategory,
+      year,
+      genre,
+      bitrate: bitrate || DEFAULT_OUTPUT_BITRATE,
+      thumbnail: thumbnail || getCategoryThumbnail(resolvedCategory),
+    };
+  };
 
   const [draft, setDraft] = useState<PendingMetadataDraft>(makeDraft);
   const [savedDraft, setSavedDraft] = useState<PendingMetadataDraft>(makeDraft);
@@ -267,7 +283,7 @@ export const ReviewCard = memo(function ReviewCard({
         if (cancelled) return;
         const metaCat = String(draft.category || "").trim().toLowerCase();
         const metaAlb = String(draft.album || "").trim().toLowerCase();
-        const match = resolveKhataniMatch(data, metaCat, metaAlb);
+        const match = resolveKhataniMatch(data, metaCat, metaAlb, draftTitle);
 
         if (match) {
           const kd: PendingMetadataDraft = {
@@ -299,7 +315,7 @@ export const ReviewCard = memo(function ReviewCard({
   // Only re-run when the fields that drive the category/album lookup change,
   // not on every keystroke in an unrelated field.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isKhatani, draft.category, draft.album]);
+  }, [isKhatani, draft.category, draft.album, draft.title]);
 
   useEffect(() => {
     const next = makeDraft();

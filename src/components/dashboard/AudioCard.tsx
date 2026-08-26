@@ -169,7 +169,7 @@ export const AudioCard = memo(function AudioCard({
   };
 
   const QUICK_SPEAKERS = ["Moulana Zahir Karim", "Mufti Yusuf Desai", "Moulana A.S Khatani", "Moulana Ilyas Patel"];
-  const QUICK_CATEGORIES = ["After Asr", "After Maghrib", "Jumuah", "Morning", "Shubguzari"];
+  const QUICK_CATEGORIES = ["Special", "After Asr", "After Maghrib", "Jumuah", "Morning", "Shubguzari"];
 
   return (
       <div className="glass-card !p-0 overflow-hidden queue-card-contain">

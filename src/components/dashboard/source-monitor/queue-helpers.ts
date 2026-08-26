@@ -32,9 +32,6 @@ export const canQueueScanItem = (
   return item.state === "duplicate" && RERUNABLE_PROVIDERS.has(provider);
 };
 
-const CATEGORY_WORD_PATTERN =
-  /\b(morning|jumuah|jummah|jummuah|special|shubguzari|shubguzri|shubguzarie|jalsa|ramadaan|ramadan|taraweeh|nikah|fajr|eid|after\s*as[ar]r?|after\s*maghrib|haya+tus|saturday)\b/i;
-
 /**
  * Keep MEGA programme section on the queued item so metadata/thumbs resolve
  * correctly when the filename is date-only (e.g. 16-July-2026.mp3).
@@ -44,8 +41,14 @@ export const createPendingAudioItem = (result: SourceScanSummary, item: SourceSc
   const source = section ? `${result.sourceName} · ${section}` : result.sourceName;
 
   let title = item.title?.trim() || "Untitled audio";
-  if (section && !title.includes("•") && !CATEGORY_WORD_PATTERN.test(title)) {
-    title = `${section} • ${title}`;
+  // Always keep the MEGA/Masjid programme on the title so Special (and others) survive re-parse
+  // even when the filename already contains an unrelated category word (e.g. "Program").
+  if (section) {
+    const alreadyPrefixed =
+      title.includes("•") || new RegExp(`^${section}\\b`, "i").test(title);
+    if (!alreadyPrefixed) {
+      title = `${section} • ${title}`;
+    }
   }
 
   return {

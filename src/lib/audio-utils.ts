@@ -63,8 +63,16 @@ export function parseAudioTitle(raw: string): {
 
   const titleDisplayCategory = (categoryRaw: string, category: string) => {
     const raw = categoryRaw.trim();
+    // Canonical mid-title so re-parse keeps the programme (not Misc).
+    if (category === "Morning" || category === "Morning Program") {
+      return raw && /morning|discourse/i.test(raw) ? raw : "Morning Discourses";
+    }
+    if (category === "Special" || category === "Special Program") {
+      // Keep Eid / Laylatul / etc. when they still infer as Special; otherwise use Special Program.
+      if (raw && inferCategory(raw) === "Special") return raw;
+      return "Special Program";
+    }
     if (raw) return raw;
-    if (category === "Morning" || category === "Morning Program") return "Morning Discourses";
     return category !== "Miscellaneous" ? category : sectionHint || "";
   };
 
@@ -73,7 +81,6 @@ export function parseAudioTitle(raw: string): {
   // e.g. "02 August 2026 - Morning Discourses - Mufti Yusuf Desai"
   if (/\s[-–—]\s/.test(name)) {
     const parts = name.split(/\s+[-–—]\s+/).map((part) => part.trim()).filter(Boolean);
-    const cleanTitle = parts.join(" - ");
     const datePart = parts[0] ?? "";
     const year =
       datePart.match(/\b(20\d{2})\b/)?.[1] ??
@@ -93,12 +100,14 @@ export function parseAudioTitle(raw: string): {
     const speaker = extractSpeakerXtract(raw) ?? hyphenSpeaker;
     let category = resolveCategory(categoryRaw, sectionHint, name);
 
-    const weekday = getRecordingWeekday(datePart || cleanTitle);
+    const weekday = getRecordingWeekday(datePart || name);
     const hasSaturdayText = /\bsaturday\b/i.test(raw);
     if ((weekday === 6 || hasSaturdayText) && (category === "Morning" || category === "Shubguzari")) {
       category = "Saturday Morning";
     }
 
+    const displayCategory = titleDisplayCategory(categoryRaw, category);
+    const cleanTitle = [datePart, displayCategory, speaker].filter(Boolean).join(" - ");
     return { cleanTitle, speaker, category, year };
   }
 
@@ -226,6 +235,7 @@ export function parseAudioTitle(raw: string): {
 /**
  * Ensure episode titles use " - " separators:
  * "02 August 2026 - Morning Discourses - Mufti Yusuf Desai"
+ * "21 March 2026 - Special Program - Moulana A.S Khatani"
  */
 export function formatEpisodeTitle(
   title: string,
@@ -234,20 +244,45 @@ export function formatEpisodeTitle(
   const raw = String(title ?? "").trim();
   if (!raw) return raw;
 
+  const speaker = String(options?.speaker ?? "").trim();
+  const category = normalizeProgrammeCategory(options?.category) || String(options?.category ?? "").trim();
+  const canonicalMid =
+    category === "Morning"
+      ? "Morning Discourses"
+      : category === "Special"
+        ? "Special Program"
+        : category;
+
+  const midFitsCategory = (mid: string) => {
+    if (!mid || !category || category === "Miscellaneous") return true;
+    if (normalizeProgrammeCategory(mid) === category) return true;
+    if (category === "Special" && inferCategory(mid) === "Special") return true;
+    if (category === "Morning" && /morning|discourse/i.test(mid)) return true;
+    return inferCategory(mid) === category;
+  };
+
   if (/\s[-–—]\s/.test(raw)) {
-    return raw
+    const parts = raw
       .split(/\s+[-–—]\s+/)
       .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" - ");
-  }
+      .filter(Boolean);
 
-  const speaker = String(options?.speaker ?? "").trim();
-  const category = String(options?.category ?? "").trim();
-  const displayCategory =
-    category === "Morning" || category === "Morning Program"
-      ? "Morning Discourses"
-      : category;
+    if (parts.length >= 2 && canonicalMid) {
+      const datePart = parts[0];
+      const currentMid = parts.length >= 3 ? parts[1] : "";
+      const speakerPart =
+        parts.length >= 3 ? parts.slice(2).join(" - ") : speaker || parts[1] || "";
+      const mid =
+        parts.length >= 3
+          ? midFitsCategory(currentMid)
+            ? currentMid
+            : canonicalMid
+          : canonicalMid;
+      return [datePart, mid, speakerPart].filter(Boolean).join(" - ");
+    }
+
+    return parts.join(" - ");
+  }
 
   const dateMatch = raw.match(/^(\d{1,2}\s+[A-Za-z]+\s+20\d{2})\b/);
   if (dateMatch) {
@@ -256,7 +291,7 @@ export function formatEpisodeTitle(
     if (speaker && rest.toLowerCase().endsWith(speaker.toLowerCase())) {
       rest = rest.slice(0, -speaker.length).trim();
     }
-    const mid = rest || displayCategory;
+    const mid = rest && midFitsCategory(rest) ? rest : canonicalMid || rest;
     return [dateStr, mid, speaker].filter(Boolean).join(" - ");
   }
 
@@ -275,10 +310,15 @@ const CATEGORY_MAP: Array<[RegExp, string]> = [
   [/ramadaan|ramadan/i, "Ramadaan"],
   [/nikah/i, "Nikah"],
   [/jalsa/i, "Jalsa"],
+  [/special\s*programs?/i, "Special"],
   [/special/i, "Special"],
   [/shub\s*guz[a-z]*/i, "Shubguzari"],
   [/eid/i, "Special"],
   [/laylatul/i, "Special"],
+  [/milad|moulood|mawlid/i, "Special"],
+  [/isra|miraaj|miraj/i, "Special"],
+  [/muharram|ashura/i, "Special"],
+  [/independence/i, "Special"],
   [/morning/i, "Morning"],
   [/fajr/i, "Morning"],
 ];
@@ -288,6 +328,23 @@ function inferCategory(value: string): string {
     if (pattern.test(value)) return label;
   }
   return "Miscellaneous";
+}
+
+/** Map Captivate / feed labels to the programme names used for ID3 + routing. */
+export function normalizeProgrammeCategory(value?: string): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (lower === "special program" || lower === "special programmes" || lower === "special programs") {
+    return "Special";
+  }
+  if (lower === "morning program" || lower === "morning discourses" || lower === "morning discourse") {
+    return "Morning";
+  }
+  if (lower === "nikah collection") return "Nikah";
+  if (lower === "jalsa collection") return "Jalsa";
+  if (lower === "misc" || lower === "misc.") return "Miscellaneous";
+  return raw;
 }
 
 const MONTH_INDEX: Record<string, number> = {

@@ -20,9 +20,12 @@ export const updatePendingMetadata = <K extends keyof PendingMetadataDraft>(
   value: PendingMetadataDraft[K],
 ) => {
   const next = { ...metadata, [field]: value };
-  if (field === "category" || field === "album") {
+  if (field === "category") {
     const basis = String(value);
+    next.album = basis;
     next.thumbnail = getCategoryThumbnail(basis);
+  } else if (field === "album") {
+    next.thumbnail = getCategoryThumbnail(String(value));
   }
   return next;
 };
