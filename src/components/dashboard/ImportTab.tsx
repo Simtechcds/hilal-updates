@@ -17,7 +17,16 @@ import {
 import { parseAudioTitle } from "@/lib/audio-utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getLikelyLiveMasjidType } from "@/components/dashboard/source-monitor/utils";
-import { likelyLiveMasjidTypeStyles, type LikelyLiveMasjidType } from "@/components/dashboard/source-monitor/constants";
+import {
+  likelyLiveMasjidTypeStyles,
+  MEGA_SECTION_PRIORITY,
+  type LikelyLiveMasjidType,
+} from "@/components/dashboard/source-monitor/constants";
+import {
+  createPendingAudioItem,
+  takeImportPreviewItems,
+} from "@/components/dashboard/source-monitor/queue-helpers";
+import { getMegaSection } from "@/components/dashboard/source-monitor/utils";
 
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -45,22 +54,8 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
-const scanItemToAudioItem = (
-  item: { id: string; title?: string; audioUrl?: string; size?: string; duration?: string; recordedAt?: string; section?: string },
-  provider: string,
-): AudioItem => ({
-  id: item.id,
-  title: item.title ?? "",
-  source: provider,
-  duration: item.duration ?? "",
-  size: item.size ?? "",
-  detectedTime: item.recordedAt ?? new Date().toISOString(),
-  status: "pending" as const,
-  audioUrl: item.audioUrl,
-});
-
-const isItemReady = (item: AudioItem): boolean => {
-  const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(item));
+const isItemReady = (result: SourceScanSummary, item: SourceScanSummary["items"][number]): boolean => {
+  const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(createPendingAudioItem(result, item)));
   return isMetadataComplete(draft);
 };
 
@@ -309,22 +304,39 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
   ];
   const [source, setSource] = useState<"mega" | "masjid-site">("mega");
   const [showNewOnly, setShowNewOnly] = useState(false);
+  const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const active = sources.find((s) => s.id === source)!;
   const sorted = useMemo(
-    () => sortSourceScanItemsByNewest(active.result?.items ?? []),
-    [active.result?.items],
+    () => takeImportPreviewItems(active.result),
+    [active.result],
   );
-  // New = not on CSV / RSS / queue. Unticked = latest 10 by date.
-  const items = showNewOnly
-    ? sorted.filter((item) => item.state === "new")
-    : sorted.slice(0, 10);
+  const megaSectionCounts = useMemo(() => {
+    if (active.provider !== "mega-drive" || !active.result) {
+      return new Map<string, number>();
+    }
+    const counts = new Map<string, number>();
+    for (const item of active.result.items) {
+      const section = getMegaSection(item);
+      counts.set(section, (counts.get(section) ?? 0) + 1);
+    }
+    return counts;
+  }, [active.provider, active.result]);
+  // New = not on CSV / RSS / queue. Unticked = latest 10 per programme section.
+  const items = useMemo(() => {
+    const filtered = showNewOnly ? sorted.filter((item) => item.state === "new") : sorted;
+    if (active.provider !== "mega-drive" || selectedMegaSection === "all") {
+      return filtered;
+    }
+    return filtered.filter((item) => getMegaSection(item) === selectedMegaSection);
+  }, [active.provider, selectedMegaSection, showNewOnly, sorted]);
   const readyById = useMemo(() => {
     const map = new Map<string, boolean>();
+    if (!active.result) return map;
     for (const item of items) {
-      map.set(String(item.id), isItemReady(scanItemToAudioItem(item, active.provider)));
+      map.set(String(item.id), isItemReady(active.result, item));
     }
     return map;
-  }, [items, active.provider]);
+  }, [active.result, items]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -345,7 +357,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
       {/* Tabs */}
       <div className="flex gap-1 bg-muted/50 rounded-lg p-1 mb-2">
         {sources.map((s) => (
-          <button key={s.id} type="button" onClick={() => setSource(s.id)}
+          <button key={s.id} type="button" onClick={() => { setSource(s.id); setSelectedMegaSection("all"); }}
             className={cn("flex-1 h-7 rounded-md text-[11px] font-medium transition-all",
               source === s.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {s.label}
@@ -373,6 +385,39 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
           )}
         </span>
       </label>
+
+      {active.provider === "mega-drive" && megaSectionCounts.size > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedMegaSection("all")}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-all",
+              selectedMegaSection === "all"
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            All
+          </button>
+          {MEGA_SECTION_PRIORITY.filter((section) => megaSectionCounts.has(section)).map((section) => (
+            <button
+              key={section}
+              type="button"
+              onClick={() => setSelectedMegaSection(section)}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-all",
+                selectedMegaSection === section
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {section}
+              <span className="ml-1 opacity-70">({megaSectionCounts.get(section)})</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {items.length === 0 ? (
         showNewOnly && sorted.length > 0 ? (
@@ -406,10 +451,11 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
           {items.map((item) => {
-            const audioItem = scanItemToAudioItem(item, active.provider);
+            if (!active.result) return null;
+            const audioItem = createPendingAudioItem(active.result, item);
             return (
               <SourceItemRow key={item.id}
-                title={item.title ?? item.id}
+                title={audioItem.title || item.title || item.id}
                 subtitle={[item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 importing={importing === String(item.id)}
@@ -447,11 +493,12 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
   );
   const readyById = useMemo(() => {
     const map = new Map<string, boolean>();
+    if (!active.result) return map;
     for (const item of items) {
-      map.set(String(item.id), isItemReady(scanItemToAudioItem(item, active.provider)));
+      map.set(String(item.id), isItemReady(active.result, item));
     }
     return map;
-  }, [items, active.provider]);
+  }, [active.result, items]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -500,11 +547,12 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
       ) : (
         <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
           {items.map((item) => {
-            const audioItem = scanItemToAudioItem(item, active.provider);
+            if (!active.result) return null;
+            const audioItem = createPendingAudioItem(active.result, item);
             const likelyType = active.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
             return (
               <SourceItemRow key={item.id}
-                title={item.title ?? item.id}
+                title={audioItem.title || item.title || item.id}
                 subtitle={[item.duration, item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 likelyType={likelyType}
