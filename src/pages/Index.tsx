@@ -31,6 +31,7 @@ import { isIssueNotification } from "@/lib/notifications";
 import { usePageEnterAnimation } from "@/hooks/use-page-enter-animation";
 import { useBackendStatus } from "@/hooks/use-backend-status";
 import { pushAutomationSchedule } from "@/lib/automation-schedule-sync";
+import { subscribeCatalogueUpdated } from "@/lib/catalogue-updated";
 import {
   buildSourceScanSnapshot,
   collectAutoProcessAudioItems,
@@ -40,9 +41,12 @@ import {
   type SourceScanSnapshot,
 } from "@/lib/source-scan-snapshot";
 import { buildSourceScanSnapshotKey } from "@/lib/source-scan-session";
+import { hydrateRssCatalogueFromDisk } from "@/lib/rss-catalogue";
 import {
+  hydrateSourceScanCacheFromDisk,
   readCachedExistingAudioFeeds,
   readCachedExistingAudioResults,
+  readCachedSourceScanResults,
   pruneNewSourceItems,
 } from "@/lib/source-scan-cache";
 import type { TabId } from "@/types/dashboard";
@@ -201,8 +205,6 @@ const Index = () => {
 
   const configuredScan = useConfiguredSourceScan({
     onRegisterRunScan: registerRunScan,
-    // Auto-scan ON → no scan on site load (use saved JSON). OFF → one load scan.
-    autoScanEnabled: automationSettings.scanInterval !== "disabled",
   });
   const scanSnapshotKeyRef = useRef(buildSourceScanSnapshotKey(scanSnapshot));
 
@@ -223,40 +225,44 @@ const Index = () => {
     [applyScanSnapshot],
   );
 
-  // Hydrate CSV early so Import matching / Auto-Process don't flip after mount.
+  // Paint from the JSON already in the browser. Fetch disk copies only when that cache is empty.
   useEffect(() => {
+    const unsubscribe = subscribeCatalogueUpdated(() => setExistingAudioEpoch((n) => n + 1));
+    const hasSources = readCachedSourceScanResults().length > 0;
+    const hasCatalogue = readCachedExistingAudioResults().some((result) => result.items.length > 0);
+    if (hasSources && hasCatalogue) {
+      return unsubscribe;
+    }
+
     let cancelled = false;
     void (async () => {
       try {
-        const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
-        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import(
-          "@/components/dashboard/source-monitor/constants"
-        );
-        const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
-          "@/lib/source-scan-cache"
-        );
-        const { hydrateRssCatalogueFromDisk } = await import("@/lib/rss-catalogue");
-        await hydrateRssCatalogueFromDisk();
-        if (readCachedExistingAudioResults().some((result) => result.items.length > 0)) {
-          setExistingAudioEpoch((n) => n + 1);
-        }
-        const results = await scanExistingAudioSources({
-          existingAudioCsvEnabled: true,
-          existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
-          existingAudioFeeds: DEFAULT_RSS_FEEDS,
-          lookbackCount: 15,
-        }).catch(() => []);
-        if (cancelled || results.length === 0) {
+        const [sourcesHydrated, catalogueHydrated] = await Promise.all([
+          hasSources ? Promise.resolve(false) : hydrateSourceScanCacheFromDisk(),
+          hasCatalogue ? Promise.resolve(false) : hydrateRssCatalogueFromDisk(),
+        ]);
+        if (cancelled) {
           return;
         }
-        persistExistingAudioScanCache({ results, feeds: DEFAULT_RSS_FEEDS });
-        setExistingAudioEpoch((n) => n + 1);
+        if (sourcesHydrated || catalogueHydrated) {
+          setExistingAudioEpoch((n) => n + 1);
+        }
+        if (readCachedExistingAudioResults().some((result) => result.items.length > 0)) {
+          return;
+        }
+        const { refreshCatalogueCache } = await import("@/components/dashboard/source-monitor/scan-actions");
+        const catalogue = await refreshCatalogueCache();
+        if (!cancelled && catalogue.length > 0) {
+          setExistingAudioEpoch((n) => n + 1);
+        }
       } catch {
-        // non-blocking
+        // Saved data stays on screen if the disk copy is unavailable.
       }
     })();
+
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
@@ -362,15 +368,13 @@ const Index = () => {
     handleProcess,
     recordActivity,
     onAfterQueueFromSources: handleNavigateAfterQueue,
-    // Auto-Process: only settled New items not on CSV — never mid-scan.
     autoQueueItems: useMemo(
       () =>
-        automationSettings.autoProcess && !scanSnapshot.isScanning
+        automationSettings.autoProcess
           ? collectAutoProcessAudioItems(scanSnapshot, readCachedExistingAudioResults())
           : [],
       [
         automationSettings.autoProcess,
-        scanSnapshot.isScanning,
         scanSnapshot.lastScanLabel,
         scanSnapshot.scanResults,
         scanSnapshot.csvItemCount,
@@ -530,27 +534,26 @@ const Index = () => {
       return;
     }
 
-    const delayMs = configuredScan.isScanning ? 500 : 280;
     const timer = setTimeout(() => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
         existingAudioResults: readCachedExistingAudioResults(),
         existingAudioFeeds: readCachedExistingAudioFeeds(),
         lastScanLabel: configuredScan.lastScanLabel,
-        isScanning: configuredScan.isScanning,
+        // A background scan must not mark the snapshot as scanning, or Process rebuilds.
+        isScanning: false,
         lastScanError: configuredScan.scanError,
         queuedItemIds: queuedSourceItemIds,
         pipelineItems: deferredPipelineAudioRefs,
       });
       applyScanSnapshot(snapshot);
-    }, delayMs);
+    }, 280);
 
     return () => clearTimeout(timer);
   }, [
     sourcesMounted,
     configuredScan.scanResults,
     configuredScan.lastScanLabel,
-    configuredScan.isScanning,
     configuredScan.scanError,
     queuedSourceItemIds,
     deferredPipelineAudioRefs,

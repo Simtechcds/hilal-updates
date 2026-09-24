@@ -5,7 +5,12 @@ import type { ExistingAudioFeed, ExistingAudioScanResult } from "./types";
 import { formatScanTimestamp, isValidHttpUrl } from "./utils";
 import { getCsvPreviewItems, getRssPreviewItems } from "./utils-feed-preview";
 import { mergeRssScanResults } from "@/lib/rss-catalogue";
-import { readCachedExistingAudioResults } from "@/lib/source-scan-cache";
+import {
+  persistExistingAudioScanCache,
+  readCachedExistingAudioFeeds,
+  readCachedExistingAudioResults,
+} from "@/lib/source-scan-cache";
+import { DEFAULT_RSS_FEEDS, EXISTING_AUDIO_CSV_DEFAULT_URL } from "./constants";
 
 export const runConfiguredSourceScan = async ({
   megaFolderLinks,
@@ -23,6 +28,24 @@ export const runConfiguredSourceScan = async ({
   const completedAt = formatScanTimestamp(new Date().toISOString());
   const loadedItems = results.reduce((total, result) => total + result.items.length, 0);
   return { results, completedAt, loadedItems };
+};
+
+/** Live-check CSV and RSS, then save the merged catalogue the New list reads. */
+export const refreshCatalogueCache = async () => {
+  const feeds = readCachedExistingAudioFeeds();
+  const activeFeeds = feeds.length > 0 ? feeds : DEFAULT_RSS_FEEDS;
+  const results = await scanExistingAudioSources({
+    existingAudioCsvEnabled: true,
+    existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
+    existingAudioFeeds: activeFeeds,
+    lookbackCount: 15,
+  });
+
+  if (results.length > 0) {
+    persistExistingAudioScanCache({ results, feeds: activeFeeds });
+  }
+
+  return results;
 };
 
 export const scanExistingAudioSources = async ({

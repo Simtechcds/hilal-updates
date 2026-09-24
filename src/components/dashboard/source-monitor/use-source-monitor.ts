@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { buildSourceScanSnapshot, type SourceScanSnapshot } from "@/lib/source-scan-snapshot";
 import { resolveSourceTab } from "./queue-helpers";
 import type { SourceMonitorProps } from "./types";
@@ -64,25 +64,24 @@ export function useSourceMonitor({
 
     // Index owns the live snapshot while Sources is hidden; when this
     // monitor is mounted it becomes the sole writer (Index skips).
-    // Debounce so progressive provider updates don't thrash counts.
+    // isScanning stays false here so a background scan does not rebuild Process.
     const timer = window.setTimeout(() => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
         existingAudioResults: existingAudio.existingAudioResults,
         existingAudioFeeds: existingAudio.existingAudioFeeds,
         lastScanLabel: configuredScan.lastScanLabel,
-        isScanning: configuredScan.isScanning,
+        isScanning: false,
         lastScanError: configuredScan.scanError,
         queuedItemIds,
         pipelineItems,
       });
 
-      onScanSnapshotChange(snapshot);
-    }, configuredScan.isScanning ? 400 : 120);
+      startTransition(() => onScanSnapshotChange(snapshot));
+    }, 120);
 
     return () => window.clearTimeout(timer);
   }, [
-    configuredScan.isScanning,
     configuredScan.lastScanLabel,
     configuredScan.scanError,
     configuredScan.scanResults,

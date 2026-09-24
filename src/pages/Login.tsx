@@ -115,33 +115,14 @@ export default function Login() {
     setBooting(true);
     setLoadPct(0);
 
-    // Keep login snappy — hydrate CSV/Import in the background after navigation.
-    // Blocking scans here made the login screen feel stuck and raced Index scans.
+    // Login only warms the saved JSON. Live CSV and source checks stay on Scan.
     void import("@/components/dashboard/ImportTab").catch(() => undefined);
     void import("@/pages/Index").catch(() => undefined);
     void (async () => {
       try {
-        const { persistExistingAudioScanCache, readCachedExistingAudioResults } = await import(
-          "@/lib/source-scan-cache"
-        );
         const { hydrateRssCatalogueFromDisk } = await import("@/lib/rss-catalogue");
-        await hydrateRssCatalogueFromDisk();
-        const { scanExistingAudioSources } = await import("@/components/dashboard/source-monitor/scan-actions");
-        const { EXISTING_AUDIO_CSV_DEFAULT_URL, DEFAULT_RSS_FEEDS } = await import(
-          "@/components/dashboard/source-monitor/constants"
-        );
-        const existingAudioResults = await scanExistingAudioSources({
-          existingAudioCsvEnabled: true,
-          existingAudioCsvUrl: EXISTING_AUDIO_CSV_DEFAULT_URL,
-          existingAudioFeeds: DEFAULT_RSS_FEEDS,
-          lookbackCount: 15,
-        }).catch(() => []);
-        if (existingAudioResults.length > 0) {
-          persistExistingAudioScanCache({
-            results: existingAudioResults,
-            feeds: DEFAULT_RSS_FEEDS,
-          });
-        }
+        const { hydrateSourceScanCacheFromDisk } = await import("@/lib/source-scan-cache");
+        await Promise.all([hydrateRssCatalogueFromDisk(), hydrateSourceScanCacheFromDisk()]);
       } catch {
         // non-blocking
       }

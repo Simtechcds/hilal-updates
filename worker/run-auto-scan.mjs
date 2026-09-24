@@ -6,6 +6,8 @@
  * Set HILAL_API_BASE_URL so this process reads that file from Railway.
  */
 import fs from "node:fs/promises";
+import https from "node:https";
+import { URL } from "node:url";
 import "./load-env.js";
 import { readJson, resolveFromRoot } from "./captivate/shared.js";
 import { parseIntervalMinutes } from "./automation-schedule.js";
@@ -30,18 +32,76 @@ const apiHeaders = (json = false) => {
   return headers;
 };
 
+const describeRequestError = (error) => {
+  const cause = error?.cause;
+  const code = cause?.code || error?.code;
+  const detail = cause?.message || error?.message || "request failed";
+  return code ? `${detail} (${code})` : detail;
+};
+
+const requestJson = (url, { method = "GET", headers = {}, body } = {}) =>
+  new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const req = https.request(
+      {
+        protocol: target.protocol,
+        hostname: target.hostname,
+        path: `${target.pathname}${target.search}`,
+        method,
+        headers,
+        family: 4,
+        timeout: 20_000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            text: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`Timed out calling ${target.hostname}`));
+    });
+    req.on("error", reject);
+    if (body) {
+      req.write(body);
+    }
+    req.end();
+  });
+
+const requestJsonWithRetry = async (url, options) => {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await requestJson(url, options);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      }
+    }
+  }
+  throw lastError;
+};
+
 const fetchRemoteSchedule = async () => {
   const base = apiBase();
   if (!base) {
     return null;
   }
 
-  const response = await fetch(`${base}/api/automation-schedule`, { headers: apiHeaders() });
-  if (!response.ok) {
+  const response = await requestJsonWithRetry(`${base}/api/automation-schedule`, {
+    headers: apiHeaders(),
+  });
+  if (response.status < 200 || response.status >= 300) {
     throw new Error(`Schedule request failed (${response.status})`);
   }
 
-  const payload = await response.json();
+  const payload = JSON.parse(response.text);
   return payload.schedule ?? null;
 };
 
@@ -99,13 +159,13 @@ const rememberLastRun = async (lastRunAt) => {
     return;
   }
 
-  const response = await fetch(`${base}/api/automation-schedule`, {
+  const response = await requestJsonWithRetry(`${base}/api/automation-schedule`, {
     method: "POST",
     headers: apiHeaders(true),
     body: JSON.stringify({ lastRunAt }),
   });
 
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     throw new Error(`Could not store last run (${response.status})`);
   }
 };
@@ -115,7 +175,7 @@ const main = async () => {
   try {
     schedule = await fetchRemoteSchedule();
   } catch (error) {
-    logError(`[Auto-Scan] ${error.message}`);
+    logError(`[Auto-Scan] ${describeRequestError(error)}`);
     return;
   }
 

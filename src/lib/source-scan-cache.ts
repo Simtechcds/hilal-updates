@@ -241,6 +241,24 @@ export const readCachedExistingAudioFeeds = (): ExistingAudioFeed[] => {
   return [...mergedDefaults, ...extras];
 };
 
+const catalogueEdge = (item?: ExistingAudioScanResult["items"][number]) =>
+  item?.episodeId || item?.audioUrl || item?.title || "";
+
+const catalogueSignature = (results: ExistingAudioScanResult[], feeds: ExistingAudioFeed[]) =>
+  JSON.stringify({
+    version: EXISTING_AUDIO_FEEDS_VERSION,
+    feeds: feeds.map((feed) => [feed.id, feed.enabled, feed.url]),
+    results: results.map((result) => [
+      result.id,
+      result.status,
+      result.items.length,
+      catalogueEdge(result.items[0]),
+      catalogueEdge(result.items.at(-1)),
+    ]),
+  });
+
+let lastPersistedCatalogue = "";
+
 export const persistExistingAudioScanCache = ({
   results,
   feeds,
@@ -248,6 +266,11 @@ export const persistExistingAudioScanCache = ({
   results: ExistingAudioScanResult[];
   feeds: ExistingAudioFeed[];
 }) => {
+  const signature = catalogueSignature(results, feeds);
+  if (signature === lastPersistedCatalogue) {
+    return;
+  }
+  lastPersistedCatalogue = signature;
   safeStorage.setJSON(EXISTING_AUDIO_RESULTS_KEY, results);
   safeStorage.setJSON(EXISTING_AUDIO_FEEDS_KEY, feeds);
   safeStorage.set(EXISTING_AUDIO_FEEDS_VERSION_KEY, String(EXISTING_AUDIO_FEEDS_VERSION));

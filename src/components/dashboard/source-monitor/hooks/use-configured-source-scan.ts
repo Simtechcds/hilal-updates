@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "@/components/ui/sonner";
 import { mergeScanResult } from "@/lib/audio-sources/merge-scan-results";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
@@ -16,13 +16,13 @@ import {
   readCachedSourceScanMeta,
   readCachedSourceScanResults,
 } from "@/lib/source-scan-cache";
-import { runConfiguredSourceScan } from "../scan-actions";
+import { refreshCatalogueCache, runConfiguredSourceScan } from "../scan-actions";
+import { notifyCatalogueUpdated } from "@/lib/catalogue-updated";
+import { runWhenIdle } from "@/lib/run-when-idle";
 import { claimInitialSourceScan, bumpSourceScanGeneration } from "@/lib/source-scan-session";
 
 type UseConfiguredSourceScanOptions = {
   onRegisterRunScan?: (runScan: () => Promise<void>) => void;
-  /** When true (scan interval enabled), skip the mount scan and show saved JSON. */
-  autoScanEnabled?: boolean;
 };
 
 export type ConfiguredSourceScanApi = {
@@ -43,19 +43,12 @@ export type ConfiguredSourceScanApi = {
   verifyMegaSharedLinks: () => Promise<void>;
 };
 
-/** Survives component remounts (e.g. HMR) so we don't auto-scan in a loop. */
-// Initial-scan claim lives in source-scan-session (shared with login pre-scan).
-
 export const useConfiguredSourceScan = ({
   onRegisterRunScan,
-  autoScanEnabled = false,
 }: UseConfiguredSourceScanOptions = {}): ConfiguredSourceScanApi => {
   const scanInFlightRef = useRef(false);
   const megaFolderLinksRef = useRef<MegaFolderLink[]>(readMegaFolderLinks());
   const lastScanLabelRef = useRef<string | null>(readCachedSourceScanMeta().lastScanLabel);
-  const pendingResultsRef = useRef<SourceScanSummary[] | null>(null);
-  const resultsFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autoScanEnabledRef = useRef(autoScanEnabled);
   const [scanResults, setScanResults] = useState<SourceScanSummary[]>(() => readCachedSourceScanResults());
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -69,52 +62,10 @@ export const useConfiguredSourceScan = ({
 
   lastScanLabelRef.current = lastScanLabel;
   megaFolderLinksRef.current = megaFolderLinks;
-  autoScanEnabledRef.current = autoScanEnabled;
   const scanResultsRef = useRef(scanResults);
-  // Don't clobber in-flight coalesced merges with stale React state.
-  if (!pendingResultsRef.current) {
+  useEffect(() => {
     scanResultsRef.current = scanResults;
-  }
-
-  const clearResultsFlushTimer = useCallback(() => {
-    if (resultsFlushTimerRef.current) {
-      clearTimeout(resultsFlushTimerRef.current);
-      resultsFlushTimerRef.current = null;
-    }
-  }, []);
-
-  const flushPendingResults = useCallback(() => {
-    clearResultsFlushTimer();
-    const pending = pendingResultsRef.current;
-    if (!pending) {
-      return;
-    }
-    pendingResultsRef.current = null;
-    scanResultsRef.current = pending;
-    setScanResults(pending);
-    persistSourceScanCache({
-      results: pending,
-      lastScanLabel: lastScanLabelRef.current,
-      scanNotice: `Updated sources (${pending.reduce((n, r) => n + r.items.length, 0)} items)`,
-    });
-  }, [clearResultsFlushTimer]);
-
-  const queueMergedResults = useCallback(
-    (merged: SourceScanSummary[], notice: string) => {
-      pendingResultsRef.current = merged;
-      scanResultsRef.current = merged;
-      setScanNotice(notice);
-      if (resultsFlushTimerRef.current) {
-        return;
-      }
-      // Coalesce per-provider updates so Import/New counts don't flash every few hundred ms.
-      resultsFlushTimerRef.current = setTimeout(() => {
-        resultsFlushTimerRef.current = null;
-        flushPendingResults();
-      }, 350);
-    },
-    [flushPendingResults],
-  );
+  }, [scanResults]);
 
   useEffect(() => {
     persistMegaFolderLinks(megaFolderLinks);
@@ -219,41 +170,37 @@ export const useConfiguredSourceScan = ({
     try {
       setIsScanning(true);
       setScanError(null);
-      setScanNotice("Refreshing sources — previous results stay visible until each source updates...");
-
-      const handleSourceResult = (result: SourceScanSummary) => {
-        const merged = mergeScanResult(pendingResultsRef.current ?? scanResultsRef.current, result);
-        queueMergedResults(
-          merged,
-          `Updated ${result.sourceName} (${result.items.length} item${result.items.length === 1 ? "" : "s"})...`,
-        );
-      };
+      setScanNotice("Checking for new files. The lists you are using stay as they are.");
 
       const { results, completedAt } = await runConfiguredSourceScan({
         megaFolderLinks: megaFolderLinksRef.current,
-        onSourceResult: handleSourceResult,
       });
       const completedNotice = `Scan completed at ${completedAt}`;
-
-      // Fold raw scan outcomes onto current/pending state so empty errors do not wipe cache.
-      clearResultsFlushTimer();
-      const seed = pendingResultsRef.current ?? scanResultsRef.current;
-      pendingResultsRef.current = null;
-
       const merged = results.reduce(
-        (acc, result) => mergeScanResult(acc, result),
-        seed,
+        (archive, result) => mergeScanResult(archive, result),
+        scanResultsRef.current,
       );
       scanResultsRef.current = merged;
-      setScanResults(merged);
-      persistSourceScanCache({
-        results: merged,
-        lastScanLabel: completedAt,
-        scanNotice: completedNotice,
+      startTransition(() => {
+        setScanResults(merged);
+        setLastScanLabel(completedAt);
+        setScanNotice(completedNotice);
       });
-      setLastScanLabel(completedAt);
-      setScanNotice(completedNotice);
       bumpSourceScanGeneration();
+      runWhenIdle(() => {
+        persistSourceScanCache({
+          results: merged,
+          lastScanLabel: completedAt,
+          scanNotice: completedNotice,
+        });
+        void refreshCatalogueCache()
+          .then((catalogue) => {
+            if (catalogue.length > 0) {
+              notifyCatalogueUpdated();
+            }
+          })
+          .catch(() => undefined);
+      });
 
       const loadedItems = merged.reduce((total, result) => total + result.items.length, 0);
       if (loadedItems === 0) {
@@ -274,22 +221,18 @@ export const useConfiguredSourceScan = ({
         description: message,
       });
     } finally {
-      clearResultsFlushTimer();
-      pendingResultsRef.current = null;
       scanInFlightRef.current = false;
       setIsScanning(false);
     }
-  }, [clearResultsFlushTimer, queueMergedResults]);
+  }, []);
 
   const runScanRef = useRef(runScan);
   runScanRef.current = runScan;
 
   useEffect(() => {
-    // One-shot site-load policy:
-    // - Auto-scan ON  → show saved JSON (localStorage / disk). No load scan.
-    //                   Interval + manual Scan still refresh later.
-    // - Auto-scan OFF → run one scan on load so the desk starts fresh.
-    // - Empty cache   → hydrate from disk JSON; bootstrap scan only if still empty.
+    // Site load reads the saved archive. A live check runs only from Scan
+    // or the interval, and that check merges new files into the same JSON.
+    // An empty archive gets one bootstrap scan.
     if (!claimInitialSourceScan()) {
       return;
     }
@@ -315,24 +258,16 @@ export const useConfiguredSourceScan = ({
       }
 
       const cachedCount = readCachedSourceScanResults().length;
-      const autoScanOn = autoScanEnabledRef.current;
-
-      if (autoScanOn) {
-        if (cachedCount > 0) {
-          const label = lastScanLabelRef.current;
-          setScanNotice(
-            label
-              ? `Showing saved scan (${label}) — tap Scan to refresh, or wait for auto-scan.`
-              : "Showing saved scan — tap Scan to refresh, or wait for auto-scan.",
-          );
-          return;
-        }
-        // First run with nothing saved: bootstrap once so Import isn't empty.
-        void runScanRef.current();
+      if (cachedCount > 0) {
+        const label = lastScanLabelRef.current;
+        setScanNotice(
+          label
+            ? `Showing saved archive (${label}). Scan checks for new files only.`
+            : "Showing saved archive. Scan checks for new files only.",
+        );
         return;
       }
 
-      // Auto-scan off → refresh once on site load.
       void runScanRef.current();
     })();
   }, []);

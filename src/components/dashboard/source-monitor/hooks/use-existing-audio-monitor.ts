@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import {
   persistExistingAudioScanCache,
@@ -9,6 +9,7 @@ import { EXISTING_AUDIO_CSV_DEFAULT_URL, type CsvCategoryTabId, type RssFeedTabI
 import type { ExistingAudioScanResult, ExistingSummaryCard } from "../types";
 import { formatScanTimestamp } from "../utils";
 import { scanExistingAudioSources } from "../scan-actions";
+import { runWhenIdle } from "@/lib/run-when-idle";
 import { useCsvMonitorState } from "./use-csv-monitor-state";
 import { useRssMonitorState } from "./use-rss-monitor-state";
 
@@ -30,6 +31,7 @@ export const useExistingAudioMonitor = ({
   existingCsvLookback,
 }: UseExistingAudioMonitorOptions) => {
   const hasAutoScannedExistingRef = useRef(false);
+  const skipInitialCatalogueWriteRef = useRef(true);
   const existingScanInFlightRef = useRef(false);
   const [editingExistingSources, setEditingExistingSources] = useState(false);
   const [isExistingAudioScanning, setIsExistingAudioScanning] = useState(false);
@@ -61,9 +63,11 @@ export const useExistingAudioMonitor = ({
         lookbackCount,
       });
 
-      setExistingAudioResults(results);
       const formattedCompletedAt = formatScanTimestamp(new Date().toISOString());
-      setExistingAudioLastScanLabel(formattedCompletedAt);
+      startTransition(() => {
+        setExistingAudioResults(results);
+        setExistingAudioLastScanLabel(formattedCompletedAt);
+      });
       const failed = results.filter((result) => result.status === "error");
       if (failed.length > 0) {
         const labels = failed.map((result) =>
@@ -84,7 +88,6 @@ export const useExistingAudioMonitor = ({
       } else {
         setExistingAudioScanNotice(`Existing sources checked at ${formattedCompletedAt}`);
       }
-      persistExistingAudioScanCache({ results, feeds: existingAudioFeeds });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to scan existing audio sources.";
       setExistingAudioScanNotice("Existing audio scan failed. Please try again.");
@@ -101,9 +104,15 @@ export const useExistingAudioMonitor = ({
   }, [existingAudioCsvEnabled, existingAudioCsvUrl, existingAudioFeeds, existingAudioLookback]);
 
   useEffect(() => {
-    persistExistingAudioScanCache({
-      results: existingAudioResults,
-      feeds: existingAudioFeeds,
+    if (skipInitialCatalogueWriteRef.current) {
+      skipInitialCatalogueWriteRef.current = false;
+      return;
+    }
+    return runWhenIdle(() => {
+      persistExistingAudioScanCache({
+        results: existingAudioResults,
+        feeds: existingAudioFeeds,
+      });
     });
   }, [existingAudioFeeds, existingAudioResults]);
 
