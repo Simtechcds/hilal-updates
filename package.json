@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "preview": "vite preview",
-    "publish:captivate": "node ./worker/captivate/run.js"
+    "publish:captivate": "node ./worker/captivate/run.js",
+    "auto-scan": "tsx --tsconfig tsconfig.worker.json worker/run-auto-scan.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.10",

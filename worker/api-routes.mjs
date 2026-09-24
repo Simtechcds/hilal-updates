@@ -29,11 +29,13 @@ import {
 } from "./routes/system-routes.mjs";
 
 import { handleSourceScanCache, handleRssCatalogue } from "./routes/scan-cache-routes.mjs";
+import { handleAutomationSchedule } from "./routes/automation-schedule-routes.mjs";
 
 import { handleTriggerAutoScan } from "./server-cron.js";
 
 const API_ROUTES = [
   { path: "/api/health", handler: handleHealth },
+  { path: "/api/automation-schedule", handler: handleAutomationSchedule },
   { path: "/api/source-scan-cache", handler: handleSourceScanCache },
   { path: "/api/rss-catalogue", handler: handleRssCatalogue },
   { path: "/api/delete-published-record", handler: handleDeletePublishedRecord },

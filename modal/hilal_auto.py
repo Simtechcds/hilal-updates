@@ -1,0 +1,132 @@
+"""
+Hilal Updates auto-process container.
+
+Wakes every 15 minutes (the shortest dashboard interval), reads the interval
+saved from the Automation screen, and publishes only when that timer is due.
+
+Deploy from the repo root, with Modal_C tokens in .env:
+
+    modal deploy modal/hilal_auto.py
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import modal
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_API_BASE = "https://hilal-updates-production.up.railway.app"
+
+WORKER_ENV_KEYS = (
+    "MEGA_EMAIL",
+    "MEGA_PASSWORD",
+    "CAPTIVATE_USER_ID",
+    "CAPTIVATE_API_KEY",
+    "CAPTIVATE_SHOW_ID_MAP",
+    "DROPBOX_APP_KEY",
+    "DROPBOX_API_KEY",
+    "DROPBOX_APP_SECRET",
+    "DROPBOX_REFRESH_TOKEN",
+    "DROPBOX_UPLOAD_FOLDER_HILAL",
+    "DROPBOX_UPLOAD_FOLDER_KHATANI",
+    "DROPBOX_SHARE_URL",
+    "AUTO_PUBLISH_DROPBOX",
+    "AUTO_PUBLISH_CAPTIVATE",
+    "GOOGLE_SHEET_ID",
+    "GOOGLE_SHEET_TAB_GID",
+    "GOOGLE_SERVICE_ACCOUNT_JSON",
+    "API_SECRET",
+    "HILAL_API_BASE_URL",
+)
+
+
+def _parse_env_file(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not path.exists():
+        return values
+
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def _worker_secret_payload() -> dict[str, str]:
+    env = _parse_env_file(ROOT / ".env")
+    if not env.get("DROPBOX_APP_KEY") and env.get("DROPBOX_API_KEY"):
+        env["DROPBOX_APP_KEY"] = env["DROPBOX_API_KEY"]
+
+    service_account_path = ROOT / env.get("GOOGLE_SERVICE_ACCOUNT_PATH", "config/google-service-account.json")
+    if not env.get("GOOGLE_SERVICE_ACCOUNT_JSON") and service_account_path.exists():
+        env["GOOGLE_SERVICE_ACCOUNT_JSON"] = service_account_path.read_text(encoding="utf-8")
+
+    if not env.get("HILAL_API_BASE_URL"):
+        env["HILAL_API_BASE_URL"] = DEFAULT_API_BASE
+
+    payload = {key: env[key] for key in WORKER_ENV_KEYS if env.get(key)}
+    missing = [key for key in ("CAPTIVATE_API_KEY", "DROPBOX_REFRESH_TOKEN", "HILAL_API_BASE_URL") if key not in payload]
+    if missing:
+        raise SystemExit(f"Missing worker settings for the Modal container: {', '.join(missing)}")
+    return payload
+
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ca-certificates", "curl", "ffmpeg", "xz-utils")
+    .run_commands(
+        "curl -fsSL https://nodejs.org/dist/v22.21.0/node-v22.21.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1",
+        "node --version",
+    )
+    .workdir("/app")
+    .add_local_file(str(ROOT / "package.json"), "/app/package.json", copy=True)
+    .add_local_file(str(ROOT / "package-lock.json"), "/app/package-lock.json", copy=True)
+    .run_commands("npm ci")
+    .run_commands("mv /app/node_modules /opt/hilal-node-modules")
+    .add_local_dir(
+        str(ROOT),
+        remote_path="/app",
+        copy=True,
+        ignore=[
+            "**/node_modules/**",
+            "**/.git/**",
+            "**/dist/**",
+            "**/.env",
+            "**/.env.*",
+            "**/data/**",
+            "**/config/google-service-account.json",
+            "**/.modal/**",
+        ],
+    )
+    .run_commands("ln -sfn /opt/hilal-node-modules /app/node_modules")
+)
+
+app = modal.App("hilal-updates-auto")
+data_volume = modal.Volume.from_name("hilal-updates-data", create_if_missing=True)
+worker_secret = modal.Secret.from_dict(_worker_secret_payload())
+
+
+@app.function(
+    image=image,
+    schedule=modal.Period(minutes=15),
+    timeout=60 * 60,
+    cpu=1.0,
+    memory=2048,
+    secrets=[worker_secret],
+    volumes={"/app/data": data_volume},
+    max_containers=1,
+)
+def auto_process():
+    """Check the dashboard timer and publish when that interval has elapsed."""
+    completed = subprocess.run(
+        ["npx", "tsx", "--tsconfig", "tsconfig.worker.json", "worker/run-auto-scan.mjs"],
+        cwd="/app",
+        check=False,
+    )
+    data_volume.commit()
+    if completed.returncode != 0:
+        raise SystemExit(completed.returncode)

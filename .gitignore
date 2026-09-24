@@ -23,6 +23,8 @@ dist-ssr
 # Temporary files
 data/temp
 data/auto-scan-state.json
+data/automation-schedule.json
+data/auto-scan.lock
 data/source-scan-cache.json
 data/rss-catalogue.json
 

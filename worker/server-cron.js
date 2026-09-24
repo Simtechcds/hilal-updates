@@ -145,7 +145,7 @@ const deduplicateItems = (allItems) => {
   return [...seen.values()];
 };
 
-const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
+export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
   const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
 

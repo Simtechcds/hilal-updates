@@ -30,6 +30,7 @@ import { useAppActivity } from "@/hooks/use-app-activity";
 import { isIssueNotification } from "@/lib/notifications";
 import { usePageEnterAnimation } from "@/hooks/use-page-enter-animation";
 import { useBackendStatus } from "@/hooks/use-backend-status";
+import { pushAutomationSchedule } from "@/lib/automation-schedule-sync";
 import {
   buildSourceScanSnapshot,
   collectAutoProcessAudioItems,
@@ -193,6 +194,10 @@ const Index = () => {
     // scheduled scan while a progressive refresh is still writing results.
     isScanning: scanSnapshot.isScanning,
   });
+
+  useEffect(() => {
+    void pushAutomationSchedule({ ...automationSettings, paused: scanPaused });
+  }, [automationSettings, scanPaused]);
 
   const configuredScan = useConfiguredSourceScan({
     onRegisterRunScan: registerRunScan,
