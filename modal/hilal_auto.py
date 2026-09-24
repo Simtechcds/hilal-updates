@@ -86,7 +86,7 @@ image = (
     .add_local_file(str(ROOT / "package.json"), "/app/package.json", copy=True)
     .add_local_file(str(ROOT / "package-lock.json"), "/app/package-lock.json", copy=True)
     .run_commands("npm ci")
-    .run_commands("mv /app/node_modules /opt/hilal-node-modules")
+    .run_commands("mkdir -p /opt && mv /app/node_modules /opt/node_modules")
     .add_local_dir(
         str(ROOT),
         remote_path="/app",
@@ -102,12 +102,30 @@ image = (
             "**/.modal/**",
         ],
     )
-    .run_commands("ln -sfn /opt/hilal-node-modules /app/node_modules")
+    .run_commands("ln -sfn /opt/node_modules /app/node_modules")
 )
 
+SECRET_NAME = "hilal-updates-worker"
 app = modal.App("hilal-updates-auto")
 data_volume = modal.Volume.from_name("hilal-updates-data", create_if_missing=True)
-worker_secret = modal.Secret.from_dict(_worker_secret_payload())
+
+
+def _publish_worker_secret() -> None:
+    """Upload worker credentials once, from the deploy machine. The container has no .env file."""
+    if not (ROOT / ".env").exists():
+        return
+
+    payload = _worker_secret_payload()
+    try:
+        modal.Secret.objects.create(SECRET_NAME, payload)
+    except Exception as error:
+        if type(error).__name__ != "AlreadyExistsError" and "already exists" not in str(error).lower():
+            raise
+        modal.Secret.from_name(SECRET_NAME).update(payload)
+
+
+_publish_worker_secret()
+worker_secret = modal.Secret.from_name(SECRET_NAME)
 
 
 @app.function(
