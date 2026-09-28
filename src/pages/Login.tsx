@@ -64,25 +64,6 @@ function dailyDialKeys(now = new Date()): string[] {
   return [...nonzero, "0"];
 }
 
-const PIN_SLOT_TONES = [
-  {
-    empty: "border-amber-400/40 bg-amber-400/15",
-    filled: "border-transparent bg-gradient-to-r from-amber-300 to-amber-500 shadow-[0_4px_16px_rgba(245,158,11,0.45)]",
-  },
-  {
-    empty: "border-green-600/30 bg-green-600/10",
-    filled: "border-transparent bg-gradient-to-r from-green-500 to-green-700 shadow-[0_4px_16px_rgba(21,128,61,0.4)]",
-  },
-  {
-    empty: "border-slate-400/40 bg-slate-400/15",
-    filled: "border-transparent bg-gradient-to-r from-slate-400 to-slate-600 shadow-[0_4px_16px_rgba(71,85,105,0.4)]",
-  },
-  {
-    empty: "border-green-950/25 bg-green-950/10",
-    filled: "border-transparent bg-gradient-to-r from-green-800 to-green-950 shadow-[0_4px_16px_rgba(6,36,20,0.45)]",
-  },
-] as const;
-
 function easeOutCubic(t: number) {
   return 1 - Math.pow(1 - t, 3);
 }
@@ -380,7 +361,7 @@ export default function Login() {
       )}
 
       <div
-        className="relative w-full max-w-[420px] transition-all duration-500 ease-out"
+        className="relative w-full max-w-[480px] transition-all duration-500 ease-out"
         style={{
           opacity: exiting ? 0.85 : booting ? 0.45 : 1,
           filter: booting && !exiting ? "blur(1.5px)" : "none",
@@ -404,49 +385,39 @@ export default function Login() {
           </p>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-3xl p-6 md:p-7 border backdrop-blur-3xl"
-          style={{
-            background:
-              "linear-gradient(165deg, rgba(255,255,255,0.92) 0%, rgba(248,252,249,0.82) 55%, rgba(255,255,255,0.76) 100%)",
-            borderColor: "rgba(0,0,0,0.85)",
-            boxShadow:
-              "0 32px 80px rgba(6,36,20,0.5), 0 0 0 1px rgba(255,255,255,0.45), 0 0 48px rgba(34,197,94,0.18), inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(21,128,61,0.08)",
-          }}
-        >
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-green-700">
-            Workspace
+        <form onSubmit={handleSubmit} className="login-panel rounded-[32px] border p-7 backdrop-blur-3xl md:p-9">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[hsl(var(--login-jade-soft))]" aria-hidden />
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(var(--login-jade-soft))]">Workspace</span>
           </div>
-          <h2 className="text-[18px] font-semibold tracking-tight text-slate-900">
+          <h2 className="font-['Sora'] text-[22px] font-bold text-[hsl(var(--login-jade))]">
             Enter the Updates workspace
           </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+          <p className="mt-2 text-[13px] font-medium leading-relaxed text-[hsl(var(--login-jade)/0.62)]">
             Enter the daily 4-digit access key
           </p>
 
-          <div className="mt-5 space-y-4">
+          <div className="mt-7 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Access code</p>
-              <p className="text-[11px] tabular-nums text-slate-400">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(var(--login-jade)/0.48)]">Access code</p>
+              <p className="text-[11px] font-semibold tabular-nums text-[hsl(var(--login-jade)/0.42)]">
                 {pin.length}/{PIN_LEN}
               </p>
             </div>
 
-            <div className="flex items-center justify-center gap-2.5" aria-label="PIN progress" aria-live="polite">
-              {PIN_SLOT_TONES.map((tone, i) => {
+            <div className="grid grid-cols-4 gap-3" aria-label="PIN progress" aria-live="polite">
+              {Array.from({ length: PIN_LEN }, (_, i) => {
                 const filled = i < pin.length;
                 return (
                   <span
                     key={i}
                     className={cn(
-                      "h-3 w-10 rounded-full border transition-all duration-300 ease-out",
+                      "h-2.5 rounded-full border transition-all duration-300 ease-out",
                       error && filled
-                        ? "border-transparent bg-red-600 shadow-[0_4px_14px_rgba(220,38,38,0.4)]"
+                        ? "border-transparent bg-destructive shadow-md"
                         : filled
-                          ? tone.filled
-                          : tone.empty,
-                      filled && !error && "scale-105",
+                          ? "login-progress-filled border-transparent"
+                          : "border-[hsl(var(--login-jade)/0.12)] bg-[hsl(var(--login-jade)/0.06)] shadow-inner",
                     )}
                   />
                 );
@@ -455,73 +426,69 @@ export default function Login() {
 
             <div
               className={cn(
-                "rounded-2xl border px-2.5 py-2.5 transition-colors",
+                "login-dial-well rounded-2xl border p-2.5 transition-colors",
                 error
-                  ? "border-red-500/55 bg-red-500/[0.06]"
-                  : "border-slate-400/45 bg-gradient-to-b from-[#F1EEE6] via-[#F7F4EC] to-[#EBE7DE]",
-                "shadow-[0_14px_40px_rgba(15,23,42,0.1),inset_0_1px_0_rgba(255,255,255,0.92),inset_0_-1px_0_rgba(15,23,42,0.05)]",
+                  ? "border-destructive/55 bg-destructive/[0.06]"
+                  : "border-[hsl(var(--login-ivory)/0.7)]",
               )}
               role="group"
               aria-label="Access dial"
             >
               <div className="flex items-stretch justify-between gap-2 sm:gap-2.5">
                 {dialKeys.map((digit) => (
-                  <button
+                  <Button
                     key={digit}
                     type="button"
+                    variant="ghost"
                     disabled={booting}
                     onClick={() => pushDigit(digit)}
                     className={cn(
-                      "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-lg",
-                      "border border-slate-300/75 bg-gradient-to-b from-white to-[#F6F3EB]",
-                      "shadow-[0_1px_0_rgba(255,255,255,0.98)_inset,0_1px_2px_rgba(15,23,42,0.05)]",
-                      "text-[18px] font-medium tracking-[0.08em] text-slate-800",
-                      "transition-all duration-150 ease-out",
-                      "hover:border-green-800/50 hover:from-green-900 hover:to-green-800 hover:text-amber-300",
-                      "hover:shadow-[0_8px_18px_rgba(6,36,20,0.22)]",
-                      "active:translate-y-px active:scale-[0.98]",
+                      "login-dial-key relative h-14 min-w-0 flex-1 rounded-xl border p-0",
+                      "font-['Sora'] text-[18px] font-bold text-[hsl(var(--login-jade))]",
+                      "transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out",
+                      "active:translate-y-[3px]",
                       "disabled:opacity-40",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50",
+                      "focus-visible:ring-2 focus-visible:ring-[hsl(var(--login-brass))] focus-visible:ring-offset-2",
                     )}
                   >
                     {digit}
-                  </button>
+                  </Button>
                 ))}
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   disabled={booting || pin.length === 0}
                   onClick={backspace}
                   aria-label="Delete last digit"
                   className={cn(
-                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-lg",
-                    "border border-slate-300/75 bg-gradient-to-b from-white to-[#F6F3EB]",
-                    "text-amber-700 shadow-[0_1px_0_rgba(255,255,255,0.98)_inset,0_1px_2px_rgba(15,23,42,0.05)]",
-                    "transition-all duration-150 ease-out",
-                    "hover:border-amber-500/70 hover:text-amber-800",
-                    "active:translate-y-px active:scale-[0.98]",
+                    "h-14 w-12 shrink-0 rounded-xl border border-[hsl(var(--login-jade)/0.12)] p-0",
+                    "bg-[hsl(var(--login-ivory)/0.55)] text-[hsl(var(--login-brass))] shadow-inner",
+                    "transition-[color,background-color,border-color,transform] duration-150 ease-out",
+                    "hover:border-[hsl(var(--login-brass)/0.7)] hover:bg-[hsl(var(--login-brass)/0.12)] hover:text-[hsl(var(--login-jade))]",
+                    "active:translate-y-0.5",
                     "disabled:opacity-30",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50",
+                    "focus-visible:ring-2 focus-visible:ring-[hsl(var(--login-brass))] focus-visible:ring-offset-2",
                   )}
                 >
                   <Delete className="size-4" strokeWidth={2.15} />
-                </button>
+                </Button>
               </div>
             </div>
             {error && (
-              <p className="text-center text-[12px] font-medium text-red-600">Incorrect code — try again.</p>
+              <p className="text-center text-[12px] font-medium text-destructive">Incorrect code — try again.</p>
             )}
           </div>
 
-          <label className="mt-4 flex items-start gap-2.5 text-[12.5px] leading-snug text-slate-700">
+          <label className="mt-6 flex items-start gap-3 text-[12.5px] leading-snug text-[hsl(var(--login-jade))]">
             <Checkbox
               checked={remember}
               onCheckedChange={(checked) => setRemember(checked === true)}
               disabled={booting}
-              className="mt-0.5 border-slate-300 data-[state=checked]:border-green-700 data-[state=checked]:bg-green-700"
+              className="mt-0.5 border-[hsl(var(--login-jade-soft))] data-[state=checked]:border-[hsl(var(--login-jade-soft))] data-[state=checked]:bg-[hsl(var(--login-jade-soft))]"
             />
             <span>
               Save on this PC for faster login next time
-              <span className="mt-0.5 block text-[11px] text-slate-500">
+              <span className="mt-1 block text-[11px] text-[hsl(var(--login-jade)/0.5)]">
                 Unchecked, you&apos;ll need to sign in again after closing the browser.
               </span>
             </span>
@@ -529,7 +496,7 @@ export default function Login() {
 
           <Button
             type="submit"
-            className="mt-6 h-11 w-full rounded-full bg-green-700 text-[14px] font-semibold text-white shadow-[0_10px_28px_rgba(21,128,61,0.35)] hover:bg-green-800 disabled:opacity-40"
+            className="mt-8 h-14 w-full rounded-2xl bg-[hsl(var(--login-jade-soft))] font-['Sora'] text-[15px] font-bold text-primary-foreground shadow-[0_12px_24px_hsl(var(--login-jade-soft)/0.3)] transition-[background-color,box-shadow,transform] hover:bg-[hsl(var(--login-jade))] hover:shadow-[0_15px_28px_hsl(var(--login-jade)/0.34)] active:scale-[0.985] disabled:opacity-40"
             disabled={!isValid || booting}
           >
             {booting ? `Loading ${displayPct}%` : "Continue"}
