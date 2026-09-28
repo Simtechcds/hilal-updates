@@ -1,17 +1,87 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import masjidLogo from "@/assets/hilal_app_logo_lg.webp";
 import waterfallVideo from "@/assets/waterfall-intro.webm";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Delete } from "lucide-react";
 import { grantAuth, isAuthed } from "@/lib/auth";
 import { useLoginHandoff } from "@/lib/login-handoff";
+import { cn } from "@/lib/utils";
 
-const ACCESS_WORD = "updates";
+const ACCESS_PIN = "1704";
+/** Always exactly four dashes. */
+const PIN_LEN = 4 as const;
 /** Soft light accent for the login progress bar */
 const SHELL_GRADIENT = "linear-gradient(180deg, #0d2818 0%, #12331d 50%, #163d22 100%)";
+
+/** Secondary pass: today's date as DDMM (e.g. 28 Sep → "2809"). */
+function datePass(now = new Date()): string {
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  return `${dd}${mm}`;
+}
+
+function isAcceptedPin(code: string, now = new Date()): boolean {
+  return code === ACCESS_PIN || code === datePass(now);
+}
+
+function isSamePinDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/**
+ * Daily dial: PIN digits ∪ today's DDMM digits, always include 0,
+ * pad with seeded decoys to 7 keys. Layout: six (sorted) + 0 + delete.
+ */
+function dailyDialKeys(now = new Date()): string[] {
+  const required = new Set<string>([...ACCESS_PIN, ...datePass(now), "0"]);
+  const leftovers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"].filter((d) => !required.has(d));
+
+  let seed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed;
+  };
+  for (let i = leftovers.length - 1; i > 0; i -= 1) {
+    const j = rand() % (i + 1);
+    const a = leftovers[i]!;
+    leftovers[i] = leftovers[j]!;
+    leftovers[j] = a;
+  }
+
+  const keys = new Set(required);
+  for (const d of leftovers) {
+    if (keys.size >= 7) break;
+    keys.add(d);
+  }
+
+  const nonzero = [...keys].filter((d) => d !== "0").sort((a, b) => Number(a) - Number(b));
+  return [...nonzero, "0"];
+}
+
+const PIN_SLOT_TONES = [
+  {
+    empty: "border-amber-400/40 bg-amber-400/15",
+    filled: "border-transparent bg-gradient-to-r from-amber-300 to-amber-500 shadow-[0_4px_16px_rgba(245,158,11,0.45)]",
+  },
+  {
+    empty: "border-green-600/30 bg-green-600/10",
+    filled: "border-transparent bg-gradient-to-r from-green-500 to-green-700 shadow-[0_4px_16px_rgba(21,128,61,0.4)]",
+  },
+  {
+    empty: "border-slate-400/40 bg-slate-400/15",
+    filled: "border-transparent bg-gradient-to-r from-slate-400 to-slate-600 shadow-[0_4px_16px_rgba(71,85,105,0.4)]",
+  },
+  {
+    empty: "border-green-950/25 bg-green-950/10",
+    filled: "border-transparent bg-gradient-to-r from-green-800 to-green-950 shadow-[0_4px_16px_rgba(6,36,20,0.45)]",
+  },
+] as const;
 
 function easeOutCubic(t: number) {
   return 1 - Math.pow(1 - t, 3);
@@ -58,14 +128,20 @@ function waitMs(ms: number, signal?: { cancelled: boolean }) {
 export default function Login() {
   const navigate = useNavigate();
   const handoff = useLoginHandoff();
-  const [value, setValue] = useState("");
+  const [pin, setPin] = useState("");
   const [remember, setRemember] = useState(true);
   const [booting, setBooting] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [loadPct, setLoadPct] = useState(0);
   const [error, setError] = useState(false);
+  const [pinDay, setPinDay] = useState(() => new Date());
   const cancelRef = useRef({ cancelled: false });
   const shellRef = useRef<HTMLDivElement>(null);
+  const pinRef = useRef(pin);
+  const pinDayRef = useRef(pinDay);
+  pinRef.current = pin;
+  pinDayRef.current = pinDay;
+  const dialKeys = useMemo(() => dailyDialKeys(pinDay), [pinDay]);
   const [glow, setGlow] = useState({ x: 50, y: 45, active: false });
 
   useEffect(() => {
@@ -78,6 +154,14 @@ export default function Login() {
     return () => {
       cancelRef.current.cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = new Date();
+      setPinDay((current) => (isSamePinDay(current, next) ? current : next));
+    }, 60_000);
+    return () => window.clearInterval(id);
   }, []);
 
   // Desktop cursor glow on the grid — skip touch / coarse pointers
@@ -106,10 +190,17 @@ export default function Login() {
     };
   }, []);
 
-  const isValid = value.trim().toLowerCase() === ACCESS_WORD;
+  const isValid = isAcceptedPin(pin, pinDay);
 
-  const enter = async () => {
-    if (!isValid || booting) return;
+  const enter = async (code?: string) => {
+    if (booting) return;
+    const attempt = code ?? pinRef.current;
+    if (!isAcceptedPin(attempt, pinDayRef.current)) {
+      setError(true);
+      setPin("");
+      pinRef.current = "";
+      return;
+    }
     cancelRef.current = { cancelled: false };
     setError(false);
     setBooting(true);
@@ -147,12 +238,59 @@ export default function Login() {
     navigate("/", { replace: true, state: { fromLogin: true, landingTab: "import" } });
   };
 
+  const pushDigit = (digit: string) => {
+    if (booting) return;
+    setError(false);
+    setPin((prev) => {
+      if (prev.length >= PIN_LEN) return prev;
+      const next = prev + digit;
+      pinRef.current = next;
+      if (next.length === PIN_LEN) {
+        window.setTimeout(() => {
+          if (isAcceptedPin(next, pinDayRef.current)) void enter(next);
+          else {
+            setError(true);
+            setPin("");
+            pinRef.current = "";
+          }
+        }, 80);
+      }
+      return next;
+    });
+  };
+
+  const backspace = () => {
+    if (booting) return;
+    setError(false);
+    setPin((prev) => {
+      const next = prev.slice(0, -1);
+      pinRef.current = next;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (booting) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea")) return;
+      if (event.key >= "0" && event.key <= "9") {
+        event.preventDefault();
+        pushDigit(event.key);
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        backspace();
+      } else if (event.key === "Enter" && pinRef.current.length === PIN_LEN) {
+        event.preventDefault();
+        void enter();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [booting, remember]);
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isValid) {
-      setError(true);
-      return;
-    }
     void enter();
   };
 
@@ -284,37 +422,93 @@ export default function Login() {
             Enter the Updates workspace
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
-            No password yet — just type &quot;updates&quot; below to continue.
+            Enter the daily 4-digit access key
           </p>
 
-          <div className="mt-5 space-y-2">
-            <label
-              htmlFor="login-access-word"
-              className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500"
-            >
-              Access word
-            </label>
-            <Input
-              id="login-access-word"
-              value={value}
-              onChange={(event) => {
-                setValue(event.target.value);
-                setError(false);
-              }}
-              placeholder='Type "updates"'
-              autoComplete="off"
-              autoFocus
-              disabled={booting}
-              className={`h-12 rounded-xl border bg-white/95 text-[14px] font-medium text-slate-900 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 focus-visible:ring-green-700/25 ${
-                error
-                  ? "border-destructive focus-visible:ring-destructive/30"
-                  : "border-slate-200/80 focus-visible:border-green-700/40"
-              }`}
-            />
-            {error && (
-              <p className="text-[12px] font-medium text-red-600">
-                Type &quot;updates&quot; to continue.
+          <div className="mt-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Access code</p>
+              <p className="text-[11px] tabular-nums text-slate-400">
+                {pin.length}/{PIN_LEN}
               </p>
+            </div>
+
+            <div className="flex items-center justify-center gap-2.5" aria-label="PIN progress" aria-live="polite">
+              {PIN_SLOT_TONES.map((tone, i) => {
+                const filled = i < pin.length;
+                return (
+                  <span
+                    key={i}
+                    className={cn(
+                      "h-3 w-10 rounded-full border transition-all duration-300 ease-out",
+                      error && filled
+                        ? "border-transparent bg-red-600 shadow-[0_4px_14px_rgba(220,38,38,0.4)]"
+                        : filled
+                          ? tone.filled
+                          : tone.empty,
+                      filled && !error && "scale-105",
+                    )}
+                  />
+                );
+              })}
+            </div>
+
+            <div
+              className={cn(
+                "rounded-2xl border px-2.5 py-2.5 transition-colors",
+                error
+                  ? "border-red-500/55 bg-red-500/[0.06]"
+                  : "border-slate-400/45 bg-gradient-to-b from-[#F1EEE6] via-[#F7F4EC] to-[#EBE7DE]",
+                "shadow-[0_14px_40px_rgba(15,23,42,0.1),inset_0_1px_0_rgba(255,255,255,0.92),inset_0_-1px_0_rgba(15,23,42,0.05)]",
+              )}
+              role="group"
+              aria-label="Access dial"
+            >
+              <div className="flex items-stretch justify-between gap-2 sm:gap-2.5">
+                {dialKeys.map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    disabled={booting}
+                    onClick={() => pushDigit(digit)}
+                    className={cn(
+                      "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-lg",
+                      "border border-slate-300/75 bg-gradient-to-b from-white to-[#F6F3EB]",
+                      "shadow-[0_1px_0_rgba(255,255,255,0.98)_inset,0_1px_2px_rgba(15,23,42,0.05)]",
+                      "text-[18px] font-medium tracking-[0.08em] text-slate-800",
+                      "transition-all duration-150 ease-out",
+                      "hover:border-green-800/50 hover:from-green-900 hover:to-green-800 hover:text-amber-300",
+                      "hover:shadow-[0_8px_18px_rgba(6,36,20,0.22)]",
+                      "active:translate-y-px active:scale-[0.98]",
+                      "disabled:opacity-40",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50",
+                    )}
+                  >
+                    {digit}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={booting || pin.length === 0}
+                  onClick={backspace}
+                  aria-label="Delete last digit"
+                  className={cn(
+                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-lg",
+                    "border border-slate-300/75 bg-gradient-to-b from-white to-[#F6F3EB]",
+                    "text-amber-700 shadow-[0_1px_0_rgba(255,255,255,0.98)_inset,0_1px_2px_rgba(15,23,42,0.05)]",
+                    "transition-all duration-150 ease-out",
+                    "hover:border-amber-500/70 hover:text-amber-800",
+                    "active:translate-y-px active:scale-[0.98]",
+                    "disabled:opacity-30",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50",
+                  )}
+                >
+                  <Delete className="size-4" strokeWidth={2.15} />
+                </button>
+              </div>
+            </div>
+            {error && (
+              <p className="text-center text-[12px] font-medium text-red-600">Incorrect code — try again.</p>
             )}
           </div>
 
@@ -336,7 +530,7 @@ export default function Login() {
           <Button
             type="submit"
             className="mt-6 h-11 w-full rounded-full bg-green-700 text-[14px] font-semibold text-white shadow-[0_10px_28px_rgba(21,128,61,0.35)] hover:bg-green-800 disabled:opacity-40"
-            disabled={!value || booting}
+            disabled={!isValid || booting}
           >
             {booting ? `Loading ${displayPct}%` : "Continue"}
             {!booting && <ArrowRight className="ml-2 h-4 w-4" />}
@@ -344,7 +538,7 @@ export default function Login() {
         </form>
 
         <p className="mt-6 text-center text-[11px] text-white/45">
-          Passwords coming soon · Masjid Al Hilal audio desk
+          Dial pad access · Masjid Al Hilal audio desk
         </p>
       </div>
     </div>
