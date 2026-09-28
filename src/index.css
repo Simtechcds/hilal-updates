@@ -59,6 +59,14 @@
     --sidebar-accent-foreground: 150 10% 25%;
     --sidebar-border: 140 15% 88%;
     --sidebar-ring: 142 55% 45%;
+
+    /* Login — selected Jade & Brass direction */
+    --login-jade: 150 66% 14%;
+    --login-jade-soft: 149 48% 35%;
+    --login-brass: 43 62% 60%;
+    --login-ivory: 43 35% 93%;
+    --login-key: 0 0% 100%;
+    --login-key-edge: 43 18% 78%;
   }
 
   .dark {
@@ -109,6 +117,13 @@
     --sidebar-accent-foreground: 140 15% 90%;
     --sidebar-border: 150 12% 20%;
     --sidebar-ring: 142 55% 50%;
+
+    --login-jade: 150 66% 14%;
+    --login-jade-soft: 149 48% 35%;
+    --login-brass: 43 62% 60%;
+    --login-ivory: 43 35% 93%;
+    --login-key: 0 0% 100%;
+    --login-key-edge: 43 18% 78%;
   }
 }
 
@@ -181,6 +196,49 @@
     linear-gradient(90deg, rgba(255, 255, 255, 0.72) 1px, transparent 1px);
   background-size: 48px 48px;
   animation: login-grid-breathe 7.5s ease-in-out infinite;
+}
+
+.login-panel {
+  background: linear-gradient(155deg, hsl(var(--login-ivory) / 0.96), hsl(var(--login-ivory) / 0.88));
+  border-color: hsl(var(--login-ivory) / 0.42);
+  box-shadow:
+    0 32px 64px -16px hsl(var(--login-jade) / 0.72),
+    0 0 0 1px hsl(var(--login-jade) / 0.72),
+    inset 0 1px 0 hsl(var(--login-key) / 0.9);
+}
+
+.login-dial-well {
+  background: hsl(var(--login-jade) / 0.065);
+  border-color: hsl(var(--login-key) / 0.7);
+  box-shadow: inset 0 2px 7px hsl(var(--login-jade) / 0.12), 0 1px 0 hsl(var(--login-key) / 0.85);
+}
+
+.login-dial-key {
+  background: linear-gradient(180deg, hsl(var(--login-key)), hsl(var(--login-ivory)));
+  border-color: hsl(var(--login-jade) / 0.12);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--login-key)),
+    0 4px 0 hsl(var(--login-key-edge)),
+    0 7px 12px hsl(var(--login-jade) / 0.08);
+}
+
+.login-dial-key:hover {
+  color: hsl(var(--login-ivory));
+  background: hsl(var(--login-jade-soft));
+  border-color: hsl(var(--login-jade) / 0.25);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--login-key) / 0.2),
+    0 4px 0 hsl(var(--login-jade)),
+    0 9px 18px hsl(var(--login-jade) / 0.22);
+}
+
+.login-dial-key:active {
+  box-shadow: inset 0 2px 4px hsl(var(--login-jade) / 0.18), 0 1px 0 hsl(var(--login-key-edge));
+}
+
+.login-progress-filled {
+  background: linear-gradient(90deg, hsl(var(--login-brass)), hsl(43 72% 68%));
+  box-shadow: inset 0 1px 0 hsl(var(--login-key) / 0.45), 0 3px 12px hsl(var(--login-brass) / 0.38);
 }
 
 @keyframes login-grid-breathe {
