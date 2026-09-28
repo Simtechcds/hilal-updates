@@ -385,7 +385,7 @@ export default function Login() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="login-panel rounded-[32px] border p-7 backdrop-blur-3xl md:p-9">
+        <form onSubmit={handleSubmit} className="login-panel rounded-[32px] border p-7 font-['Manrope'] backdrop-blur-3xl md:p-9">
           <div className="mb-3 flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--login-jade-soft))]" aria-hidden />
             <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(var(--login-jade-soft))]">Workspace</span>
