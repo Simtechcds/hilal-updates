@@ -43,9 +43,13 @@ const extractCategoryHint = (...values: Array<string | undefined>) => {
   return "";
 };
 
+const MORNING_FAMILY = new Set(["morning", "fajr", "fajr advices"]);
+
 const categoriesCompatible = (left?: string, right?: string) => {
   if (!left || !right) return false;
   if (left === right) return true;
+  // The Masjid Site morning page is labelled Fajr. That is the Morning programme.
+  if (MORNING_FAMILY.has(left) && MORNING_FAMILY.has(right)) return true;
   // Prefix only ("shubguzari after asr" ↔ "shubguzari"). Never "saturday morning" ↔ "morning".
   if (left.startsWith(`${right} `) || right.startsWith(`${left} `)) return true;
   return SHUBGUZARI_FAMILY.has(left) && SHUBGUZARI_FAMILY.has(right);
@@ -277,6 +281,55 @@ export const getSourceScanItemDateToken = (item: SourceScanItem) =>
   normalizeDateForMatch(item.title) ??
   normalizeDateForMatch(extractFileName(item.audioUrl));
 
+type CatalogueMatchIndex = {
+  byUrl: Map<string, ExistingMatchRecord>;
+  byEpisodeId: Map<string, ExistingMatchRecord>;
+  byDate: Map<string, ExistingMatchRecord[]>;
+  byExactVariant: Map<string, ExistingMatchRecord>;
+};
+
+const catalogueIndexes = new WeakMap<ExistingMatchRecord[], CatalogueMatchIndex>();
+
+/** Built once per catalogue array. Later files look up the lecture day, not every episode. */
+const indexCatalogue = (records: ExistingMatchRecord[]): CatalogueMatchIndex => {
+  const cached = catalogueIndexes.get(records);
+  if (cached) {
+    return cached;
+  }
+
+  const byUrl = new Map<string, ExistingMatchRecord>();
+  const byEpisodeId = new Map<string, ExistingMatchRecord>();
+  const byDate = new Map<string, ExistingMatchRecord[]>();
+  const byExactVariant = new Map<string, ExistingMatchRecord>();
+
+  for (const record of records) {
+    if (record.audioUrl && !byUrl.has(record.audioUrl)) {
+      byUrl.set(record.audioUrl, record);
+    }
+    if (record.episodeId && !byEpisodeId.has(record.episodeId)) {
+      byEpisodeId.set(record.episodeId, record);
+    }
+    for (const variant of record.variants) {
+      if (variant && !byExactVariant.has(variant)) {
+        byExactVariant.set(variant, record);
+      }
+    }
+    if (!record.dateToken) {
+      continue;
+    }
+    const bucket = byDate.get(record.dateToken);
+    if (bucket) {
+      bucket.push(record);
+    } else {
+      byDate.set(record.dateToken, [record]);
+    }
+  }
+
+  const index = { byUrl, byEpisodeId, byDate, byExactVariant };
+  catalogueIndexes.set(records, index);
+  return index;
+};
+
 export const getExistingAudioMatch = (
   item: SourceScanItem,
   existingMatchRecords: ExistingMatchRecord[],
@@ -285,19 +338,18 @@ export const getExistingAudioMatch = (
     return { matched: false };
   }
 
+  const index = indexCatalogue(existingMatchRecords);
   const sourceAudioUrl = normalizeAudioUrlForMatch(item.audioUrl);
   if (sourceAudioUrl) {
-    const urlMatch = existingMatchRecords.find(
-      (record) => record.audioUrl && record.audioUrl === sourceAudioUrl,
-    );
+    const urlMatch = index.byUrl.get(sourceAudioUrl);
     if (urlMatch) {
       return { matched: true, reason: urlMatch.episodeId ? "episode-id" : "pipeline" };
     }
   }
 
   const sourceEpisodeId = extractCaptivateEpisodeId(item.audioUrl);
-
-  if (sourceEpisodeId && existingMatchRecords.some((record) => record.episodeId === sourceEpisodeId)) {
+  const episodeMatch = sourceEpisodeId ? index.byEpisodeId.get(sourceEpisodeId) : undefined;
+  if (episodeMatch) {
     return { matched: true, reason: "episode-id" };
   }
 
@@ -320,10 +372,19 @@ export const getExistingAudioMatch = (
     extractCategoryHint(item.section, item.title, extractFileName(item.audioUrl));
   const sourceSizeMb = parseSizeToMb(item.size);
   const sourceDurationSec = parseDurationToSeconds(item.duration);
+  // Lecture day first. A dated file only compares that day's episodes.
+  const sameDay = sourceDateToken ? index.byDate.get(sourceDateToken) ?? [] : existingMatchRecords;
+
+  for (const candidate of sourceCandidates) {
+    const exact = index.byExactVariant.get(candidate);
+    if (exact) {
+      return { matched: true, reason: "name" };
+    }
+  }
 
   // Date + duration fingerprint (same day, nearly same length).
   if (sourceDateToken && sourceDurationSec !== undefined) {
-    const durationMatch = existingMatchRecords.find(
+    const durationMatch = sameDay.find(
       (record) =>
         record.dateToken === sourceDateToken &&
         durationsCloseEnough(sourceDurationSec, record.durationSeconds) &&
@@ -336,7 +397,7 @@ export const getExistingAudioMatch = (
 
   // Date + file size fingerprint (same day, nearly same size).
   if (sourceDateToken && sourceSizeMb !== undefined) {
-    const sizeMatch = existingMatchRecords.find(
+    const sizeMatch = sameDay.find(
       (record) =>
         record.dateToken === sourceDateToken &&
         sizesCloseEnough(sourceSizeMb, record.sizeMb) &&
@@ -349,7 +410,7 @@ export const getExistingAudioMatch = (
 
   // Date + category (incl. Shubguzari parent ↔ programme children).
   if (sourceDateToken && sourceCategoryToken) {
-    const dateCategoryMatch = existingMatchRecords.find(
+    const dateCategoryMatch = sameDay.find(
       (existingRecord) =>
         existingRecord.dateToken === sourceDateToken &&
         categoriesCompatible(sourceCategoryToken, existingRecord.categoryToken),
@@ -362,9 +423,7 @@ export const getExistingAudioMatch = (
   // Date-only MEGA files with no category still match pipeline/CSV by same calendar day
   // when the existing record also has no conflicting different category required.
   if (sourceDateToken && !sourceCategoryToken) {
-    const sameDayRecords = existingMatchRecords.filter(
-      (record) => record.dateToken === sourceDateToken,
-    );
+    const sameDayRecords = sameDay;
     if (sameDayRecords.length === 1) {
       return { matched: true, reason: "date-only" };
     }
@@ -372,9 +431,7 @@ export const getExistingAudioMatch = (
 
   // Undecrypted / unnamed MEGA files: names never match CSV — use date (+ section family).
   if (opaqueTitle && sourceDateToken) {
-    const sameDayRecords = existingMatchRecords.filter(
-      (record) => record.dateToken === sourceDateToken,
-    );
+    const sameDayRecords = sameDay;
     if (sameDayRecords.length > 0) {
       const compatible = sourceCategoryToken
         ? sameDayRecords.filter(
@@ -402,7 +459,7 @@ export const getExistingAudioMatch = (
     return { matched: false };
   }
 
-  for (const existingRecord of existingMatchRecords) {
+  for (const existingRecord of sameDay) {
     const hasVariantMatch = sourceCandidates.some((candidate) =>
       existingRecord.variants.some(
         (existingValue) =>

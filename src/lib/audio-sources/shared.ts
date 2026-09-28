@@ -45,15 +45,27 @@ const fileNameFromUrl = (audioUrl?: string) => {
   }
 };
 
-/** Same lecture even when the URL or hyphen/space title differs. */
-export const sourceLectureKey = (item: { title?: string; audioUrl?: string; section?: string }) => {
-  const file = fileNameFromUrl(item.audioUrl).replace(/\.mp3$/i, "");
-  const basis = file || item.title || "";
-  return `${item.section ?? ""} ${basis}`
+const normalizeLectureText = (value: string) =>
+  value
     .toLowerCase()
+    .replace(/\.mp3\b/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+/** Same lecture even when the URL, hyphenation, or title wording differs. */
+export const sourceLectureKey = (item: { title?: string; audioUrl?: string; section?: string }) => {
+  const file = normalizeLectureText(fileNameFromUrl(item.audioUrl));
+  const title = normalizeLectureText(item.title ?? "");
+  const section = normalizeLectureText(item.section ?? "");
+  const body = title || file;
+  if (!body) {
+    return "";
+  }
+  if (!section || body === section || body.startsWith(`${section} `)) {
+    return body;
+  }
+  return `${section} ${body}`;
 };
 
 /** Newest recordings first. The date in the filename wins over page order. */

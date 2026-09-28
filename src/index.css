@@ -124,11 +124,10 @@
 }
 
 @layer components {
-  /* Shared glass fill — stronger solid surface for crisp text contrast */
+  /* Solid working surface. The photo stays behind the page, not blurred through every card. */
   .glass,
   .sidebar-glass {
-    background-color: rgb(255 255 255 / 0.92);
-    @apply backdrop-blur-xl;
+    background-color: hsl(var(--card));
   }
 
   .glass {
@@ -150,7 +149,7 @@
   }
 
   .glass-card:hover {
-    background-color: rgb(255 255 255 / 0.96);
+    background-color: hsl(var(--card));
     box-shadow: 
       0 8px 32px -4px hsl(var(--glass-shadow)),
       0 0 0 1px hsl(var(--glass-border)),
@@ -163,10 +162,9 @@
       inset -1px 0 0 0 hsl(0 0% 100% / 0.15);
   }
 
-  /* Nested panels / blocks — same fill as glass cards */
+  /* Nested panels / blocks — same solid fill as glass cards */
   .glass-panel {
-    background-color: rgb(255 255 255 / 0.92);
-    @apply backdrop-blur-xl;
+    background-color: hsl(var(--card));
   }
 }
 

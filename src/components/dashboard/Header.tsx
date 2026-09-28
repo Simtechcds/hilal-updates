@@ -47,7 +47,7 @@ export const Header = ({
   };
 
   return (
-    <header className="mb-6 rounded-3xl border-2 border-green-900/25 bg-white/75 pr-4 pl-16 md:px-5 py-4 shadow-md backdrop-blur-xl">
+    <header className="mb-6 rounded-3xl border-2 border-green-900/25 bg-card pr-4 pl-16 md:px-5 py-4 shadow-md">
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">

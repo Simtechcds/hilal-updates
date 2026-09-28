@@ -20,6 +20,8 @@ import { resolveFromRoot, readJson, writeJson } from "./captivate/shared.js";
 import { executeLocalPublish } from "./local-publish-service.js";
 import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
 import { reportFound, reportPublished } from "./email-report.js";
+import { loadPublishedCatalogue, publishedCatalogueStatus } from "./published-catalogue.js";
+import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
@@ -53,67 +55,25 @@ const normalizeDedupeKey = (title) =>
     .trim();
 
 /**
- * Extract metadata from a scan item title.
- * Titles come as: "Category • DD-Month-YYYY-Title-Speaker.mp3"
+ * Same title parse as the Import screen, so Fajr becomes Morning and the
+ * speaker is taken from the filename.
  */
-const buildMetadataFromItem = (item) => {
-  const rawTitle = item.title || item.audioUrl?.split("/").pop()?.replace(/\.mp3$/i, "") || "Unknown";
-
-  let category = "";
-  let workingTitle = rawTitle;
-
-  // Extract category from "Category • rest" prefix format
-  const bulletMatch = rawTitle.match(/^([^•]+)\s*•\s*(.+)/);
-  if (bulletMatch) {
-    category = bulletMatch[1].trim();
-    workingTitle = bulletMatch[2].trim();
-  }
-
-  // Normalise separators: replace underscores and multiple spaces with a single space,
-  // but KEEP hyphens so "29 June 2026 - Morning Discourses - Speaker" stays intact.
-  const cleanTitle = workingTitle.replace(/\.mp3$/i, "").replace(/_/g, " ").replace(/\s{2,}/g, " ").trim();
-
-  // Extract speaker — look for honorific patterns
-  let speaker = "";
-  const speakerMatch = cleanTitle.match(/(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)[\s-]+[\w.]+(?:[\s-]+[\w.]+){0,3}/i);
-  if (speakerMatch) {
-    speaker = speakerMatch[0].trim().replace(/-/g, " ");
-  }
-
-  // If no category from bullet prefix, detect from title/source
-  if (!category) {
-    const categoryPatterns = [
-      { pattern: /after\s*as[ar]r?/i, category: "After Asr" },
-      { pattern: /after\s*maghrib/i, category: "After Maghrib" },
-      { pattern: /haya+tus/i, category: "Hayatus Sahaba" },
-      { pattern: /saturday\s*morning|shubguzar[iy]e?\s+saturday/i, category: "Saturday Morning" },
-      { pattern: /jumuah|jummah|jummuah/i, category: "Jumuah" },
-      { pattern: /morning|fajr/i, category: "Morning" },
-      { pattern: /special/i, category: "Special" },
-      { pattern: /ramadaan|ramadan/i, category: "Ramadaan" },
-      { pattern: /taraweeh/i, category: "Taraweeh" },
-      { pattern: /nikah/i, category: "Nikah" },
-      { pattern: /jalsa/i, category: "Jalsa" },
-      { pattern: /shubguzar[iy]e?/i, category: "Shubguzari" },
-    ];
-
-    for (const { pattern, category: cat } of categoryPatterns) {
-      if (pattern.test(cleanTitle) || pattern.test(item.source || "")) {
-        category = cat;
-        break;
-      }
-    }
-  }
-
-  const yearMatch = cleanTitle.match(/\b(20\d{2})\b/);
-  const year = yearMatch ? yearMatch[1] : new Date().getFullYear().toString();
+const buildMetadataFromItem = (item, parseAudioTitle) => {
+  const fileTitle = item.title || item.audioUrl?.split("/").pop()?.replace(/\.mp3$/i, "") || "Unknown";
+  const section = String(item.section || "").trim();
+  const rawTitle = section && !fileTitle.includes("•") ? `${section} • ${fileTitle}` : fileTitle;
+  const parsed = parseAudioTitle ? parseAudioTitle(rawTitle) : { cleanTitle: rawTitle, speaker: "", category: "", year: "" };
+  const category = programmeCategory(parsed.category, item);
+  const speaker = String(parsed.speaker || "").trim();
+  const title = String(parsed.cleanTitle || rawTitle).replace(/\.mp3$/i, "").trim();
+  const yearMatch = title.match(/\b(20\d{2})\b/);
 
   return {
-    title: cleanTitle,
+    title,
     speaker,
     category,
     album: category,
-    year,
+    year: parsed.year || (yearMatch ? yearMatch[1] : new Date().getFullYear().toString()),
     genre: "Lecture",
     thumbnail: "",
   };
@@ -255,12 +215,28 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       logError(`[Auto-Scan] Mixlr scan failed: ${err.message}`);
     }
 
+    let parseAudioTitle = null;
+    try {
+      ({ parseAudioTitle } = await import("../src/lib/audio-utils.ts"));
+    } catch (err) {
+      logError(`[Auto-Scan] Title parser unavailable: ${err.message}`);
+    }
+
+    const catalogue = await loadPublishedCatalogue().catch((err) => {
+      logError(`[Auto-Scan] Captivate catalogue check failed: ${err.message}`);
+      return { keys: new Set(), failed: new Set(["morning", "jumuah", "special", "nikah", "taraweeh", "after asr", "after maghrib", "hayatus sahaba", "saturday morning"]) };
+    });
+
+    const catalogueState = (item) =>
+      publishedCatalogueStatus(catalogue, item, buildMetadataFromItem(item, parseAudioTitle));
+
     for (const { item, provider } of allItems) {
       if (!EMAIL_PROVIDERS.has(provider)) continue;
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
       const dedupeKey = normalizeDedupeKey(item.title);
       if (processedTitles.has(dedupeKey) || processedUrls.has(audioUrl)) continue;
+      if (!mentionInFoundMail(catalogueState(item))) continue;
       foundItems.push({
         title: item.title,
         source: sourceLabel(provider, item),
@@ -301,7 +277,21 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
         continue;
       }
 
-      const metadata = buildMetadataFromItem(item);
+      const metadata = buildMetadataFromItem(item, parseAudioTitle);
+      const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
+      if (step === "skip-already") {
+        log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
+        newProcessedTitles.push(dedupeKey);
+        newProcessedUrls.push(audioUrl);
+        skippedCount++;
+        await persistProgress();
+        continue;
+      }
+      if (step === "skip-unchecked") {
+        log(`[Auto-Scan] Skipped (Captivate feed not checked): ${item.title}`);
+        skippedCount++;
+        continue;
+      }
 
       if (!isMetadataComplete(metadata)) {
         log(`[Auto-Scan] Skipped (incomplete metadata): ${item.title}`);
@@ -309,13 +299,11 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
         continue;
       }
 
-      // Determine Khatani vs Hilal
-      const isKhatani = /khatani/i.test(metadata.speaker);
-      const reviewItemId = isKhatani
-        ? `auto-${Date.now()}-khatani`
-        : `auto-${Date.now()}`;
+      // Hilal sources publish to the Hilal shows. A Khatani speaker still belongs
+      // on Morning / Jumuah there. The Khatani show stays a manual publish.
+      const reviewItemId = `auto-${Date.now()}`;
 
-      log(`[Auto-Scan] Publishing: ${metadata.title} [${isKhatani ? "Khatani" : "iHilal"}] (from ${provider})`);
+      log(`[Auto-Scan] Publishing: ${metadata.title} (from ${provider})`);
 
       try {
         const records = await executeLocalPublish({
@@ -329,30 +317,37 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
           },
           cloudDriveConfig: {
             provider: "Dropbox",
-            archiveFolder: isKhatani
-              ? (process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani")
-              : (process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal"),
+            archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal",
             shareUrl: "",
           },
           podcastFeedConfig: { provider: "Captivate" },
         });
 
-        publishedCount++;
-        publishedItems.push({
+        const mailed = mailablePublishedItem({
+          records,
+          publishCaptivate,
           title: metadata.title,
           key: audioUrl || dedupeKey,
         });
+        if (!mailed) {
+          errorCount++;
+          const captivateRecord = records.find((record) => record.destination === "podcast");
+          const reason = captivateRecord?.errorMessage || "Captivate did not publish";
+          logError(`[Auto-Scan] Not published: ${metadata.title} — ${reason}`);
+          continue;
+        }
+
+        publishedCount++;
+        publishedItems.push(mailed);
         newProcessedTitles.push(dedupeKey);
         newProcessedUrls.push(audioUrl);
-        log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
+        log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
 
-        // Log to Google Sheets
-        logPublishRecordsToSheet(records, { metadata, audioUrl, source: isKhatani ? "Khatani" : "iHilal" })
-          .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));      } catch (err) {
+        logPublishRecordsToSheet(records, { metadata, audioUrl, source: "iHilal" })
+          .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));
+      } catch (err) {
         errorCount++;
-        logError(`[Auto-Scan] ❌ Failed: ${metadata.title} — ${err.message}`);
-        // Still mark as processed to avoid retrying broken items forever
-        newProcessedTitles.push(dedupeKey);
+        logError(`[Auto-Scan] Failed: ${metadata.title} — ${err.message}`);
       }
 
       await persistProgress();

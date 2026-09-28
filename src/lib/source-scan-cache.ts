@@ -212,13 +212,29 @@ const isExistingAudioFeed = (entry: unknown): entry is ExistingAudioFeed =>
   typeof (entry as ExistingAudioFeed).url === "string" &&
   typeof (entry as ExistingAudioFeed).enabled === "boolean";
 
+let memoryCatalogue: { raw: string; results: ExistingAudioScanResult[] } | null = null;
+
+/** Parsed once. Later reads reuse this until the saved catalogue string changes. */
 export const readCachedExistingAudioResults = (): ExistingAudioScanResult[] => {
-  const parsed = safeStorage.getJSON<unknown>(EXISTING_AUDIO_RESULTS_KEY, []);
-  if (!Array.isArray(parsed)) {
-    return [];
+  const raw = safeStorage.get(EXISTING_AUDIO_RESULTS_KEY) ?? "";
+  if (memoryCatalogue && memoryCatalogue.raw === raw) {
+    return memoryCatalogue.results;
   }
 
-  return parsed.filter(isExistingAudioScanResult);
+  if (!raw) {
+    memoryCatalogue = { raw: "", results: [] };
+    return memoryCatalogue.results;
+  }
+
+  let parsed: unknown = [];
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = [];
+  }
+  const results = Array.isArray(parsed) ? parsed.filter(isExistingAudioScanResult) : [];
+  memoryCatalogue = { raw, results };
+  return results;
 };
 
 export const readCachedExistingAudioFeeds = (): ExistingAudioFeed[] => {
@@ -272,6 +288,10 @@ export const persistExistingAudioScanCache = ({
   }
   lastPersistedCatalogue = signature;
   safeStorage.setJSON(EXISTING_AUDIO_RESULTS_KEY, results);
+  memoryCatalogue = {
+    raw: safeStorage.get(EXISTING_AUDIO_RESULTS_KEY) ?? "",
+    results,
+  };
   safeStorage.setJSON(EXISTING_AUDIO_FEEDS_KEY, feeds);
   safeStorage.set(EXISTING_AUDIO_FEEDS_VERSION_KEY, String(EXISTING_AUDIO_FEEDS_VERSION));
   void import("@/lib/rss-catalogue").then(({ persistRssCatalogueToDisk }) => {

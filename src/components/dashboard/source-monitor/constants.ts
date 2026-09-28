@@ -98,6 +98,7 @@ export const DATE_MONTH_INDEX: Record<string, number> = {
   sep: 8,
   sept: 8,
   september: 8,
+  septembert: 8,
   oct: 9,
   october: 9,
   nov: 10,

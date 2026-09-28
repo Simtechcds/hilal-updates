@@ -12,7 +12,7 @@ export const SourceMonitor = (props: SourceMonitorProps) => {
     <>
       <Tabs value={vm.activeSourceTab} onValueChange={vm.setActiveSourceTab} className="space-y-4">
         <div className="flex justify-center">
-          <TabsList className="grid h-auto w-full max-w-md grid-cols-2 rounded-2xl border border-border/50 bg-white/75 p-1.5 shadow-sm backdrop-blur-md">
+          <TabsList className="grid h-auto w-full max-w-md grid-cols-2 rounded-2xl border border-border/50 bg-card p-1.5 shadow-sm">
             <TabsTrigger
               value="new"
               className="rounded-xl px-6 py-2.5 text-sm font-semibold text-muted-foreground transition-all data-[state=active]:bg-green-700 data-[state=active]:text-white data-[state=active]:shadow-sm"

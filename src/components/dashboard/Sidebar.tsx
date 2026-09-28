@@ -339,7 +339,7 @@ export function Sidebar({
       <div className="fixed top-4 left-4 z-50 md:hidden">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-white/75 backdrop-blur-sm border-border/50 shadow-lg" aria-label="Open navigation menu">
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-card border-border/50 shadow-lg" aria-label="Open navigation menu">
               <Menu className="h-5 w-5" />
             </Button>
           </SheetTrigger>

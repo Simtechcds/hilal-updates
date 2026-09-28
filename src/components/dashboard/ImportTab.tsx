@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, type ReactNode } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Upload, Inbox, Radio, Building2, RefreshCw,
   Loader2, CheckCircle2, FolderOpen, Link2, AlertCircle, Cloud,
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { toast } from "@/components/ui/sonner";
 import { sortSourceScanItemsByNewest } from "@/lib/audio-sources/shared";
-import type { SourceScanSummary } from "@/lib/audio-sources/types";
+import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/types";
 import type { AudioItem } from "@/types/dashboard";
 import {
   buildMetadataFromAudioItem,
@@ -27,6 +28,7 @@ import {
   takeImportPreviewItems,
 } from "@/components/dashboard/source-monitor/queue-helpers";
 import { getMegaSection } from "@/components/dashboard/source-monitor/utils";
+import { importRowAction, type ImportRowAction } from "@/lib/import-row-action";
 
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -58,6 +60,11 @@ const isItemReady = (result: SourceScanSummary, item: SourceScanSummary["items"]
   const draft = reviewMetadataFromDraft(buildMetadataFromAudioItem(createPendingAudioItem(result, item)));
   return isMetadataComplete(draft);
 };
+
+const importActionFor = (
+  result: SourceScanSummary,
+  item: SourceScanSummary["items"][number],
+): ImportRowAction => importRowAction(item, isItemReady(result, item));
 
 // ─── Panel: Local / URL ────────────────────────────────────────────────────
 
@@ -242,13 +249,59 @@ function InboxPanel({ files, importing, onImport, onDelete }: {
 
 // ─── Shared: Source Item Row ───────────────────────────────────────────────
 
-function SourceItemRow({ title, subtitle, category, likelyType, importing, ready, isNew, onImport }: {
+function VirtualSourceRows({
+  items,
+  renderItem,
+}: {
+  items: SourceScanItem[];
+  renderItem: (item: SourceScanItem) => ReactNode;
+}) {
+  const parentRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 76,
+    overscan: 6,
+  });
+
+  return (
+    <div ref={parentRef} className="max-h-[65vh] overflow-y-auto pr-0.5">
+      <div
+        style={{
+          height: `${virtualizer.getTotalSize()}px`,
+          width: "100%",
+          position: "relative",
+        }}
+      >
+        {virtualizer.getVirtualItems().map((virtualRow) => (
+          <div
+            key={virtualRow.key}
+            data-index={virtualRow.index}
+            ref={virtualizer.measureElement}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              transform: `translateY(${virtualRow.start}px)`,
+              paddingBottom: 4,
+            }}
+          >
+            {renderItem(items[virtualRow.index])}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SourceItemRow({ title, subtitle, category, likelyType, importing, action, isNew, onImport }: {
   title: string;
   subtitle: string;
   category?: string;
   likelyType?: string;
   importing: boolean;
-  ready: boolean;
+  action: ImportRowAction;
   isNew?: boolean;
   onImport: () => void;
 }) {
@@ -277,14 +330,25 @@ function SourceItemRow({ title, subtitle, category, likelyType, importing, ready
         </div>
         <p className="text-[11px] text-muted-foreground font-mono mt-0.5">{subtitle}</p>
       </div>
-      <button type="button" disabled={importing || !ready} onClick={onImport}
-        title={!ready ? "Missing title, speaker or category" : "Import and send to process"}
+      <button type="button" disabled={importing || action === "published" || action === "loading"} onClick={onImport}
+        title={
+          action === "published"
+            ? "Already on Captivate"
+            : action === "loading"
+              ? "Captivate catalogue is still loading"
+              : action === "review"
+                ? "Speaker or category still needs a check. Sends it to the queue."
+                : "Import and send to process"
+        }
         className={cn(
           "rounded-full h-8 px-3 text-[12px] font-medium flex items-center gap-1.5 ml-2 shrink-0 transition-all",
-          ready ? "text-white disabled:opacity-60" : "bg-amber-500/15 text-amber-700 border border-amber-500/30 cursor-not-allowed",
+          action === "import" && "text-white disabled:opacity-60",
+          action === "review" && "bg-amber-500/15 text-amber-800 border border-amber-500/30",
+          action === "published" && "bg-emerald-600/10 text-emerald-800 border border-emerald-600/25 cursor-default",
+          action === "loading" && "bg-muted text-muted-foreground border border-border cursor-default",
         )}
-        style={ready ? { background: "hsl(var(--primary))" } : {}}>
-        {importing ? <Loader2 className="w-3 h-3 animate-spin" /> : ready ? "Import" : <><AlertCircle className="w-3 h-3" />Review</>}
+        style={action === "import" ? { background: "hsl(var(--primary))" } : {}}>
+        {importing ? <Loader2 className="w-3 h-3 animate-spin" /> : action === "import" ? "Import" : action === "published" ? "Published" : action === "loading" ? "Loading" : <><AlertCircle className="w-3 h-3" />Review</>}
       </button>
     </div>
   );
@@ -321,7 +385,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
     }
     return counts;
   }, [active.provider, active.result]);
-  // New = not on CSV / RSS / queue. Unticked = latest 10 per programme section.
+  // New = not on CSV / RSS / queue. Unticked = the full newest-first list.
   const items = useMemo(() => {
     const filtered = showNewOnly ? sorted.filter((item) => item.state === "new") : sorted;
     const sectioned =
@@ -330,14 +394,6 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
         : filtered;
     return sortSourceScanItemsByNewest(sectioned);
   }, [active.provider, selectedMegaSection, showNewOnly, sorted]);
-  const readyById = useMemo(() => {
-    const map = new Map<string, boolean>();
-    if (!active.result) return map;
-    for (const item of items) {
-      map.set(String(item.id), isItemReady(active.result, item));
-    }
-    return map;
-  }, [active.result, items]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -373,16 +429,18 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
         <Checkbox
           checked={showNewOnly}
           onCheckedChange={(checked) => setShowNewOnly(checked === true)}
-          aria-label="Show only new files not on CSV or RSS"
+          aria-label="Show only new lectures"
         />
         <span className="text-[12px] text-muted-foreground">
-          New only
           {activeNewCount > 0 ? (
-            <span className="text-foreground/70"> · {activeNewCount} not on CSV/RSS</span>
+            <>
+              New lecture
+              <span className="text-foreground/70"> · {activeNewCount}</span>
+            </>
           ) : sorted.length > 0 ? (
-            <span className="text-emerald-700/80"> · all synced</span>
+            <span className="text-emerald-700/80">Already published</span>
           ) : (
-            <span> · not on CSV/RSS</span>
+            "New lecture"
           )}
         </span>
       </label>
@@ -432,7 +490,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
               ALL UP TO DATE
             </p>
             <p className="max-w-[240px] text-[11px] leading-relaxed text-emerald-900/70">
-              Nothing new to chase — every file here is already on CSV/RSS.
+              Already published.
             </p>
           </div>
         ) : (
@@ -444,28 +502,30 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
             </p>
             <p className="text-[11px] text-muted-foreground">
               {showNewOnly
-                ? "Everything here is already on CSV/RSS (or in the queue)."
+                ? "Already published."
                 : "Run a scan to load the latest MEGA and Masjid Site files."}
             </p>
           </div>
         )
       ) : (
-        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
-          {items.map((item) => {
+        <VirtualSourceRows
+          items={items}
+          renderItem={(item) => {
             if (!active.result) return null;
             const audioItem = createPendingAudioItem(active.result, item);
             return (
-              <SourceItemRow key={item.id}
+              <SourceItemRow
                 title={audioItem.title || item.title || item.id}
                 subtitle={[item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 importing={importing === String(item.id)}
-                ready={readyById.get(String(item.id)) ?? false}
+                action={importActionFor(active.result, item)}
                 isNew={item.state === "new"}
-                onImport={() => onImport(audioItem)} />
+                onImport={() => onImport(audioItem)}
+              />
             );
-          })}
-        </div>
+          }}
+        />
       )}
     </div>
   );
@@ -489,17 +549,9 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
   const active = sources.find((s) => s.id === source)!;
   // Newest by date first (same rule as MEGA / Masjid Site).
   const items = useMemo(
-    () => sortSourceScanItemsByNewest(active.result?.items ?? []).slice(0, 10),
+    () => sortSourceScanItemsByNewest(active.result?.items ?? []),
     [active.result?.items],
   );
-  const readyById = useMemo(() => {
-    const map = new Map<string, boolean>();
-    if (!active.result) return map;
-    for (const item of items) {
-      map.set(String(item.id), isItemReady(active.result, item));
-    }
-    return map;
-  }, [active.result, items]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
@@ -546,24 +598,26 @@ function LiveAndMixlrPanel({ liveMasjidResult, mixlrResult, isScanning, onRunSca
           <p className="text-[11px] text-muted-foreground">Run a scan to load the latest Live Masjid and Mixlr files.</p>
         </div>
       ) : (
-        <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
-          {items.map((item) => {
+        <VirtualSourceRows
+          items={items}
+          renderItem={(item) => {
             if (!active.result) return null;
             const audioItem = createPendingAudioItem(active.result, item);
             const likelyType = active.provider === "livemasjid" ? getLikelyLiveMasjidType(item) : undefined;
             return (
-              <SourceItemRow key={item.id}
+              <SourceItemRow
                 title={audioItem.title || item.title || item.id}
                 subtitle={[item.duration, item.size, item.recordedAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                 category={item.section}
                 likelyType={likelyType}
                 importing={importing === String(item.id)}
-                ready={readyById.get(String(item.id)) ?? false}
+                action={importActionFor(active.result, item)}
                 isNew={item.state === "new"}
-                onImport={() => onImport(audioItem)} />
+                onImport={() => onImport(audioItem)}
+              />
             );
-          })}
-        </div>
+          }}
+        />
       )}
     </div>
   );

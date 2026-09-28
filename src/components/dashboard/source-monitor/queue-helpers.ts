@@ -14,12 +14,9 @@ import { getSourceScanItemDateToken } from "./utils-existing-match";
 export const REVIEW_READY_PROVIDERS = new Set<Source["provider"]>(["masjid-site", "mega-drive", "mixlr"]);
 const RERUNABLE_PROVIDERS = REVIEW_READY_PROVIDERS;
 
-const IMPORT_PREVIEW_LIMIT = 10;
-
-/** Import tab: newest N per programme section so Special is not crowded out by Morning/Jumuah. */
+/** Import tab: every recording, newest first. The same lecture is listed once. */
 export const takeImportPreviewItems = (
   result: SourceScanSummary | undefined,
-  limit = IMPORT_PREVIEW_LIMIT,
 ): SourceScanItem[] => {
   if (!result?.items.length) {
     return [];
@@ -59,9 +56,7 @@ export const takeImportPreviewItems = (
     for (const section of sectionOrder) {
       const sectionItems = bySection.get(section);
       if (!sectionItems?.length) continue;
-      merged.push(
-        ...sortItemsByRecordedDateDesc(sectionItems, getSourceScanItemDateToken).slice(0, limit),
-      );
+      merged.push(...sortItemsByRecordedDateDesc(sectionItems, getSourceScanItemDateToken));
     }
 
     return sortItemsByRecordedDateDesc(merged, getSourceScanItemDateToken);
@@ -78,13 +73,13 @@ export const takeImportPreviewItems = (
 
     const merged: SourceScanItem[] = [];
     for (const sectionItems of bySection.values()) {
-      merged.push(...sortSourceScanItemsByNewest(sectionItems).slice(0, limit));
+      merged.push(...sortSourceScanItemsByNewest(sectionItems));
     }
 
     return sortSourceScanItemsByNewest(merged);
   }
 
-  return sortSourceScanItemsByNewest(items).slice(0, limit);
+  return sortSourceScanItemsByNewest(items);
 };
 
 export const resolveSourceTab = (sourceView: SourceMonitorProps["sourceView"]) => {

@@ -62,6 +62,7 @@ function extractMasjidSiteRecordedAt(audioUrl: string) {
     august: 7,
     aug: 7,
     september: 8,
+    septembert: 8,
     sep: 8,
     october: 9,
     oct: 9,

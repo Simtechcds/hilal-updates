@@ -15,7 +15,7 @@ export const FilterTabs = ({
   getCount,
 }: FilterTabsProps) => (
   <div className="flex justify-center">
-    <div className="inline-flex rounded-2xl border border-border/50 bg-white/75 p-1.5 shadow-sm backdrop-blur-md">
+    <div className="inline-flex rounded-2xl border border-border/50 bg-card p-1.5 shadow-sm">
       {tabs.map((tab) => {
         const count = getCount?.(tab.id) ?? 0;
 

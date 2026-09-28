@@ -174,7 +174,7 @@ export const NewSourceResultSection = ({
       {result.provider === "mega-drive" && (
         <div className="mt-4 rounded-2xl border border-border/40 bg-white/75 p-3">
           <div className="flex justify-center">
-            <div className="inline-flex flex-wrap justify-center items-center gap-1 rounded-2xl border border-border/50 bg-white/75 p-1.5 shadow-sm backdrop-blur-md">
+            <div className="inline-flex flex-wrap justify-center items-center gap-1 rounded-2xl border border-border/50 bg-card p-1.5 shadow-sm">
               <span className="rounded-xl px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-blue-800 bg-blue-700/10 border border-blue-700/25">
                 MEGA Sections
               </span>

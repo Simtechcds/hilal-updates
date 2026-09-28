@@ -363,7 +363,7 @@ export const SettingsContent = ({
       </div>
 
       <Tabs defaultValue="cloud-drive" className="space-y-4">
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl border border-border/50 bg-white/75 p-1.5 shadow-sm backdrop-blur-md">
+        <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl border border-border/50 bg-card p-1.5 shadow-sm">
           <TabsTrigger
             value="cloud-drive"
             className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
@@ -457,7 +457,7 @@ export const SettingsContent = ({
         </TabsContent>
       </Tabs>
 
-        <div className={cn("mt-4 rounded-3xl border-2 border-red-500/25 bg-red-500/5 p-5 shadow-md backdrop-blur-xl", GLASS_BORDER)}>
+        <div className={cn("mt-4 rounded-3xl border-2 border-red-500/25 bg-card p-5 shadow-md", GLASS_BORDER)}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h3 className="font-semibold text-foreground">Reset workspace</h3>

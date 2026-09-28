@@ -62,10 +62,14 @@ export function useSourceMonitor({
       return;
     }
 
-    // Index owns the live snapshot while Sources is hidden; when this
-    // monitor is mounted it becomes the sole writer (Index skips).
-    // isScanning stays false here so a background scan does not rebuild Process.
-    const timer = window.setTimeout(() => {
+    // Index owns the live snapshot until this monitor mounts.
+    // Rebuild only for scan, catalogue, or queue changes, and not while the
+    // browser tab is hidden. isScanning stays false so a background scan
+    // does not rebuild Process.
+    let timer = 0;
+    let waitingForVisible = false;
+
+    const build = () => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
         existingAudioResults: existingAudio.existingAudioResults,
@@ -74,13 +78,38 @@ export function useSourceMonitor({
         isScanning: false,
         lastScanError: configuredScan.scanError,
         queuedItemIds,
-        pipelineItems,
       });
 
       startTransition(() => onScanSnapshotChange(snapshot));
-    }, 120);
+    };
 
-    return () => window.clearTimeout(timer);
+    const arm = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) {
+        waitingForVisible = true;
+        return;
+      }
+      waitingForVisible = false;
+      timer = window.setTimeout(build, 120);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer);
+        waitingForVisible = true;
+        return;
+      }
+      if (waitingForVisible) {
+        arm();
+      }
+    };
+
+    arm();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [
     configuredScan.lastScanLabel,
     configuredScan.scanError,
@@ -88,7 +117,6 @@ export function useSourceMonitor({
     existingAudio.existingAudioResults,
     existingAudio.existingAudioFeeds,
     onScanSnapshotChange,
-    pipelineItems,
     queuedItemIds,
   ]);
 

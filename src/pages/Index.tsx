@@ -525,16 +525,18 @@ const Index = () => {
     ? sourcesView
     : frozenSourcesViewRef.current;
 
-  // Keep scanSnapshot in sync with live scan + queue/pipeline matching so New and
-  // Import hide items as soon as they enter processing. Persist new-files JSON for
-  // same-time hydrate on the next site load.
+  // Rebuild the match only when the scan, catalogue, or queue changed.
+  // Skip while the browser tab is hidden, then catch up once it is visible.
   // When SourceMonitor is mounted it owns this write — avoid dual writers flashing counts.
   useEffect(() => {
     if (sourcesMounted) {
       return;
     }
 
-    const timer = setTimeout(() => {
+    let timer = 0;
+    let waitingForVisible = false;
+
+    const build = () => {
       const snapshot = buildSourceScanSnapshot({
         scanResults: configuredScan.scanResults,
         existingAudioResults: readCachedExistingAudioResults(),
@@ -544,19 +546,43 @@ const Index = () => {
         isScanning: false,
         lastScanError: configuredScan.scanError,
         queuedItemIds: queuedSourceItemIds,
-        pipelineItems: deferredPipelineAudioRefs,
       });
       applyScanSnapshot(snapshot);
-    }, 280);
+    };
 
-    return () => clearTimeout(timer);
+    const arm = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) {
+        waitingForVisible = true;
+        return;
+      }
+      waitingForVisible = false;
+      timer = window.setTimeout(build, 280);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer);
+        waitingForVisible = true;
+        return;
+      }
+      if (waitingForVisible) {
+        arm();
+      }
+    };
+
+    arm();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [
     sourcesMounted,
     configuredScan.scanResults,
     configuredScan.lastScanLabel,
     configuredScan.scanError,
     queuedSourceItemIds,
-    deferredPipelineAudioRefs,
     existingAudioEpoch,
     applyScanSnapshot,
   ]);

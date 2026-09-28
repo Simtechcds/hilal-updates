@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { CheckCircle, Cloud, ExternalLink, Eye, Globe, Loader2, Radio, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,6 +13,7 @@ import {
   scanStatusStyles,
   statusBannerStyles,
 } from "./constants";
+import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
 import { formatDateBadge } from "./utils";
 
@@ -29,6 +32,124 @@ const getProviderIconClass = (provider: string) => {
   if (provider === "mixlr") return "bg-orange-600/15";
   return "bg-green-700/15";
 };
+
+function ReviewProviderRows({
+  result,
+  selectedQueueIdSet,
+  getReviewDateReference,
+  toggleQueueSelection,
+  openSourcePreview,
+}: {
+  result: SourceScanSummary;
+  selectedQueueIdSet: Set<string>;
+  getReviewDateReference: SourceMonitorViewModel["getReviewDateReference"];
+  toggleQueueSelection: SourceMonitorViewModel["toggleQueueSelection"];
+  openSourcePreview: SourceMonitorViewModel["openSourcePreview"];
+}) {
+  const parentRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: result.items.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 96,
+    overscan: 5,
+  });
+
+  return (
+    <div ref={parentRef} className="mt-4 max-h-[65vh] overflow-y-auto pr-2">
+      <div
+        style={{
+          height: `${virtualizer.getTotalSize()}px`,
+          width: "100%",
+          position: "relative",
+        }}
+      >
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const item = result.items[virtualRow.index];
+          const queueId = `${result.provider}:${item.id}`;
+          const isSelected = selectedQueueIdSet.has(queueId);
+          const csvReferenceState = getReviewDateReference(item);
+
+          return (
+            <div
+              key={virtualRow.key}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${virtualRow.start}px)`,
+                paddingBottom: 8,
+              }}
+            >
+              <div
+                className={cn(
+                  "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
+                  isSelected ? "border-green-700/25 bg-green-700/10" : "border-transparent bg-card",
+                )}
+              >
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={(checked) => toggleQueueSelection(queueId, checked === true)}
+                        className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
+                      />
+                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">{item.title}</p>
+                      <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[11px] font-medium text-green-800">
+                        New
+                      </span>
+                      {csvReferenceState === "before-csv-ref" && (
+                        <span className="rounded-full border border-amber-600/30 bg-amber-600/10 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                          Before CSV ref
+                        </span>
+                      )}
+                      {csvReferenceState === "after-csv-ref" && (
+                        <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                          After CSV ref
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {item.recordedAt && <span className={mutedMetadataBadgeClass}>{formatDateBadge(item.recordedAt)}</span>}
+                      {item.duration && <span>{item.duration}</span>}
+                      {item.size && <span className={blueMetadataBadgeClass}>{item.size}</span>}
+                    </div>
+                  </div>
+                  {item.audioUrl && (
+                    <div className="flex flex-wrap items-center gap-2 lg:self-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
+                        onClick={() => openSourcePreview(result, item)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Preview
+                      </Button>
+                      <a
+                        href={item.audioUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
+                      >
+                        Open audio
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
   const {
@@ -160,77 +281,13 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2">
-                  {result.items.map((item) => {
-                    const queueId = `${result.provider}:${item.id}`;
-                    const isSelected = selectedQueueIdSet.has(queueId);
-                    const csvReferenceState = getReviewDateReference(item);
-
-                    return (
-                      <div
-                        key={item.id}
-                        className={cn(
-                          "rounded-2xl border px-3 py-3 transition-colors sm:px-4",
-                          isSelected ? "border-green-700/25 bg-green-700/10 shadow-sm" : "border-transparent bg-white/75",
-                        )}
-                      >
-                        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-start gap-2">
-                              <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={(checked) => toggleQueueSelection(queueId, checked === true)}
-                                className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
-                              />
-                              <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">{item.title}</p>
-                              <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[11px] font-medium text-green-800">
-                                New
-                              </span>
-                              {csvReferenceState === "before-csv-ref" && (
-                                <span className="rounded-full border border-amber-600/30 bg-amber-600/10 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                                  Before CSV ref
-                                </span>
-                              )}
-                              {csvReferenceState === "after-csv-ref" && (
-                                <span className="rounded-full border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                                  After CSV ref
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                              {item.recordedAt && <span className={mutedMetadataBadgeClass}>{formatDateBadge(item.recordedAt)}</span>}
-                              {item.duration && <span>{item.duration}</span>}
-                              {item.size && <span className={blueMetadataBadgeClass}>{item.size}</span>}
-                            </div>
-                          </div>
-                          {item.audioUrl && (
-                            <div className="flex flex-wrap items-center gap-2 lg:self-center">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className={cn("rounded-lg gap-1.5", neutralSlateButtonClass)}
-                                onClick={() => openSourcePreview(result, item)}
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                                Preview
-                              </Button>
-                              <a
-                                href={item.audioUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
-                              >
-                                Open audio
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ReviewProviderRows
+                  result={result}
+                  selectedQueueIdSet={selectedQueueIdSet}
+                  getReviewDateReference={getReviewDateReference}
+                  toggleQueueSelection={toggleQueueSelection}
+                  openSourcePreview={openSourcePreview}
+                />
               </div>
             ))}
           </div>
@@ -242,7 +299,7 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
 
         {reviewTotalItems > 0 && (
           <div className={cn(
-            "mt-4 rounded-2xl border-2 border-emerald-800 bg-white/75 p-4 shadow-lg backdrop-blur-md",
+            "mt-4 rounded-2xl border-2 border-emerald-800 bg-card p-4 shadow-lg",
             hasSelectedQueueItems && "sticky bottom-4 z-10",
           )}>
             <div className="flex items-center justify-between gap-3">

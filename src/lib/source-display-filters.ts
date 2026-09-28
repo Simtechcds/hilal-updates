@@ -188,7 +188,7 @@ export const getSourceDisplayContext = (
 
   if (provider === "mega-drive") {
     const sectionLabel = prefs.selectedMegaSection === "all" ? "All sections" : prefs.selectedMegaSection;
-    return `${sectionLabel} · not on RSS/CSV`;
+    return `${sectionLabel} · New lecture`;
   }
 
   if (provider === "mixlr") {

@@ -391,7 +391,7 @@ export const DashboardQueues = ({
 
       {/* Floating Batch Action Bar */}
       {selectedIds.size > 0 && isProcessTabActive && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/75 p-2.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-card p-2.5 shadow-2xl animate-in fade-in slide-in-from-bottom-5">
           <span className="px-3 text-xs font-bold text-primary">
             {selectedIds.size} selected
           </span>
