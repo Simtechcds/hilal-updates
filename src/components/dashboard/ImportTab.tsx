@@ -21,8 +21,8 @@ import { getLikelyLiveMasjidType } from "@/components/dashboard/source-monitor/u
 import {
   likelyLiveMasjidTypeStyles,
   MEGA_SECTION_PRIORITY,
-  type LikelyLiveMasjidType,
 } from "@/components/dashboard/source-monitor/constants";
+import type { LikelyLiveMasjidType } from "@/components/dashboard/source-monitor/types";
 import {
   createPendingAudioItem,
   takeImportPreviewItems,

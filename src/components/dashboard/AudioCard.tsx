@@ -131,6 +131,11 @@ export const AudioCard = memo(function AudioCard({
     }
   };
 
+  const handleCancel = () => {
+    setDraft(savedDraft);
+    setIsEditingMetadata(false);
+  };
+
   const handleQuickSetSpeaker = (spk: string) => {
     const nextDraft = {
       ...draft,
