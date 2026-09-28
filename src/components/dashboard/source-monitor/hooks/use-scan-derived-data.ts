@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { DASHBOARD_SOURCES } from "@/lib/audio-sources/index";
+import { DASHBOARD_SOURCES, sortSourceScanItemsByNewest } from "@/lib/audio-sources/index";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import type { Source } from "@/types/dashboard";
 import {
@@ -220,10 +220,12 @@ export const useScanDerivedData = ({
         .filter((result) => REVIEW_READY_PROVIDERS.has(result.provider))
         .map((result) => ({
           ...result,
-          items: result.items.filter((item) => {
-            const queueId = `${result.provider}:${item.id}`;
-            return item.state === "new" && !queuedPipelineItemIds.has(queueId);
-          }),
+          items: sortSourceScanItemsByNewest(
+            result.items.filter((item) => {
+              const queueId = `${result.provider}:${item.id}`;
+              return item.state === "new" && !queuedPipelineItemIds.has(queueId);
+            }),
+          ),
         }))
         .filter((result) => result.items.length > 0),
     [matchedScanResults, queuedPipelineItemIds],

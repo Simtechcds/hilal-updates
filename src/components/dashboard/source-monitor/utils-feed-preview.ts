@@ -103,7 +103,8 @@ export const getRssPreviewItems = (content: string, lookback?: number) => {
         episodeId: extractCaptivateEpisodeId(audioUrl) ?? extractCaptivateEpisodeId(enclosureUrl),
       };
     })
-    .filter(item => Boolean(item.title));
+    .filter(item => Boolean(item.title))
+    .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""));
 
   if (lookback && lookback > 0) {
     return items.slice(0, lookback);

@@ -1,4 +1,4 @@
-import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
+import { sortSourceScanItemsByNewest, type SourceScanItem, type SourceScanSummary } from "@/lib/audio-sources/index";
 import type { MasjidSiteSectionLabel } from "@/components/dashboard/source-monitor/types";
 import {
   formatDateBadge,
@@ -6,9 +6,7 @@ import {
   getMasjidSiteSection,
   getMegaSection,
   normalizeDateForMatch,
-  sortItemsByRecordedDateDesc,
 } from "@/components/dashboard/source-monitor/utils";
-import { getSourceScanItemDateToken } from "@/components/dashboard/source-monitor/utils-existing-match";
 
 export type SourceDisplayFilterPrefs = {
   selectedMasjidSiteSection: MasjidSiteSectionLabel;
@@ -62,21 +60,19 @@ export const applySourceDisplayFilter = (
     const itemsWithinSection = result.items.filter(
       (item) => getMasjidSiteSection(item) === prefs.selectedMasjidSiteSection,
     );
-    const itemsWithinLookback = sortItemsByRecordedDateDesc(
+    const itemsWithinLookback = sortSourceScanItemsByNewest(
       itemsWithinSection.filter((item) => {
         const recordedDate = getMasjidSiteRecordedDate(item);
         return recordedDate ? scopedMasjidSiteDates.includes(recordedDate) : true;
       }),
-      getMasjidSiteRecordedDate,
     );
     const items =
       prefs.selectedMasjidSiteDate === "all"
         ? itemsWithinLookback
-        : sortItemsByRecordedDateDesc(
+        : sortSourceScanItemsByNewest(
             itemsWithinLookback.filter(
               (item) => getMasjidSiteRecordedDate(item) === prefs.selectedMasjidSiteDate,
             ),
-            getMasjidSiteRecordedDate,
           );
 
     return {
@@ -101,7 +97,7 @@ export const applySourceDisplayFilter = (
             }
             return false;
           });
-    const sortedItems = sortItemsByRecordedDateDesc(sectionFiltered, getSourceScanItemDateToken);
+    const sortedItems = sortSourceScanItemsByNewest(sectionFiltered);
     // New Sources must list every unmatched MEGA file (Shubguzari included).
     // Lookback is for Import's last-10 preview, not for hiding files that are not on RSS.
     const items = sortedItems;
@@ -118,7 +114,7 @@ export const applySourceDisplayFilter = (
   }
 
   if (result.provider === "mixlr") {
-    const sortedItems = sortItemsByRecordedDateDesc(result.items, getSourceScanItemDateToken);
+    const sortedItems = sortSourceScanItemsByNewest(result.items);
     const items = sortedItems.slice(0, Number(prefs.mixlrLookback));
 
     return {
@@ -132,7 +128,10 @@ export const applySourceDisplayFilter = (
   }
 
   if (result.provider !== "livemasjid") {
-    return result;
+    return {
+      ...result,
+      items: sortSourceScanItemsByNewest(result.items),
+    };
   }
 
   const scopedLiveMasjidDates = getScopedLiveMasjidDates(result.items, prefs.liveMasjidLookbackDays);
@@ -140,12 +139,13 @@ export const applySourceDisplayFilter = (
     const recordedDate = normalizeDateForMatch(item.recordedAt);
     return recordedDate ? scopedLiveMasjidDates.includes(recordedDate) : false;
   });
-  const items =
+  const items = sortSourceScanItemsByNewest(
     prefs.selectedLiveMasjidDate === "all"
       ? itemsWithinLookback
       : itemsWithinLookback.filter(
           (item) => normalizeDateForMatch(item.recordedAt) === prefs.selectedLiveMasjidDate,
-        );
+        ),
+  );
 
   return {
     ...result,

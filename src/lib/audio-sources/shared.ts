@@ -2,14 +2,21 @@ import type { SourceFetcher, SourceScanItem, SourceScanSummary } from "./types";
 
 export const isBrowserRuntime = typeof globalThis.window !== "undefined";
 
+const recordedAtMs = (value?: string) => {
+  if (!value) {
+    return Number.NaN;
+  }
+
+  const parsed = Date.parse(value.includes("T") ? value : value.replace(" ", "T"));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+};
+
 /** Newest recordings first (recordedAt, then megaTimestamp). Undated items sink to the bottom. */
 export const sortSourceScanItemsByNewest = (items: SourceScanItem[]): SourceScanItem[] => {
   const dateMs = (item: SourceScanItem) => {
-    if (item.recordedAt) {
-      const parsed = Date.parse(item.recordedAt);
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
+    const recorded = recordedAtMs(item.recordedAt);
+    if (Number.isFinite(recorded)) {
+      return recorded;
     }
     return item.megaTimestamp && Number.isFinite(item.megaTimestamp) ? item.megaTimestamp : 0;
   };

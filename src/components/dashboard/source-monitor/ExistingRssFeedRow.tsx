@@ -134,7 +134,9 @@ export const ExistingRssFeedRow = ({
 
           {result.items.length > 0 && (
             <div className="mt-3 space-y-2">
-              {result.items.map((item) => (
+              {[...result.items]
+                .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""))
+                .map((item) => (
                 <div
                   key={`${feed.id}-${item.category ?? "item"}-${item.title}`}
                   className="rounded-xl border border-border/40 bg-white/75 px-3 py-2 text-sm text-foreground"
