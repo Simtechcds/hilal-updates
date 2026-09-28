@@ -10,8 +10,10 @@ import { log, logError } from "./worker-logger.js";
 
 const STATE_PATH = resolveFromRoot("data", "email-report-state.json");
 const LOGO_PATH = resolveFromRoot("src", "assets", "hilal_app_logo_lg.webp");
+const SCAN_IMAGE_PATH = resolveFromRoot("src", "assets", "nu", "03_nuHilal.webp");
 const PUBLISH_IMAGE_PATH = resolveFromRoot("src", "assets", "nu", "02_nuHilal.webp");
 const LOGO_CID = "hilal-logo";
+const SCAN_CID = "hilal-scan";
 const PUBLISH_CID = "hilal-publish";
 const MAX_LINES = 40;
 const MAX_SEEN = 800;
@@ -127,13 +129,22 @@ const fromNameFor = (kind) => {
   return String(names[kind] || names.updates).trim();
 };
 
+const imageFor = (kind) => {
+  if (kind === "scan") {
+    return { path: SCAN_IMAGE_PATH, cid: SCAN_CID, name: "03_nuHilal.webp", banner: true };
+  }
+  if (kind === "publish") {
+    return { path: PUBLISH_IMAGE_PATH, cid: PUBLISH_CID, name: "02_nuHilal.webp", banner: true };
+  }
+  return { path: LOGO_PATH, cid: LOGO_CID, name: "hilal-logo.webp", banner: false };
+};
+
 const buildHtml = async ({ kind, found, published, showEmpty }) => {
   const heading = fromNameFor(kind);
-  const imagePath = kind === "publish" ? PUBLISH_IMAGE_PATH : LOGO_PATH;
-  const imageCid = kind === "publish" ? PUBLISH_CID : LOGO_CID;
+  const artwork = imageFor(kind);
   let image = null;
   try {
-    image = await fs.readFile(imagePath);
+    image = await fs.readFile(artwork.path);
   } catch {
     image = null;
   }
@@ -145,12 +156,12 @@ const buildHtml = async ({ kind, found, published, showEmpty }) => {
     publishedItems.length || showEmpty ? sectionHtml("Published", publishedItems, "Nothing published.") : "",
   ].join("");
 
-  const header = kind === "publish"
-    ? `${image ? `<tr><td style="padding:0;"><img src="cid:${imageCid}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:18px 18px 0 0;border:0;"></td></tr>` : ""}
+  const header = artwork.banner
+    ? `${image ? `<tr><td style="padding:0;"><img src="cid:${artwork.cid}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:18px 18px 0 0;border:0;"></td></tr>` : ""}
        <tr><td style="padding:14px 18px 0;font-size:13px;font-weight:800;letter-spacing:0.08em;color:#1A2744;">${escapeHtml(heading)}</td></tr>`
     : `<tr><td style="padding:16px 18px 8px;">
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-            ${image ? `<td style="padding-right:10px;"><img src="cid:${imageCid}" alt="" width="48" style="display:block;width:48px;height:auto;border:0;"></td>` : ""}
+            ${image ? `<td style="padding-right:10px;"><img src="cid:${artwork.cid}" alt="" width="48" style="display:block;width:48px;height:auto;border:0;"></td>` : ""}
             <td style="font-size:13px;font-weight:800;letter-spacing:0.08em;color:#1A2744;">${escapeHtml(heading)}</td>
           </tr></table>
         </td></tr>`;
@@ -172,8 +183,8 @@ const buildHtml = async ({ kind, found, published, showEmpty }) => {
   return {
     html,
     image,
-    imageCid,
-    imageName: kind === "publish" ? "02_nuHilal.webp" : "hilal-logo.webp",
+    imageCid: artwork.cid,
+    imageName: artwork.name,
   };
 };
 

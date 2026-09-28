@@ -2,21 +2,74 @@ import type { SourceFetcher, SourceScanItem, SourceScanSummary } from "./types";
 
 export const isBrowserRuntime = typeof globalThis.window !== "undefined";
 
-const recordedAtMs = (value?: string) => {
+const MONTH_INDEX: Record<string, number> = {
+  january: 0, jan: 0, february: 1, feb: 1, march: 2, mar: 2,
+  april: 3, apr: 3, may: 4, june: 5, jun: 5, july: 6, jul: 6,
+  august: 7, aug: 7, september: 8, sep: 8, sept: 8, october: 9, oct: 9,
+  november: 10, nov: 10, december: 11, dec: 11,
+};
+
+/** Lecture day from a filename or title. Publish timestamps are ignored. */
+const lectureDateMs = (value?: string) => {
   if (!value) {
     return Number.NaN;
   }
 
-  const parsed = Date.parse(value.includes("T") ? value : value.replace(" ", "T"));
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
+  const iso = value.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (iso) {
+    const ms = Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    return Number.isFinite(ms) ? ms : Number.NaN;
+  }
+
+  const long = value.match(/\b(\d{1,2})[-\s]([A-Za-z]{3,9})[-\s](\d{2,4})\b/);
+  if (!long) {
+    return Number.NaN;
+  }
+
+  const month = MONTH_INDEX[long[2].toLowerCase()];
+  if (month === undefined) {
+    return Number.NaN;
+  }
+
+  const year = long[3].length === 2 ? 2000 + Number(long[3]) : Number(long[3]);
+  const ms = Date.UTC(year, month, Number(long[1]));
+  return Number.isFinite(ms) ? ms : Number.NaN;
 };
 
-/** Newest recordings first (recordedAt, then megaTimestamp). Undated items sink to the bottom. */
+const fileNameFromUrl = (audioUrl?: string) => {
+  const raw = audioUrl?.split("/").pop() ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
+
+/** Same lecture even when the URL or hyphen/space title differs. */
+export const sourceLectureKey = (item: { title?: string; audioUrl?: string; section?: string }) => {
+  const file = fileNameFromUrl(item.audioUrl).replace(/\.mp3$/i, "");
+  const basis = file || item.title || "";
+  return `${item.section ?? ""} ${basis}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+/** Newest recordings first. The date in the filename wins over page order. */
 export const sortSourceScanItemsByNewest = (items: SourceScanItem[]): SourceScanItem[] => {
   const dateMs = (item: SourceScanItem) => {
-    const recorded = recordedAtMs(item.recordedAt);
+    const recorded = lectureDateMs(item.recordedAt);
     if (Number.isFinite(recorded)) {
       return recorded;
+    }
+    const titled = lectureDateMs(item.title);
+    if (Number.isFinite(titled)) {
+      return titled;
+    }
+    const fromFile = lectureDateMs(fileNameFromUrl(item.audioUrl));
+    if (Number.isFinite(fromFile)) {
+      return fromFile;
     }
     return item.megaTimestamp && Number.isFinite(item.megaTimestamp) ? item.megaTimestamp : 0;
   };

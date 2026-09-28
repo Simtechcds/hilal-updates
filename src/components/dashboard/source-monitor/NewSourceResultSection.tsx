@@ -434,7 +434,7 @@ export const NewSourceResultSection = ({
                   >
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                       <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-start gap-2">
                       {isQueueSelectable && (
                         <Checkbox
                           checked={selectedQueueIdSet.has(queueId)}
@@ -442,7 +442,7 @@ export const NewSourceResultSection = ({
                           className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
                         />
                       )}
-                      <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">{item.title}</p>
                       {item.state && (
                         <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", sourceItemStateStyles[item.state])}>
                           {sourceItemStateLabels[item.state]}

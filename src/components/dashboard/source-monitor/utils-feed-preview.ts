@@ -97,7 +97,7 @@ export const getRssPreviewItems = (content: string, lookback?: number) => {
 
       return {
         title,
-        date: normalizeDateForMatch(pubDate) ?? extractDateFromText(title),
+        date: normalizeDateForMatch(title) ?? normalizeDateForMatch(pubDate) ?? extractDateFromText(title),
         speaker: extractSpeakerFromText(title),
         audioUrl,
         episodeId: extractCaptivateEpisodeId(audioUrl) ?? extractCaptivateEpisodeId(enclosureUrl),

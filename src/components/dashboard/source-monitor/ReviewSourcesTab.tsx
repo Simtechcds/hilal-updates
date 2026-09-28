@@ -176,13 +176,13 @@ export const ReviewSourcesTab = ({ vm }: ReviewSourcesTabProps) => {
                       >
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-start gap-2">
                               <Checkbox
                                 checked={isSelected}
                                 onCheckedChange={(checked) => toggleQueueSelection(queueId, checked === true)}
                                 className="mt-0.5 border-slate-400 data-[state=checked]:bg-green-700 data-[state=checked]:border-green-700"
                               />
-                              <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                              <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">{item.title}</p>
                               <span className="rounded-full border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-[11px] font-medium text-green-800">
                                 New
                               </span>

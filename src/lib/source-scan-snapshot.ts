@@ -1,4 +1,5 @@
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
+import { sourceLectureKey } from "@/lib/audio-sources/shared";
 import {
   REVIEW_READY_PROVIDERS,
   createPendingAudioItem,
@@ -87,7 +88,7 @@ const buildMatchedScanResults = (
   // Deduplicate items across ALL scan results by normalized title.
   // The same file can appear from multiple MEGA locations (different node IDs
   // but identical filename), so ID-based dedup alone is not enough.
-  const seenTitles = new Set<string>();
+  const seenLectures = new Set<string>();
 
   // Empty CSV/RSS results still count as "not loaded" — a scan with no catalogue
   // rows would otherwise mark every file new.
@@ -113,10 +114,10 @@ const buildMatchedScanResults = (
         // Always keep already-matched (duplicate) items — they're not shown to the user anyway.
         // For new items, deduplicate by title across all providers.
         if (item.state === "duplicate") return true;
-        const key = item.title?.trim().toLowerCase();
+        const key = sourceLectureKey(item);
         if (!key) return true;
-        if (seenTitles.has(key)) return false;
-        seenTitles.add(key);
+        if (seenLectures.has(key)) return false;
+        seenLectures.add(key);
         return true;
       }),
   }));

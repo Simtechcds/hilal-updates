@@ -1,7 +1,7 @@
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import type { AudioItem, Source } from "@/types/dashboard";
 import type { SourceMonitorProps } from "./types";
-import { sortSourceScanItemsByNewest } from "@/lib/audio-sources/shared";
+import { sortSourceScanItemsByNewest, sourceLectureKey } from "@/lib/audio-sources/shared";
 import { MEGA_SECTION_PRIORITY } from "./constants";
 import {
   formatScanTimestamp,
@@ -25,7 +25,19 @@ export const takeImportPreviewItems = (
     return [];
   }
 
-  const { items, provider } = result;
+  const seenLectures = new Set<string>();
+  const items = result.items.filter((item) => {
+    const key = sourceLectureKey(item);
+    if (!key) {
+      return true;
+    }
+    if (seenLectures.has(key)) {
+      return false;
+    }
+    seenLectures.add(key);
+    return true;
+  });
+  const { provider } = result;
 
   if (provider === "mega-drive") {
     const bySection = new Map<string, SourceScanItem[]>();

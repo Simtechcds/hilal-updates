@@ -1,6 +1,13 @@
 import { apiFetch } from "@/lib/api-client";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/types";
 
+const SOURCE_LABELS: Record<string, string> = {
+  "masjid-site": "Masjid Site",
+  "mega-drive": "MEGA",
+  mixlr: "Mixlr",
+  livemasjid: "Live Masjid",
+};
+
 const itemKey = (item: SourceScanItem) => {
   const audioUrl = item.audioUrl?.trim().toLowerCase().replace(/\/+$/, "");
   if (audioUrl) return `url:${audioUrl}`;
@@ -31,7 +38,7 @@ export const reportNewlyFoundSourceAudio = (
       fresh.push({
         key,
         title,
-        source: result.sourceName || result.provider,
+        source: SOURCE_LABELS[result.provider] || result.sourceName || result.provider,
       });
     }
   }

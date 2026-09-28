@@ -205,7 +205,12 @@ export const buildExistingMatchRecords = (results: ExistingAudioScanResult[]): E
           item.category ? `${item.category} ${topicOrTitle}` : undefined,
           item.speaker ? `${item.speaker} ${topicOrTitle}` : undefined,
         ),
-        dateToken: normalizeDateForMatch(item.date) ?? normalizeDateForMatch(item.title),
+        // Lecture date in the title wins. Captivate pubDate is the upload day,
+        // so a June recording republished in September must still match June.
+        dateToken:
+          normalizeDateForMatch(item.title) ??
+          normalizeDateForMatch(item.topic) ??
+          normalizeDateForMatch(item.date),
         speakerToken: normalizeSpeakerForMatch(item.speaker ?? extractSpeakerFromText(topicOrTitle)),
         categoryToken:
           normalizeCategoryForMatch(item.category) || extractCategoryHint(item.category, item.title, item.topic),
@@ -408,6 +413,13 @@ export const getExistingAudioMatch = (
     );
 
     if (hasVariantMatch) {
+      const exactTitle = sourceCandidates.some((candidate) =>
+        existingRecord.variants.some((existingValue) => candidate === existingValue),
+      );
+      // Same wording is the same lecture, even when Captivate's pubDate is the upload day.
+      if (exactTitle) {
+        return { matched: true, reason: "name" };
+      }
       if (sourceDateToken && existingRecord.dateToken) {
         if (sourceDateToken === existingRecord.dateToken) {
           return { matched: true, reason: "date-category-name" };

@@ -257,10 +257,10 @@ function SourceItemRow({ title, subtitle, category, likelyType, importing, ready
     : "";
 
   return (
-    <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/75 hover:bg-white/75 transition-all">
+    <div className="flex items-start justify-between px-3 py-2.5 rounded-xl border border-border/40 bg-white/75 hover:bg-white/75 transition-all">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[13px] font-medium truncate">{title}</span>
+        <div className="flex items-start gap-2">
+          <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug">{title}</span>
           {isNew && (
             <span className="rounded-full border border-success/30 bg-success/10 px-1.5 py-0.5 text-[9px] font-semibold text-success shrink-0">
               New
@@ -324,10 +324,11 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
   // New = not on CSV / RSS / queue. Unticked = latest 10 per programme section.
   const items = useMemo(() => {
     const filtered = showNewOnly ? sorted.filter((item) => item.state === "new") : sorted;
-    if (active.provider !== "mega-drive" || selectedMegaSection === "all") {
-      return filtered;
-    }
-    return filtered.filter((item) => getMegaSection(item) === selectedMegaSection);
+    const sectioned =
+      active.provider === "mega-drive" && selectedMegaSection !== "all"
+        ? filtered.filter((item) => getMegaSection(item) === selectedMegaSection)
+        : filtered;
+    return sortSourceScanItemsByNewest(sectioned);
   }, [active.provider, selectedMegaSection, showNewOnly, sorted]);
   const readyById = useMemo(() => {
     const map = new Map<string, boolean>();

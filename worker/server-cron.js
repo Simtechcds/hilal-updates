@@ -3,7 +3,7 @@
  * Runs independently of the browser. Works on Railway.
  *
  * Logic:
- * 1. Scans masjid site + MEGA for new audio
+ * 1. Scans Masjid Site, MEGA, and Mixlr. The new-audio mail lists all three.
  * 2. Deduplicates: if same title appears in both, prefers masjid site
  * 3. Only processes NEW items (tracks processed titles to avoid re-publishing)
  * 4. Extracts metadata (speaker, category) from title
@@ -124,6 +124,30 @@ const isMetadataComplete = (metadata) =>
   Boolean(metadata.speaker?.trim()) &&
   Boolean(metadata.category?.trim());
 
+const SOURCE_LABELS = {
+  "masjid-site": "Masjid Site",
+  "mega-drive": "MEGA",
+  mixlr: "Mixlr",
+};
+
+const EMAIL_PROVIDERS = new Set(Object.keys(SOURCE_LABELS));
+const PUBLISH_PROVIDERS = new Set(["masjid-site", "mega-drive"]);
+
+const sourceLabel = (provider, item) => {
+  const base = SOURCE_LABELS[provider] || provider;
+  const section = String(item?.section || "").trim();
+  return section ? `${base} · ${section}` : base;
+};
+
+const recordedMs = (item) => {
+  const raw = item?.recordedAt;
+  if (raw) {
+    const parsed = Date.parse(String(raw).includes("T") ? raw : String(raw).replace(" ", "T"));
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return item?.megaTimestamp && Number.isFinite(item.megaTimestamp) ? item.megaTimestamp : 0;
+};
+
 /**
  * Deduplicate items from multiple sources.
  * Priority: masjid-site > livemasjid > mega-drive
@@ -218,6 +242,34 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       logError(`[Auto-Scan] MEGA scan failed: ${err.message}`);
     }
 
+    // 3. Mixlr — mail only. Publishing stays on Masjid Site and MEGA.
+    try {
+      const { scanMixlrSource } = await import("../src/lib/audio-sources/mixlr.js");
+      const mixlrSummary = await scanMixlrSource();
+      const mixlrItems = mixlrSummary.items || [];
+      log(`[Auto-Scan] Mixlr: ${mixlrItems.length} items`);
+      for (const item of mixlrItems) {
+        allItems.push({ item, provider: "mixlr" });
+      }
+    } catch (err) {
+      logError(`[Auto-Scan] Mixlr scan failed: ${err.message}`);
+    }
+
+    for (const { item, provider } of allItems) {
+      if (!EMAIL_PROVIDERS.has(provider)) continue;
+      const audioUrl = item.audioUrl;
+      if (!audioUrl) continue;
+      const dedupeKey = normalizeDedupeKey(item.title);
+      if (processedTitles.has(dedupeKey) || processedUrls.has(audioUrl)) continue;
+      foundItems.push({
+        title: item.title,
+        source: sourceLabel(provider, item),
+        key: audioUrl,
+        recordedMs: recordedMs(item),
+      });
+    }
+    foundItems.sort((left, right) => (right.recordedMs || 0) - (left.recordedMs || 0));
+
     // Deduplicate — prefer masjid site over MEGA
     const uniqueItems = deduplicateItems(allItems).sort((left, right) => {
       const stamp = (entry) => {
@@ -237,6 +289,8 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
         break;
       }
 
+      if (!PUBLISH_PROVIDERS.has(provider)) continue;
+
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
 
@@ -246,12 +300,6 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
         skippedCount++;
         continue;
       }
-
-      foundItems.push({
-        title: item.title,
-        source: provider,
-        key: audioUrl || dedupeKey,
-      });
 
       const metadata = buildMetadataFromItem(item);
 

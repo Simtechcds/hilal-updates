@@ -40,4 +40,4 @@ export { scanMixlrSource } from "./mixlr";
 export { scanMasjidSiteSource } from "./masjid-site";
 export { scanMegaDriveSource } from "./mega-drive";
 export { scanConfiguredAudioSources } from "./scan-all";
-export { sortSourceScanItemsByNewest } from "./shared";
+export { sortSourceScanItemsByNewest, sourceLectureKey } from "./shared";
