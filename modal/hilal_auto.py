@@ -1,8 +1,9 @@
 """
 Hilal Updates auto-process container.
 
-Wakes every 15 minutes (the shortest dashboard interval), reads the interval
-saved from the Automation screen, and publishes only when that timer is due.
+Wakes every 15 minutes, reads the dashboard interval, and exits.
+A due publish run stops itself after 6 minutes. Modal kills the container
+at 8 minutes so a backlog cannot keep the CPU for an hour.
 
 Deploy from the repo root, with Modal_C tokens in .env:
 
@@ -39,6 +40,13 @@ WORKER_ENV_KEYS = (
     "GOOGLE_SERVICE_ACCOUNT_JSON",
     "API_SECRET",
     "HILAL_API_BASE_URL",
+    "RESEND_API_KEY",
+    "RESEND_FROM_EMAIL",
+    "RESEND_FROM_NAME_UPDATES",
+    "RESEND_FROM_NAME_SCAN",
+    "RESEND_FROM_NAME_PUBLISH",
+    "RESEND_TO_EMAIL1",
+    "RESEND_TO_EMAIL2",
 )
 
 
@@ -131,7 +139,7 @@ worker_secret = modal.Secret.from_name(SECRET_NAME)
 @app.function(
     image=image,
     schedule=modal.Period(minutes=15),
-    timeout=60 * 60,
+    timeout=8 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],

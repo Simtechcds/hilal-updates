@@ -19,11 +19,14 @@
 import { resolveFromRoot, readJson, writeJson } from "./captivate/shared.js";
 import { executeLocalPublish } from "./local-publish-service.js";
 import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
+import { reportFound, reportPublished } from "./email-report.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
 const PUBLISH_DELAY_MS = 8_000;
+/** Stop publishing and save progress. Modal's hard stop is 8 minutes. */
+const CYCLE_CUTOFF_MS = 6 * 60 * 1000;
 
 const readScanState = async () => {
   try {
@@ -145,7 +148,7 @@ const deduplicateItems = (allItems) => {
   return [...seen.values()];
 };
 
-export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
+export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = true } = {}) => {
   const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
 
@@ -157,6 +160,8 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
     return;
   }
 
+  const startedAt = Date.now();
+  const cutoffReached = () => Date.now() - startedAt >= CYCLE_CUTOFF_MS;
   log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
 
   const state = await readScanState();
@@ -168,6 +173,20 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
   let publishedCount = 0;
   let skippedCount = 0;
   let errorCount = 0;
+  const foundItems = [];
+  const publishedItems = [];
+  let stoppedForCutoff = false;
+
+  const persistProgress = async () => {
+    const allTitles = [...processedTitles, ...newProcessedTitles].slice(-500);
+    const allUrls = [...processedUrls, ...newProcessedUrls].slice(-500);
+    await writeScanState({
+      processedTitles: allTitles,
+      processedUrls: allUrls,
+      lastScanAt: new Date().toISOString(),
+      lastResult: { publishedCount, skippedCount, errorCount, stoppedForCutoff },
+    });
+  };
 
   try {
     // Scan all sources
@@ -200,10 +219,24 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
     }
 
     // Deduplicate — prefer masjid site over MEGA
-    const uniqueItems = deduplicateItems(allItems);
+    const uniqueItems = deduplicateItems(allItems).sort((left, right) => {
+      const stamp = (entry) => {
+        const raw = entry.item?.recordedAt;
+        if (!raw) return 0;
+        const parsed = Date.parse(String(raw).includes("T") ? raw : String(raw).replace(" ", "T"));
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      return stamp(right) - stamp(left);
+    });
     log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
 
     for (const { item, provider } of uniqueItems) {
+      if (cutoffReached()) {
+        stoppedForCutoff = true;
+        log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");
+        break;
+      }
+
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
 
@@ -213,6 +246,12 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
         skippedCount++;
         continue;
       }
+
+      foundItems.push({
+        title: item.title,
+        source: provider,
+        key: audioUrl || dedupeKey,
+      });
 
       const metadata = buildMetadataFromItem(item);
 
@@ -251,6 +290,10 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
         });
 
         publishedCount++;
+        publishedItems.push({
+          title: metadata.title,
+          key: audioUrl || dedupeKey,
+        });
         newProcessedTitles.push(dedupeKey);
         newProcessedUrls.push(audioUrl);
         log(`[Auto-Scan] ✅ Published: ${metadata.title} → ${records.map(r => r.destination).join(", ")}`);
@@ -264,6 +307,14 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
         newProcessedTitles.push(dedupeKey);
       }
 
+      await persistProgress();
+
+      if (cutoffReached()) {
+        stoppedForCutoff = true;
+        log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");
+        break;
+      }
+
       // Delay between publishes to avoid rate limiting
       await new Promise((resolve) => setTimeout(resolve, PUBLISH_DELAY_MS));
     }
@@ -271,17 +322,20 @@ export const runAutoScanCycle = async ({ forceEnabled = false } = {}) => {
     logError(`[Auto-Scan] Scan cycle failed:`, err.message);
   }
 
-  // Persist state — keep last 500 entries to prevent unbounded growth
-  const allTitles = [...processedTitles, ...newProcessedTitles].slice(-500);
-  const allUrls = [...processedUrls, ...newProcessedUrls].slice(-500);
-  await writeScanState({
-    processedTitles: allTitles,
-    processedUrls: allUrls,
-    lastScanAt: new Date().toISOString(),
-    lastResult: { publishedCount, skippedCount, errorCount },
-  });
+  await persistProgress();
 
-  log(`[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors`);
+  log(
+    `[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors${
+      stoppedForCutoff ? " (cutoff)" : ""
+    }`,
+  );
+
+  if (reportEmail) {
+    await reportFound(foundItems).catch((error) => logError(`[Email] New-audio note failed: ${error.message}`));
+    await reportPublished(publishedItems).catch((error) => logError(`[Email] Publish note failed: ${error.message}`));
+  }
+
+  return { found: foundItems, published: publishedItems };
 };
 
 export const startServerCron = () => {

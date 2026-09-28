@@ -7,6 +7,7 @@ import { validateCaptivateRuntime } from "../captivate/runtime.js";
 import { validateDropboxRuntime } from "../dropbox-runtime.js";
 import { testDropboxCredentials } from "../dropbox-upload-service.js";
 import { logPublishRecordsToSheet } from "../google-sheets-logger.js";
+import { reportPublished } from "../email-report.js";
 
 export const handleDeletePublishedRecord = async (req, res) => {
   if (req.method !== "POST") return false;
@@ -59,6 +60,14 @@ export const handleLocalPublish = async (req, res) => {
       audioUrl: payload.audioUrl,
       source: String(payload.reviewItemId).endsWith("-khatani") ? "Khatani" : "iHilal",
     }).catch((err) => console.error("[Sheets] Background log failed:", err.message));
+
+    const published = (Array.isArray(records) ? records : [])
+      .filter((record) => record?.status === "published" && record?.title)
+      .map((record) => ({
+        title: record.title,
+        key: record.audioUrl || record.reviewItemId || record.title,
+      }));
+    reportPublished(published).catch((err) => console.error("[Email] Publish note failed:", err.message));
 
     sendJson(res, 200, { ok: true, records });
   } catch (error) {

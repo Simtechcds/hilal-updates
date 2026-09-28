@@ -12,11 +12,12 @@ import "./load-env.js";
 import { readJson, resolveFromRoot } from "./captivate/shared.js";
 import { parseIntervalMinutes } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
+import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
 import { log, logError } from "./worker-logger.js";
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
-const LOCK_STALE_MS = 50 * 60 * 1000;
+const LOCK_STALE_MS = 9 * 60 * 1000;
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
 
@@ -170,7 +171,38 @@ const rememberLastRun = async (lastRunAt) => {
   }
 };
 
+const postEmailReport = async (kind, items) => {
+  const base = apiBase();
+  if (!base) return null;
+  const response = await requestJsonWithRetry(`${base}/api/email-report`, {
+    method: "POST",
+    headers: apiHeaders(true),
+    body: JSON.stringify({ kind, items }),
+  });
+  if (response.status !== 200) return null;
+  try {
+    return JSON.parse(response.text);
+  } catch {
+    return null;
+  }
+};
+
+const forwardEmailReport = async (kind, items) => {
+  if (kind !== "daily" && (!Array.isArray(items) || items.length === 0)) return;
+  try {
+    const result = await postEmailReport(kind, items);
+    if (result?.sent || result?.skipped || result?.fresh === 0) return;
+  } catch (error) {
+    logError(`[Email] Railway report failed: ${describeRequestError(error)}`);
+  }
+  if (kind === "found") await reportFound(items);
+  if (kind === "published") await reportPublished(items);
+  if (kind === "daily") await sendDailyReportIfDue();
+};
+
 const main = async () => {
+  await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
+
   let schedule;
   try {
     schedule = await fetchRemoteSchedule();
@@ -219,7 +251,9 @@ const main = async () => {
 
   try {
     log(`[Auto-Scan] Dashboard interval is ${minutes} min. Starting publish cycle.`);
-    await runAutoScanCycle({ forceEnabled: true });
+    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false });
+    await forwardEmailReport("found", cycle?.found);
+    await forwardEmailReport("published", cycle?.published);
     await rememberLastRun(new Date().toISOString());
   } finally {
     await releaseLock();

@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "@/components/ui/sonner";
 import { mergeScanResult } from "@/lib/audio-sources/merge-scan-results";
+import { reportNewlyFoundSourceAudio } from "@/lib/email-report-client";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import {
   repairMegaItem,
@@ -176,10 +177,12 @@ export const useConfiguredSourceScan = ({
         megaFolderLinks: megaFolderLinksRef.current,
       });
       const completedNotice = `Scan completed at ${completedAt}`;
+      const previousResults = scanResultsRef.current;
       const merged = results.reduce(
         (archive, result) => mergeScanResult(archive, result),
-        scanResultsRef.current,
+        previousResults,
       );
+      reportNewlyFoundSourceAudio(previousResults, merged);
       scanResultsRef.current = merged;
       startTransition(() => {
         setScanResults(merged);

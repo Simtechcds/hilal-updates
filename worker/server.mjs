@@ -5,6 +5,7 @@ import express from "express";
 import { registerExpressApiRoutes } from "./api-routes.mjs";
 import { isApiAuthRequired } from "./api-auth.mjs";
 import { startServerCron } from "./server-cron.js";
+import { startDailyEmailClock } from "./email-report.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
@@ -66,4 +67,5 @@ app.listen(port, () => {
 
   // Start server-side cron scheduler
   startServerCron();
+  startDailyEmailClock();
 });
