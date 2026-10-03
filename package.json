@@ -10,7 +10,7 @@
     "build:dev": "vite build --mode development",
     "start": "tsx worker/server.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js",
+    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js worker/automation-schedule.test.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "publish:captivate": "node ./worker/captivate/run.js",

@@ -34,7 +34,8 @@ export const readAutomationSettings = (): AutomationSettings => {
     return defaultAutomationSettings;
   }
 
-  return parsed;
+  // Modal checks once an hour, so the old 15-minute choice runs hourly.
+  return parsed.scanInterval === "15" ? { ...parsed, scanInterval: "60" } : parsed;
 };
 
 export const persistAutomationSettings = (settings: AutomationSettings) => {

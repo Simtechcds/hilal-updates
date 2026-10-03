@@ -1,15 +1,17 @@
 /**
- * One auto-process check. Modal wakes this every 15 minutes.
+ * One auto-process check. Modal wakes this every hour.
  * It runs the publish cycle only when the dashboard interval is due.
  *
  * The dashboard writes the interval to /api/automation-schedule.
  * Set HILAL_API_BASE_URL so this process reads that file from Railway.
+ * Railway loses that file on every deploy, so a copy is kept on the Modal
+ * volume and written back when Railway comes up empty.
  */
 import fs from "node:fs/promises";
 import https from "node:https";
 import { URL } from "node:url";
 import "./load-env.js";
-import { readJson, resolveFromRoot } from "./captivate/shared.js";
+import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 import { parseIntervalMinutes } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
@@ -18,7 +20,11 @@ import { log, logError } from "./worker-logger.js";
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
+const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
 const LOCK_STALE_MS = 9 * 60 * 1000;
+// Hourly wakes drift by seconds and a run takes minutes; without this a 1-hour interval would run every 2 hours.
+const DUE_GRACE_MS = 10 * 60 * 1000;
+const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
 
@@ -105,6 +111,36 @@ const fetchRemoteSchedule = async () => {
 
   const payload = JSON.parse(response.text);
   return payload.schedule ?? null;
+};
+
+const pickScheduleSettings = (schedule) =>
+  Object.fromEntries(SCHEDULE_SETTING_KEYS.map((key) => [key, schedule?.[key] ?? null]));
+
+/** Keep Railway's schedule on the Modal volume, and put it back after a Railway redeploy. */
+const reconcileSchedule = async (remote) => {
+  const backup = await readJson(SCHEDULE_BACKUP_PATH).catch(() => null);
+
+  if (remote.updatedAt) {
+    if (JSON.stringify(pickScheduleSettings(backup)) !== JSON.stringify(pickScheduleSettings(remote))) {
+      await writeJson(SCHEDULE_BACKUP_PATH, remote);
+    }
+    return remote;
+  }
+
+  if (!backup?.updatedAt) return remote;
+
+  const response = await requestJsonWithRetry(`${apiBase()}/api/automation-schedule`, {
+    method: "POST",
+    headers: apiHeaders(true),
+    body: JSON.stringify(pickScheduleSettings(backup)),
+  });
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Could not restore the schedule on Railway (${response.status})`);
+  }
+  const restored = JSON.parse(response.text).schedule ?? backup;
+  await writeJson(SCHEDULE_BACKUP_PATH, restored);
+  log(`[Auto-Scan] Railway schedule was empty. Restored the saved copy (interval ${restored.scanInterval}).`);
+  return restored;
 };
 
 const readLastScanAt = async () => {
@@ -246,6 +282,11 @@ const main = async () => {
   if (!schedule) {
     const { readAutomationSchedule } = await import("./automation-schedule.js");
     schedule = await readAutomationSchedule();
+  } else {
+    schedule = await reconcileSchedule(schedule).catch((error) => {
+      logError(`[Auto-Scan] ${describeRequestError(error)}`);
+      return schedule;
+    });
   }
 
   const minutes = parseIntervalMinutes(schedule.scanInterval);
@@ -268,7 +309,7 @@ const main = async () => {
   if (lastRunMs) {
     const intervalMs = minutes * 60 * 1000;
     const elapsed = Date.now() - lastRunMs;
-    if (elapsed < intervalMs) {
+    if (elapsed < intervalMs - DUE_GRACE_MS) {
       const waitMin = Math.max(1, Math.ceil((intervalMs - elapsed) / 60000));
       log(`[Auto-Scan] Not due. Dashboard interval is ${minutes} min, about ${waitMin} min left.`);
       return;

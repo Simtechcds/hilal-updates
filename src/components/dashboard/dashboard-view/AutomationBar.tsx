@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { GLASS_BORDER } from "@/lib/constants";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationSettings } from "@/lib/automation-settings";
-import { getAutomationModeLabel } from "@/lib/automation-ui";
+import { formatScanLabel, getAutomationModeLabel } from "@/lib/automation-ui";
 
 interface AutomationBarProps {
   settings: AutomationSettings;
@@ -24,10 +24,10 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
       onClick: undefined,
     },
     {
-      label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : `Every ${settings.scanInterval}m`}`,
+      label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : formatScanLabel(settings.scanInterval)}`,
       tooltip: settings.scanInterval === "disabled"
         ? "Manual mode — site load runs one scan; refresh only when you tap Scan"
-        : `Auto-scan every ${settings.scanInterval} min — site load shows saved JSON (no scan until interval or manual Scan)`,
+        : `Auto-scan ${formatScanLabel(settings.scanInterval).toLowerCase()} — site load shows saved JSON (no scan until interval or manual Scan)`,
       active: settings.scanInterval !== "disabled",
       activeClass: "border-green-700/30 bg-green-700/10 text-green-800",
       inactiveClass: "border-slate-400/60 bg-white/75 text-muted-foreground hover:bg-accent/50 cursor-pointer",

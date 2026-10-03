@@ -2,8 +2,9 @@ import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 
 export const SCHEDULE_PATH = resolveFromRoot("data", "automation-schedule.json");
 
-/** Matches the Auto-Scan Interval dropdown in the dashboard. */
-export const ALLOWED_SCAN_INTERVALS = new Set(["disabled", "15", "60", "240", "480", "720", "1440"]);
+/** Matches the Auto-Scan Interval dropdown in the dashboard. Modal checks once an hour. */
+export const ALLOWED_SCAN_INTERVALS = new Set(["disabled", "60", "240", "480", "720", "1440"]);
+const LEGACY_INTERVALS = { 15: "60" };
 
 const defaultSchedule = () => ({
   scanInterval: "disabled",
@@ -23,11 +24,11 @@ export const parseIntervalMinutes = (scanInterval) => {
   return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 };
 
-export const normalizeSchedule = (input = {}) => {
+export const normalizeSchedule = (input = {}, { stamp = true } = {}) => {
   const base = defaultSchedule();
-  const scanInterval = ALLOWED_SCAN_INTERVALS.has(String(input.scanInterval))
-    ? String(input.scanInterval)
-    : base.scanInterval;
+  const requested = LEGACY_INTERVALS[String(input.scanInterval)] ?? String(input.scanInterval);
+  const scanInterval = ALLOWED_SCAN_INTERVALS.has(requested) ? requested : base.scanInterval;
+  const storedUpdatedAt = typeof input.updatedAt === "string" && input.updatedAt ? input.updatedAt : null;
 
   return {
     scanInterval,
@@ -35,13 +36,14 @@ export const normalizeSchedule = (input = {}) => {
     autoApprove: Boolean(input.autoApprove),
     paused: Boolean(input.paused),
     lastRunAt: typeof input.lastRunAt === "string" && input.lastRunAt.trim() ? input.lastRunAt : null,
-    updatedAt: new Date().toISOString(),
+    updatedAt: stamp ? new Date().toISOString() : storedUpdatedAt,
   };
 };
 
+/** A missing file (for example after a Railway redeploy) returns updatedAt: null. */
 export const readAutomationSchedule = async () => {
   try {
-    return normalizeSchedule(await readJson(SCHEDULE_PATH));
+    return normalizeSchedule(await readJson(SCHEDULE_PATH), { stamp: false });
   } catch {
     return defaultSchedule();
   }
