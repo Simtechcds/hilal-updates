@@ -2,8 +2,10 @@
 Hilal Updates auto-process container.
 
 Wakes every 15 minutes, reads the dashboard interval, and exits.
+This container is the only place that contacts MEGA: it refreshes the saved
+MEGA list at most every 6 hours (MEGA_REFRESHER=1) and copies it to Railway.
 A due publish run stops itself after 6 minutes. Modal kills the container
-at 8 minutes so a backlog cannot keep the CPU for an hour.
+at 10 minutes so a backlog cannot keep the CPU for an hour.
 
 Deploy from the repo root, with Modal_C tokens in .env:
 
@@ -12,6 +14,7 @@ Deploy from the repo root, with Modal_C tokens in .env:
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -139,7 +142,7 @@ worker_secret = modal.Secret.from_name(SECRET_NAME)
 @app.function(
     image=image,
     schedule=modal.Period(minutes=15),
-    timeout=8 * 60,
+    timeout=10 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],
@@ -152,6 +155,7 @@ def auto_process():
         ["npx", "tsx", "--tsconfig", "tsconfig.worker.json", "worker/run-auto-scan.mjs"],
         cwd="/app",
         check=False,
+        env={**os.environ, "MEGA_REFRESHER": "1"},
     )
     data_volume.commit()
     if completed.returncode != 0:

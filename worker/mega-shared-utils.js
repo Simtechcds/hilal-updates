@@ -1,5 +1,4 @@
 import { File } from "megajs";
-import { getAuthenticatedStorage } from "./mega-auth.js";
 import { MEGA_FOLDER_SHARE_URLS } from "./mega-folder-urls.js";
 
 // Re-export so existing consumers of mega-shared-utils.js keep working
@@ -61,58 +60,16 @@ export const isMegaPublicFileUrl = (url) => {
 const findFolderShareUrl = (folderId) =>
   MEGA_FOLDER_SHARE_URLS.find((shareUrl) => shareUrl.includes(`/folder/${folderId}#`));
 
-const parseFolderIdFromShareUrl = (shareUrl) => {
-  const match = shareUrl.match(/mega\.nz\/folder\/([^#/?]+)/i);
-  return match?.[1] ?? null;
-};
-
 const loadMegaFolder = async (shareUrl) => {
   const cached = folderCache.get(shareUrl);
   if (cached && Date.now() - cached.loadedAt < FOLDER_CACHE_TTL_MS) {
     return cached.folder;
   }
 
-  let folder;
-
-  try {
-    const storage = await getAuthenticatedStorage();
-    if (storage) {
-      const folderId = parseFolderIdFromShareUrl(shareUrl);
-      const node = folderId ? storage.files?.[folderId] : null;
-
-      if (node) {
-        if (!node.children) {
-          try { await node.loadAttributes(); } catch { /* ignore */ }
-        }
-        folder = node;
-      } else {
-        // Iterate all dirs and match by downloadId
-        const fallback = Object.values(storage.files ?? {}).find(
-          (f) => f && (f.directory || f.t === 1) && f.downloadId === folderId,
-        );
-        if (fallback) {
-          if (!fallback.children) {
-            try { await fallback.loadAttributes(); } catch { /* ignore */ }
-          }
-          folder = fallback;
-        } else {
-          // External share — anonymous only; never attach storage.api
-          folder = File.fromURL(shareUrl);
-          patchMegaFolderRoot(folder);
-          await folder.loadAttributes();
-        }
-      }
-    } else {
-      folder = File.fromURL(shareUrl);
-      patchMegaFolderRoot(folder);
-      await folder.loadAttributes();
-    }
-  } catch {
-    // Fall back to anonymous share link
-    folder = File.fromURL(shareUrl);
-    patchMegaFolderRoot(folder);
-    await folder.loadAttributes();
-  }
+  // Downloads open the public share link only. The account login stays with the manifest refresher.
+  const folder = File.fromURL(shareUrl);
+  patchMegaFolderRoot(folder);
+  await folder.loadAttributes();
 
   folderCache.set(shareUrl, { folder, loadedAt: Date.now() });
   return folder;

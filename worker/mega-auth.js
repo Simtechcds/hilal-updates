@@ -4,6 +4,10 @@ import { getMegaRuntimeConfig } from "./mega-runtime.js";
 // One Storage session per dev-server process lifetime
 let _session = null;
 let _sessionPromise = null;
+// Repeated failed logins get a MEGA account locked, so a failure pauses all logins in this process.
+const LOGIN_FAILURE_PAUSE_MS = 6 * 60 * 60 * 1000;
+let _loginPausedUntil = 0;
+let _lastLoginError = "";
 
 /**
  * Returns a cached authenticated megajs Storage instance, or null if no
@@ -16,6 +20,12 @@ export const getAuthenticatedStorage = async () => {
   if (!config.email || !config.password) return null;
 
   if (_session) return _session;
+
+  if (!_sessionPromise && Date.now() < _loginPausedUntil) {
+    throw new Error(
+      `MEGA login paused until ${new Date(_loginPausedUntil).toISOString()} after a failed login: ${_lastLoginError}`,
+    );
+  }
 
   if (!_sessionPromise) {
     const storageInstance = new Storage({
@@ -45,7 +55,9 @@ export const getAuthenticatedStorage = async () => {
         return storage;
       })
       .catch((err) => {
-        _sessionPromise = null; // allow retry on next call
+        _sessionPromise = null;
+        _loginPausedUntil = Date.now() + LOGIN_FAILURE_PAUSE_MS;
+        _lastLoginError = err.message;
         console.warn("[MEGA] Authenticated login failed:", err.message);
         throw err;
       });

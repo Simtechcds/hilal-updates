@@ -13,6 +13,7 @@ import { readJson, resolveFromRoot } from "./captivate/shared.js";
 import { parseIntervalMinutes } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
+import { isMegaRefresher, refreshMegaManifest } from "./mega-manifest.js";
 import { log, logError } from "./worker-logger.js";
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
@@ -200,8 +201,39 @@ const forwardEmailReport = async (kind, items) => {
   if (kind === "daily") await sendDailyReportIfDue();
 };
 
+/** Refresh the saved MEGA list when due, then give Railway the same copy. */
+const syncMegaManifest = async () => {
+  if (!isMegaRefresher()) return;
+
+  const { refreshed, reason, manifest } = await refreshMegaManifest();
+  log(
+    refreshed
+      ? `[MEGA] Saved list refreshed: ${manifest.items.length} files.`
+      : `[MEGA] Saved list not refreshed (${reason}).`,
+  );
+  if (manifest.loginError) log(`[MEGA] Login paused until ${manifest.loginBlockedUntil}: ${manifest.loginError}`);
+
+  const base = apiBase();
+  if (!base || !manifest.updatedAt) return;
+
+  const remote = await requestJsonWithRetry(`${base}/api/mega-manifest?meta=1`, { headers: apiHeaders() });
+  const remoteMeta = remote.status === 200 ? JSON.parse(remote.text).meta : null;
+  if (remoteMeta?.updatedAt === manifest.updatedAt) return;
+
+  const pushed = await requestJsonWithRetry(`${base}/api/mega-manifest`, {
+    method: "POST",
+    headers: apiHeaders(true),
+    body: JSON.stringify({ manifest }),
+  });
+  if (pushed.status < 200 || pushed.status >= 300) {
+    throw new Error(`Railway did not accept the MEGA list (${pushed.status})`);
+  }
+  log(`[MEGA] Railway copy updated (${manifest.items.length} files).`);
+};
+
 const main = async () => {
   await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
+  await syncMegaManifest().catch((error) => logError(`[MEGA] ${describeRequestError(error)}`));
 
   let schedule;
   try {

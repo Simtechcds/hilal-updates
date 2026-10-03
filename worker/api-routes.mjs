@@ -5,6 +5,7 @@ import {
   handleScanMegaAll,
   handleScanMega,
   handleMegaEnrich,
+  handleMegaManifest,
   handleMegaRepair,
   handleMegaVerify,
 } from "./routes/mega-routes.mjs";
@@ -47,6 +48,7 @@ const API_ROUTES = [
   { path: "/api/scan-mega-all", handler: handleScanMegaAll },
   { path: "/api/scan-mega", handler: handleScanMega },
   { path: "/api/mega-enrich", handler: handleMegaEnrich },
+  { path: "/api/mega-manifest", handler: handleMegaManifest },
   { path: "/api/mega-repair", handler: handleMegaRepair },
   { path: "/api/mega-verify", handler: handleMegaVerify },
   { path: "/api/scan-live-masjid", handler: handleScanLiveMasjid },

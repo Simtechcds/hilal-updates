@@ -28,6 +28,7 @@ data/auto-scan.lock
 data/source-scan-cache.json
 data/rss-catalogue.json
 data/email-report-state.json
+data/mega-manifest.json
 
 # Google service account key (secret)
 config/google-service-account.json
