@@ -16,6 +16,7 @@ const FEEDS = [
   ["after maghrib", "https://feeds.captivate.fm/shubguzari-after/"],
   ["hayatus sahaba", "https://feeds.captivate.fm/shubguzari-hayaatus/"],
   ["saturday morning", "https://feeds.captivate.fm/shubguzari-saturday/"],
+  ["jalsa", "https://feeds.captivate.fm/h-jalsa-collection/"],
 ];
 
 const MONTHS = {
@@ -70,30 +71,47 @@ export const catalogueCategory = (category, section) => {
   if (/nikah/.test(raw)) return "nikah";
   if (/taraweeh/.test(raw)) return "taraweeh";
   if (/special|eid|laylatul|milad|moulood|mawlid/.test(raw)) return "special";
+  if (/jalsa|hifz/.test(raw)) return "jalsa";
   if (/fajr|morning/.test(raw)) return "morning";
   return "";
 };
 
+/** Exact episode title, ignoring case, punctuation, a "Section •" prefix and .mp3. */
+export const titleKey = (value) =>
+  String(value || "")
+    .split("/")
+    .pop()
+    .replace(/\.mp3$/i, "")
+    .replace(/^[^•]*•\s*/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const feedItems = (xml) =>
+  (xml.match(/<item\b[\s\S]*?<\/item>/gi) || []).map((block) => {
+    const title = block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] || "";
+    const pubDate = block.match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1] || "";
+    return { title, date: lectureDateFromText(title) || lectureDateFromText(pubDate) };
+  });
+
 export const catalogueKeysFromFeed = (xml, category) => {
   const keys = new Set();
-  for (const date of datesInFeed(xml)) keys.add(`${date}|${category}`);
+  for (const { date } of feedItems(xml)) if (date) keys.add(`${date}|${category}`);
   return keys;
 };
 
-const datesInFeed = (xml) => {
-  const dates = [];
-  const blocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
-  for (const block of blocks) {
-    const title = block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] || "";
-    const pubDate = block.match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1] || "";
-    const date = lectureDateFromText(title) || lectureDateFromText(pubDate);
-    if (date) dates.push(date);
+export const catalogueTitlesFromFeed = (xml) => {
+  const titles = new Set();
+  for (const { title } of feedItems(xml)) {
+    const key = titleKey(title);
+    if (key) titles.add(key);
   }
-  return dates;
+  return titles;
 };
 
 export const loadPublishedCatalogue = async () => {
   const keys = new Set();
+  const titles = new Set();
   const failed = new Set();
 
   await Promise.all(
@@ -101,9 +119,9 @@ export const loadPublishedCatalogue = async () => {
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
         if (!response.ok) throw new Error(`status ${response.status}`);
-        for (const date of datesInFeed(await response.text())) {
-          keys.add(`${date}|${category}`);
-        }
+        const xml = await response.text();
+        for (const key of catalogueKeysFromFeed(xml, category)) keys.add(key);
+        for (const key of catalogueTitlesFromFeed(xml)) titles.add(key);
       } catch (error) {
         failed.add(category);
         logError(`[Auto-Scan] Captivate ${category} feed check failed: ${error.message}`);
@@ -111,10 +129,22 @@ export const loadPublishedCatalogue = async () => {
     }),
   );
 
-  return { keys, failed };
+  return { keys, titles, failed };
 };
 
+/**
+ * published: the same episode title, or the same lecture day and programme, is on Captivate.
+ * unchecked: that programme's feed did not load.
+ * unknown: programme or lecture day could not be read, so absence cannot be proven.
+ * absent: the programme feed loaded and has nothing for that day.
+ */
 export const publishedCatalogueStatus = (catalogue, item, metadata) => {
+  const titles = catalogue?.titles;
+  if (titles?.size) {
+    const candidates = [item?.title, item?.audioUrl, metadata?.title].map(titleKey).filter(Boolean);
+    if (candidates.some((key) => titles.has(key))) return "published";
+  }
+
   const category = catalogueCategory(metadata?.category, item?.section || metadata?.category);
   const date =
     lectureDateFromText(item?.recordedAt) ||

@@ -224,7 +224,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
 
     const catalogue = await loadPublishedCatalogue().catch((err) => {
       logError(`[Auto-Scan] Captivate catalogue check failed: ${err.message}`);
-      return { keys: new Set(), failed: new Set(["morning", "jumuah", "special", "nikah", "taraweeh", "after asr", "after maghrib", "hayatus sahaba", "saturday morning"]) };
+      return { keys: new Set(), titles: new Set(), failed: new Set(["morning", "jumuah", "special", "nikah", "taraweeh", "after asr", "after maghrib", "hayatus sahaba", "saturday morning", "jalsa"]) };
     });
 
     const catalogueState = (item) =>

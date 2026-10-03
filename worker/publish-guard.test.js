@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogueKeysFromFeed, publishedCatalogueStatus } from "./published-catalogue.js";
+import { catalogueKeysFromFeed, catalogueTitlesFromFeed, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { importRowAction } from "../src/lib/import-row-action.ts";
 
@@ -83,6 +83,43 @@ test("the mail lists a lecture only after Captivate status is published", () => 
     title: "26 September 2026 - Morning Discourses - Moulana Test",
     key: "https://example.com/new.mp3",
   });
+});
+
+test("a Tuesday After Fajr Program already on Special is not republished to Saturday Morning", () => {
+  const afterFajr = {
+    title: "Special • 29-September-2026-After-Fajr-Program-Hajee-Yunus-Ismail.mp3",
+    section: "Special",
+    recordedAt: "2026-09-29",
+    audioUrl: "https://soundupload.co.za/alhilal/wp-content/uploads/2026/09/29-September-2026-After-Fajr-Program-Hajee-Yunus-Ismail.mp3",
+  };
+  const specialFeed = `<rss><channel><item>
+    <title>29 September 2026 - After Fajr Program - Hajee Yunus Ismail</title>
+    <pubDate>Tue, 29 Sep 2026 07:00:00 +0200</pubDate>
+  </item></channel></rss>`;
+  const category = programmeCategory("Saturday Morning", afterFajr);
+  assert.equal(category, "Special");
+  const catalogue = { keys: catalogueKeysFromFeed(specialFeed, "special"), failed: new Set() };
+  assert.equal(autoPublishStep(publishedCatalogueStatus(catalogue, afterFajr, { category })), "skip-already");
+});
+
+test("a Saturday After Fajr Bayaan stays on Saturday Morning", () => {
+  const saturday = { title: "19-September-2026-After-Fajr-Bayaan-Dr-Siddeeq-Hoosen.mp3", recordedAt: "2026-09-19" };
+  assert.equal(programmeCategory("Saturday Morning", saturday), "Saturday Morning");
+});
+
+test("an undated Jalsa part already on the Jalsa feed is skipped by title", () => {
+  const jalsaFeed = `<rss><channel><item>
+    <title>23. Dua By Guest Speaker - Mufti Ebrahim Salejee</title>
+    <pubDate>Sun, 01 Feb 2026 10:00:00 +0200</pubDate>
+  </item></channel></rss>`;
+  const catalogue = { keys: new Set(), titles: catalogueTitlesFromFeed(jalsaFeed), failed: new Set() };
+  const part = { title: "23. Dua By Guest Speaker - Mufti Ebrahim Salejee.mp3", section: "Jalsa" };
+  assert.equal(autoPublishStep(publishedCatalogueStatus(catalogue, part, { category: "Jalsa" })), "skip-already");
+});
+
+test("a lecture with no readable programme or day is never auto-published", () => {
+  assert.equal(autoPublishStep("unknown"), "skip-unchecked");
+  assert.equal(autoPublishStep("absent"), "publish");
 });
 
 test("Import does not offer Import for a lecture already on Captivate", () => {

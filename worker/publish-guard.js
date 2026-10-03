@@ -4,11 +4,19 @@
  * The mail lists a lecture only when Captivate's own record says published.
  */
 
+import { lectureDateFromText } from "./published-catalogue.js";
+
+const isSaturday = (isoDate) => Boolean(isoDate) && new Date(`${isoDate}T12:00:00Z`).getUTCDay() === 6;
+
 export const programmeCategory = (parsedCategory, item) => {
   const parsed = String(parsedCategory || "").trim();
   const section = String(item?.section || "").trim();
   const fileName = String(item?.title || "");
   if (/morning\s*discourse/i.test(fileName)) return "Morning";
+  if (/after[\s_-]*fajr/i.test(fileName) && !/saturday|shub[\s_-]*g/i.test(fileName)) {
+    const day = lectureDateFromText(item?.recordedAt) || lectureDateFromText(fileName) || lectureDateFromText(item?.audioUrl);
+    return isSaturday(day) ? "Saturday Morning" : "Special";
+  }
   const blob = `${section} ${parsed} ${fileName}`.toLowerCase();
 
   if (/after\s*as/.test(blob)) return "After Asr";
@@ -31,14 +39,14 @@ export const mentionInFoundMail = (catalogueStatus) =>
   catalogueStatus !== "published" && catalogueStatus !== "unchecked";
 
 /**
- * skip-already: on Captivate for that day and programme. Do not upload.
- * skip-unchecked: the feed did not load. Do not upload.
- * publish: absent from the feed.
+ * skip-already: on Captivate for that day and programme, or by exact title. Do not upload.
+ * skip-unchecked: the feed did not load, or programme/day could not be read. Do not upload.
+ * publish: only when the programme feed loaded and has nothing for that day.
  */
 export const autoPublishStep = (catalogueStatus) => {
   if (catalogueStatus === "published") return "skip-already";
-  if (catalogueStatus === "unchecked") return "skip-unchecked";
-  return "publish";
+  if (catalogueStatus === "absent") return "publish";
+  return "skip-unchecked";
 };
 
 /**
