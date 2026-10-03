@@ -12,6 +12,8 @@ export const defaultAutomationSettings: AutomationSettings = {
   scanInterval: "disabled",
 };
 
+const LEGACY_SCAN_INTERVALS = new Set(["15", "60", "240", "480"]);
+
 export const AUTOMATION_SETTINGS_STORAGE_KEY = "ihilal.automation.settings";
 export const AUTOMATION_SETTINGS_EVENT = "ihilal:automation-settings-updated";
 
@@ -34,8 +36,8 @@ export const readAutomationSettings = (): AutomationSettings => {
     return defaultAutomationSettings;
   }
 
-  // Modal checks once an hour, so the old 15-minute choice runs hourly.
-  return parsed.scanInterval === "15" ? { ...parsed, scanInterval: "60" } : parsed;
+  // Modal checks at 11am and 11pm, so the old shorter choices run every 12 hours.
+  return LEGACY_SCAN_INTERVALS.has(parsed.scanInterval) ? { ...parsed, scanInterval: "720" } : parsed;
 };
 
 export const persistAutomationSettings = (settings: AutomationSettings) => {

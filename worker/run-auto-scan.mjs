@@ -1,5 +1,5 @@
 /**
- * One auto-process check. Modal wakes this every hour.
+ * One auto-process check. Modal wakes this at 11:00 and 23:00 SAST.
  * It runs the publish cycle only when the dashboard interval is due.
  *
  * The dashboard writes the interval to /api/automation-schedule.
@@ -12,7 +12,7 @@ import https from "node:https";
 import { URL } from "node:url";
 import "./load-env.js";
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
-import { parseIntervalMinutes } from "./automation-schedule.js";
+import { normalizeSchedule, parseIntervalMinutes } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
 import { isMegaRefresher, refreshMegaManifest } from "./mega-manifest.js";
@@ -22,8 +22,8 @@ const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
 const LOCK_STALE_MS = 9 * 60 * 1000;
-// Hourly wakes drift by seconds and a run takes minutes; without this a 1-hour interval would run every 2 hours.
-const DUE_GRACE_MS = 10 * 60 * 1000;
+// The last run is stamped when it finishes, minutes after the wake; without this a 12-hour interval would run every 24 hours.
+const DUE_GRACE_MS = 30 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -110,7 +110,7 @@ const fetchRemoteSchedule = async () => {
   }
 
   const payload = JSON.parse(response.text);
-  return payload.schedule ?? null;
+  return payload.schedule ? normalizeSchedule(payload.schedule, { stamp: false }) : null;
 };
 
 const pickScheduleSettings = (schedule) =>

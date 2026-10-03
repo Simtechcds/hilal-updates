@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeSchedule, parseIntervalMinutes } from "./automation-schedule.js";
 
-test("the old 15-minute interval runs hourly", () => {
-  assert.equal(normalizeSchedule({ scanInterval: "15" }).scanInterval, "60");
-  assert.equal(parseIntervalMinutes("15"), null);
+test("the old shorter intervals run every 12 hours", () => {
+  for (const old of ["15", "60", "240", "480"]) {
+    assert.equal(normalizeSchedule({ scanInterval: old }).scanInterval, "720");
+    assert.equal(parseIntervalMinutes(old), null);
+  }
+  assert.equal(parseIntervalMinutes("720"), 720);
   assert.equal(parseIntervalMinutes("1440"), 1440);
 });
 

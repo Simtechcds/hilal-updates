@@ -2,9 +2,9 @@ import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 
 export const SCHEDULE_PATH = resolveFromRoot("data", "automation-schedule.json");
 
-/** Matches the Auto-Scan Interval dropdown in the dashboard. Modal checks once an hour. */
-export const ALLOWED_SCAN_INTERVALS = new Set(["disabled", "60", "240", "480", "720", "1440"]);
-const LEGACY_INTERVALS = { 15: "60" };
+/** Matches the Auto-Scan Interval dropdown in the dashboard. Modal checks at 11am and 11pm SAST. */
+export const ALLOWED_SCAN_INTERVALS = new Set(["disabled", "720", "1440"]);
+const LEGACY_INTERVALS = { 15: "720", 60: "720", 240: "720", 480: "720" };
 
 const defaultSchedule = () => ({
   scanInterval: "disabled",

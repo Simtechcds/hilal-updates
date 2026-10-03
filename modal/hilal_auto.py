@@ -1,11 +1,13 @@
 """
 Hilal Updates auto-process container.
 
-Wakes every hour, reads the dashboard interval, and exits. The shortest
-dashboard interval is therefore 1 hour. A copy of the dashboard schedule is
-kept on the volume and restored to Railway after a Railway redeploy.
+Wakes at 11:00 and 23:00 South African time, reads the dashboard interval,
+and exits. The dashboard therefore offers every 12 or every 24 hours.
+A copy of the dashboard schedule is kept on the volume and restored to
+Railway after a Railway redeploy.
 This container is the only place that contacts MEGA: it refreshes the saved
-MEGA list at most every 6 hours (MEGA_REFRESHER=1) and copies it to Railway.
+MEGA list at most every 6 hours (MEGA_REFRESHER=1), so once per wake, and
+copies it to Railway.
 A due publish run stops itself after 6 minutes. Modal kills the container
 at 10 minutes so a backlog cannot keep the CPU for an hour.
 
@@ -143,7 +145,7 @@ worker_secret = modal.Secret.from_name(SECRET_NAME)
 
 @app.function(
     image=image,
-    schedule=modal.Period(hours=1),
+    schedule=modal.Cron("0 11,23 * * *", timezone="Africa/Johannesburg"),
     timeout=10 * 60,
     cpu=1.0,
     memory=2048,

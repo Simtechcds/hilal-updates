@@ -34,7 +34,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
       onClick: () =>
         onChange?.({
           ...settings,
-          scanInterval: settings.scanInterval === "disabled" ? "60" : "disabled",
+          scanInterval: settings.scanInterval === "disabled" ? "720" : "disabled",
         }),
     },
     {
