@@ -130,7 +130,7 @@ const collectAudioEntries = (node, folderNames = []) => {
 const fileMatchesId = (file, fileId) => {
   if (!fileId) return false;
   const downloadId = file.downloadId ?? [];
-  return downloadId.includes(fileId) || downloadId[0] === fileId;
+  return downloadId.includes(fileId);
 };
 
 const isUndisclosedItem = (item) =>
@@ -179,24 +179,12 @@ const buildEnrichedItem = async (item, entry) => {
     fileTimestamp: file.timestamp,
   });
 
-  let audioUrl = item.audioUrl;
-  try {
-    audioUrl = await file.link({});
-  } catch {
-    /* keep existing url */
-  }
-
-  const megaFileId = Array.isArray(file.downloadId) ? file.downloadId[0] : item.megaFileId;
-
   return {
     ...item,
-    id: audioUrl ?? item.id,
     title,
-    audioUrl,
     recordedAt: recordedDate ? `${recordedDate}T00:00:00.000Z` : item.recordedAt,
     size: formatBytes(file.size) ?? item.size,
     needsRepair: false,
-    megaFileId,
     megaTimestamp: file.timestamp ?? item.megaTimestamp,
   };
 };

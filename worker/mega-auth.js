@@ -31,6 +31,8 @@ export const getAuthenticatedStorage = async () => {
     const storageInstance = new Storage({
       email: config.email,
       password: config.password,
+      // keepalive polls MEGA for account changes forever and keeps the process alive.
+      keepalive: false,
     });
 
     // Suppress uncaught EventEmitter errors from background MEGA network drops/timeouts
@@ -64,5 +66,18 @@ export const getAuthenticatedStorage = async () => {
   }
 
   return _sessionPromise;
+};
+
+/** Ends the cached session so the next call logs in afresh. */
+export const closeAuthenticatedStorage = async () => {
+  const session = _session;
+  _session = null;
+  _sessionPromise = null;
+  if (!session) return;
+  try {
+    await session.close();
+  } catch {
+    /* session already gone */
+  }
 };
 

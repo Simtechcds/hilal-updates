@@ -190,7 +190,8 @@ export const refreshMegaManifest = async ({
   const stillUndisclosed = items.filter(isUndisclosed);
   const loginBlocked = timeMs(manifest.loginBlockedUntil);
   if (stillUndisclosed.length > 0 && loginConfigured && !(loginBlocked && now < loginBlocked)) {
-    const doLogin = login ?? (await import("./mega-auth.js")).getAuthenticatedStorage;
+    const auth = login ? null : await import("./mega-auth.js");
+    const doLogin = login ?? auth.getAuthenticatedStorage;
     let loggedIn = false;
     try {
       loggedIn = Boolean(await doLogin());
@@ -216,6 +217,7 @@ export const refreshMegaManifest = async ({
       items = applyKnownMegaNames(items, names);
       loginState = { loginBlockedUntil: null, loginFailureCount: 0, loginError: null };
     }
+    await auth?.closeAuthenticatedStorage();
   }
 
   const seen = new Set();

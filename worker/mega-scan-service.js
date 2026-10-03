@@ -212,8 +212,9 @@ const buildItems = async (files, limit, { shareUrl } = {}) => {
     });
 
     const needsRepair = !file.name;
+    // Shared-folder files carry [folderId, fileId]; the folder id is the same for every file.
     const megaFileId = Array.isArray(file.downloadId)
-      ? file.downloadId[0]
+      ? file.downloadId.at(-1)
       : typeof file.downloadId === "string"
         ? file.downloadId
         : undefined;
