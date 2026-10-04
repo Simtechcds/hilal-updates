@@ -100,6 +100,17 @@ test("a failed login waits 6 hours, then 12, before trying again", async () => {
   assert.equal(logins, 2);
 });
 
+test("files a login could not name do not trigger another login", async () => {
+  const filePath = await tempManifest();
+  const fake = counter();
+  const unnamedEnrich = async (items) => ({ items });
+  await refreshMegaManifest({ now: NOW, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, enrich: unnamedEnrich });
+  assert.equal(fake.calls.login, 1);
+
+  await refreshMegaManifest({ now: NOW + REFRESH_INTERVAL_MS + 1, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, enrich: unnamedEnrich });
+  assert.equal(fake.calls.login, 1);
+});
+
 test("a decoded filename is saved and reused without logging in again", async () => {
   const filePath = await tempManifest();
   const fake = counter();

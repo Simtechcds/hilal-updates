@@ -33,6 +33,7 @@ export const emptyMegaManifest = () => ({
   loginBlockedUntil: null,
   loginFailureCount: 0,
   loginError: null,
+  unnamedAfterLogin: [],
   folders: {},
   names: {},
   items: [],
@@ -46,6 +47,7 @@ export const normalizeMegaManifest = (input) => {
     ...input,
     folders: input.folders && typeof input.folders === "object" ? input.folders : {},
     names: input.names && typeof input.names === "object" ? input.names : {},
+    unnamedAfterLogin: Array.isArray(input.unnamedAfterLogin) ? input.unnamedAfterLogin : [],
     items: Array.isArray(input.items) ? input.items : [],
   };
 };
@@ -187,9 +189,11 @@ export const refreshMegaManifest = async ({
     loginError: manifest.loginError,
   };
 
-  const stillUndisclosed = items.filter(isUndisclosed);
+  let unnamedAfterLogin = manifest.unnamedAfterLogin;
+  const alreadyTried = new Set(unnamedAfterLogin);
+  const newUndisclosed = items.filter((item) => isUndisclosed(item) && !alreadyTried.has(item.megaFileId || item.id));
   const loginBlocked = timeMs(manifest.loginBlockedUntil);
-  if (stillUndisclosed.length > 0 && loginConfigured && !(loginBlocked && now < loginBlocked)) {
+  if (newUndisclosed.length > 0 && loginConfigured && !(loginBlocked && now < loginBlocked)) {
     const auth = login ? null : await import("./mega-auth.js");
     const doLogin = login ?? auth.getAuthenticatedStorage;
     let loggedIn = false;
@@ -216,6 +220,7 @@ export const refreshMegaManifest = async ({
       });
       items = applyKnownMegaNames(items, names);
       loginState = { loginBlockedUntil: null, loginFailureCount: 0, loginError: null };
+      unnamedAfterLogin = items.filter(isUndisclosed).map((item) => item.megaFileId || item.id);
     }
     await auth?.closeAuthenticatedStorage();
   }
@@ -238,6 +243,7 @@ export const refreshMegaManifest = async ({
       lastError: errors.length ? errors.join("; ") : null,
       folders: folderState,
       names,
+      unnamedAfterLogin,
       items: unique,
     },
     filePath,
