@@ -5,7 +5,7 @@ import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoginHandoffVeil } from "@/components/LoginHandoffVeil";
 import { LoginHandoffProvider } from "@/lib/login-handoff";
-import { isAuthed } from "@/lib/auth";
+import { isAuthed, subscribeAuth } from "@/lib/auth";
 
 const Login = lazy(() => import("./pages/Login"));
 const Index = lazy(() => import("./pages/Index"));
@@ -27,7 +27,9 @@ const RequireAuth = ({ children }: { children: ReactNode }) => {
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setAuthed(isAuthed());
+    const sync = () => setAuthed(isAuthed());
+    sync();
+    return subscribeAuth(sync);
   }, []);
 
   if (authed === null) return null;

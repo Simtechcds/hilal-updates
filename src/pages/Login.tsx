@@ -487,9 +487,9 @@ export default function Login() {
               className="mt-0.5 border-[hsl(var(--login-jade-soft))] data-[state=checked]:border-[hsl(var(--login-jade-soft))] data-[state=checked]:bg-[hsl(var(--login-jade-soft))]"
             />
             <span>
-              Save on this PC for faster login next time
+              Save on this PC until midnight
               <span className="mt-1 block text-[11px] text-[hsl(var(--login-jade)/0.5)]">
-                Unchecked, you&apos;ll need to sign in again after closing the browser.
+                A new day asks for the code again. Unchecked, the code is required every time you enter.
               </span>
             </span>
           </label>
