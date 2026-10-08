@@ -132,12 +132,14 @@ def _publish_worker_secret() -> None:
         return
 
     payload = _worker_secret_payload()
+    # Secret.update only merges keys, so a key dropped from WORKER_ENV_KEYS
+    # (such as the old MEGA login) would stay in Modal. Replace the whole secret.
     try:
-        modal.Secret.objects.create(SECRET_NAME, payload)
+        modal.Secret.objects.delete(SECRET_NAME)
     except Exception as error:
-        if type(error).__name__ != "AlreadyExistsError" and "already exists" not in str(error).lower():
+        if type(error).__name__ != "NotFoundError" and "not found" not in str(error).lower():
             raise
-        modal.Secret.from_name(SECRET_NAME).update(payload)
+    modal.Secret.objects.create(SECRET_NAME, payload)
 
 
 _publish_worker_secret()
