@@ -1,66 +1,82 @@
 import { Storage } from "megajs";
-import { getMegaRuntimeConfig } from "./mega-runtime.js";
+import { clearMegaSession, readMegaSession, writeMegaSession } from "./mega-session.js";
 
-// One Storage session per dev-server process lifetime
+// One resumed MEGA session per process. The password is never read here.
 let _session = null;
 let _sessionPromise = null;
-// Repeated failed logins get a MEGA account locked, so a failure pauses all logins in this process.
-const LOGIN_FAILURE_PAUSE_MS = 6 * 60 * 60 * 1000;
-let _loginPausedUntil = 0;
-let _lastLoginError = "";
+const SESSION_FAILURE_PAUSE_MS = 6 * 60 * 60 * 1000;
+const CONNECT_FAILURE_PAUSE_MS = 15 * 60 * 1000;
+let _sessionPausedUntil = 0;
+let _lastSessionError = "";
+let _connectPausedUntil = 0;
+
+/** Stop the local connection without logging out. Logout would kill the saved token. */
+const releaseLocal = (storage) => {
+  try {
+    storage?.api?.close();
+  } catch {
+    /* connection already stopped */
+  }
+};
+
+const openSavedSession = async () => {
+  const saved = await readMegaSession();
+  if (!saved) return null;
+
+  const storage = Storage.fromJSON({
+    ...saved,
+    options: {
+      ...(saved.options || {}),
+      keepalive: false,
+      autoload: false,
+      autologin: false,
+    },
+  });
+  await storage.ready;
+
+  try {
+    await storage.reload(true);
+  } catch (error) {
+    releaseLocal(storage);
+    const message = error instanceof Error ? error.message : String(error);
+    if (/ESID|EEXPIRED|ENOENT/i.test(message)) {
+      await clearMegaSession();
+      throw new Error("MEGA session expired. Connect MEGA again on the Sources page.");
+    }
+    throw error;
+  }
+
+  storage.status = "ready";
+  return storage;
+};
 
 /**
- * Returns a cached authenticated megajs Storage instance, or null if no
- * MEGA credentials are configured in .env.
- *
- * A single promise is kept so concurrent callers share the same login round-trip.
+ * Resumes the saved MEGA session. Returns null when no session has been connected.
+ * Does not use MEGA_EMAIL or MEGA_PASSWORD.
  */
 export const getAuthenticatedStorage = async () => {
-  const config = getMegaRuntimeConfig();
-  if (!config.email || !config.password) return null;
-
   if (_session) return _session;
 
-  if (!_sessionPromise && Date.now() < _loginPausedUntil) {
+  if (!_sessionPromise && Date.now() < _sessionPausedUntil) {
     throw new Error(
-      `MEGA login paused until ${new Date(_loginPausedUntil).toISOString()} after a failed login: ${_lastLoginError}`,
+      `MEGA session paused until ${new Date(_sessionPausedUntil).toISOString()} after a failed session: ${_lastSessionError}`,
     );
   }
 
   if (!_sessionPromise) {
-    const storageInstance = new Storage({
-      email: config.email,
-      password: config.password,
-      // keepalive polls MEGA for account changes forever and keeps the process alive.
-      keepalive: false,
-    });
-
-    // Suppress uncaught EventEmitter errors from background MEGA network drops/timeouts
-    storageInstance.on("error", (err) => {
-      console.warn("[MEGA] Background storage network glitch:", err?.message || err);
-    });
-    if (storageInstance.api) {
-      storageInstance.api.on("error", (err) => {
-        console.warn("[MEGA] Background API network glitch:", err?.message || err);
-      });
-    }
-
-    _sessionPromise = storageInstance.ready
+    _sessionPromise = openSavedSession()
       .then((storage) => {
         _session = storage;
-        if (storage.api) {
-          storage.api.on("error", (err) => {
-            console.warn("[MEGA] Background API network glitch:", err?.message || err);
-          });
+        if (storage) {
+          console.log("[MEGA] Saved session resumed.");
         }
-        console.log(`[MEGA] Authenticated session opened for ${config.email}`);
         return storage;
       })
       .catch((err) => {
         _sessionPromise = null;
-        _loginPausedUntil = Date.now() + LOGIN_FAILURE_PAUSE_MS;
-        _lastLoginError = err.message;
-        console.warn("[MEGA] Authenticated login failed:", err.message);
+        _sessionPausedUntil = Date.now() + SESSION_FAILURE_PAUSE_MS;
+        _lastSessionError = err.message;
+        console.warn("[MEGA] Saved session could not be opened:", err.message);
         throw err;
       });
   }
@@ -68,16 +84,59 @@ export const getAuthenticatedStorage = async () => {
   return _sessionPromise;
 };
 
-/** Ends the cached session so the next call logs in afresh. */
+/**
+ * One sign-in. The password is used for this request and then dropped.
+ * A failed sign-in pauses another try for 15 minutes so MEGA is not hammered.
+ */
+export const connectMegaSession = async ({ email, password, secondFactorCode } = {}) => {
+  const trimmedEmail = String(email || "").trim();
+  const trimmedPassword = String(password || "");
+  if (!trimmedEmail || !trimmedPassword) {
+    throw new Error("Email and password are required to connect MEGA.");
+  }
+  if (Date.now() < _connectPausedUntil) {
+    throw new Error(
+      `Wait until ${new Date(_connectPausedUntil).toISOString()} before trying MEGA again. The last sign-in failed.`,
+    );
+  }
+
+  const storage = new Storage({
+    email: trimmedEmail,
+    password: trimmedPassword,
+    secondFactorCode: secondFactorCode ? String(secondFactorCode).trim() : undefined,
+    keepalive: false,
+    autoload: false,
+  });
+
+  try {
+    await storage.ready;
+    const saved = await writeMegaSession(storage.toJSON());
+    releaseLocal(storage);
+    _session = null;
+    _sessionPromise = null;
+    _sessionPausedUntil = 0;
+    _lastSessionError = "";
+    _connectPausedUntil = 0;
+    console.log("[MEGA] Session saved. The password was not stored.");
+    return { connected: true, name: saved?.name || "", savedAt: saved?.savedAt || null };
+  } catch (error) {
+    releaseLocal(storage);
+    _connectPausedUntil = Date.now() + CONNECT_FAILURE_PAUSE_MS;
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn("[MEGA] Connect failed:", message);
+    throw error;
+  }
+};
+
+/** Ends the local handle. The saved token stays valid. */
 export const closeAuthenticatedStorage = async () => {
   const session = _session;
   _session = null;
   _sessionPromise = null;
-  if (!session) return;
-  try {
-    await session.close();
-  } catch {
-    /* session already gone */
-  }
+  releaseLocal(session);
 };
 
+export const forgetMegaSession = async () => {
+  await closeAuthenticatedStorage();
+  await clearMegaSession();
+};

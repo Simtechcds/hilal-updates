@@ -36,6 +36,66 @@ export type MegaRepairResult = {
   dryRun?: boolean;
 };
 
+export type MegaSessionStatus = {
+  connected: boolean;
+  name: string;
+  savedAt: string | null;
+};
+
+const readMegaError = async (response: Response, fallback: string) => {
+  const payload = (await response.json().catch(() => ({}))) as { error?: string; errorMessage?: string };
+  return payload.errorMessage || payload.error || fallback;
+};
+
+export const readMegaSessionStatus = async (): Promise<MegaSessionStatus> => {
+  const response = await apiFetch("/api/mega-session");
+  const payload = (await response.json()) as MegaSessionStatus & { ok?: boolean; errorMessage?: string };
+  if (!response.ok) {
+    throw new Error(payload.errorMessage || "MEGA session status unavailable.");
+  }
+  return {
+    connected: Boolean(payload.connected),
+    name: payload.name || "",
+    savedAt: payload.savedAt ?? null,
+  };
+};
+
+export const connectMegaSession = async ({
+  email,
+  password,
+  secondFactorCode,
+}: {
+  email: string;
+  password: string;
+  secondFactorCode?: string;
+}): Promise<MegaSessionStatus> => {
+  const response = await apiFetch("/api/mega-connect", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email,
+      password,
+      secondFactorCode: secondFactorCode || undefined,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(await readMegaError(response, "MEGA connect failed."));
+  }
+  const payload = (await response.json()) as MegaSessionStatus;
+  return {
+    connected: Boolean(payload.connected),
+    name: payload.name || "",
+    savedAt: payload.savedAt ?? null,
+  };
+};
+
+export const forgetMegaSession = async (): Promise<void> => {
+  const response = await apiFetch("/api/mega-session", { method: "DELETE" });
+  if (!response.ok) {
+    throw new Error(await readMegaError(response, "Could not forget the MEGA session."));
+  }
+};
+
 export const isMegaItemNeedsRepair = (item: Pick<SourceScanItem, "title" | "needsRepair">) =>
   Boolean(item.needsRepair || UNDISCLOSED_TITLE_PATTERN.test(item.title ?? ""));
 

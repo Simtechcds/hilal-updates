@@ -43,8 +43,8 @@ const readSavedMegaSummary = async (limit: number): Promise<SourceScanSummary> =
 };
 
 /**
- * MEGA items come from the saved manifest. This never contacts MEGA itself;
- * the Modal worker refreshes the manifest at most every 6 hours.
+ * MEGA items come from the saved list. While this page is open, a scan asks the
+ * server to refresh that list at most every 15 minutes. The password is not sent.
  */
 export async function scanMegaDriveSource({
   limit = 100,
@@ -57,6 +57,11 @@ export async function scanMegaDriveSource({
   const scanUrl = activeFolderLinks[0]?.shareUrl ?? "";
 
   try {
+    if (isBrowserRuntime) {
+      // The open dashboard may refresh the shared folders. The server skips this
+      // when the list is under 15 minutes old, and it never sends the password.
+      await apiFetch("/api/mega-refresh", { method: "POST" }).catch(() => undefined);
+    }
     const saved = await readSavedMegaSummary(limit);
     const items = dedupeAndSortMegaItems(onlyActiveFolders(saved.items ?? [], activeFolderLinks));
     return createSourceScanSummary({

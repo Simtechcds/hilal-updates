@@ -111,6 +111,28 @@ test("files a login could not name do not trigger another login", async () => {
   assert.equal(fake.calls.login, 1);
 });
 
+test("a missing saved session does not log in", async () => {
+  const filePath = await tempManifest();
+  let logins = 0;
+  const result = await refreshMegaManifest({
+    now: NOW,
+    filePath,
+    folders: FOLDERS,
+    delayMs: 0,
+    loginConfigured: false,
+    login: async () => {
+      logins += 1;
+      return {};
+    },
+    scanFolder: async ({ shareUrl }) => ({
+      status: "success",
+      items: [{ id: "mega_new", title: "Undecrypted MEGA audio", needsRepair: true, megaFileId: "new-file", megaShareUrl: shareUrl }],
+    }),
+  });
+  assert.equal(result.refreshed, true);
+  assert.equal(logins, 0);
+});
+
 test("a decoded filename is saved and reused without logging in again", async () => {
   const filePath = await tempManifest();
   const fake = counter();

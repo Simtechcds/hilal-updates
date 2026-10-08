@@ -206,7 +206,7 @@ export const enrichMegaScanItems = async (items) => {
 
   const storage = await getAuthenticatedStorage().catch(() => null);
   if (!storage) {
-    console.warn("[MEGA Enrich] Skipped — MEGA login not configured.");
+    console.warn("[MEGA Enrich] Skipped — no saved MEGA session.");
     return { items, enrichedCount: 0 };
   }
 

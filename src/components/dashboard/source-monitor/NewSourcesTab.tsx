@@ -9,6 +9,7 @@ import {
 } from "./constants";
 import { FilterTabs } from "./FilterTabs";
 import type { SourceMonitorViewModel } from "./use-source-monitor";
+import { MegaSessionConnect } from "./MegaSessionConnect";
 import { NewSourceResultSection } from "./NewSourceResultSection";
 
 type NewSourcesTabProps = {
@@ -74,6 +75,10 @@ export const NewSourcesTab = ({ vm }: NewSourcesTabProps) => {
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>{scanNotice ?? "Scanning audio sources..."}</span>
             </div>
+          )}
+
+          {(newSourceFilter === "all" || newSourceFilter === "mega-drive") && (
+            <MegaSessionConnect />
           )}
 
           {!isScanning && scanNotice && (

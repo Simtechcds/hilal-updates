@@ -5,9 +5,11 @@ Wakes at 11:00 and 23:00 South African time, reads the dashboard interval,
 and exits. The dashboard therefore offers every 12 or every 24 hours.
 A copy of the dashboard schedule is kept on the volume and restored to
 Railway after a Railway redeploy.
-This container is the only place that contacts MEGA: it refreshes the saved
-MEGA list at most every 6 hours (MEGA_REFRESHER=1), so once per wake, and
-copies it to Railway.
+This container refreshes the saved MEGA list at most every 6 hours
+(MEGA_REFRESHER=1), so once per wake, and copies it to Railway.
+It uses the saved MEGA session from the volume. It does not receive or
+store the MEGA email or password. Set MEGA_SESSION_PULL_SECRET to the same
+value on Railway so this container can copy that session.
 A due publish run stops itself after 6 minutes. Modal kills the container
 at 10 minutes so a backlog cannot keep the CPU for an hour.
 
@@ -28,8 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_API_BASE = "https://hilal-updates-production.up.railway.app"
 
 WORKER_ENV_KEYS = (
-    "MEGA_EMAIL",
-    "MEGA_PASSWORD",
+    "MEGA_SESSION_PULL_SECRET",
     "CAPTIVATE_USER_ID",
     "CAPTIVATE_API_KEY",
     "CAPTIVATE_SHOW_ID_MAP",

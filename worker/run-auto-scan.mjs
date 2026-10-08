@@ -16,6 +16,7 @@ import { normalizeSchedule, parseIntervalMinutes } from "./automation-schedule.j
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
 import { isMegaRefresher, refreshMegaManifest } from "./mega-manifest.js";
+import { clearMegaSession, readMegaSession, writeMegaSession } from "./mega-session.js";
 import { log, logError } from "./worker-logger.js";
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
@@ -237,10 +238,44 @@ const forwardEmailReport = async (kind, items) => {
   if (kind === "daily") await sendDailyReportIfDue();
 };
 
+/** Copy the website's saved MEGA session onto this volume. The password is not in that file. */
+const pullMegaSession = async () => {
+  const pullSecret = (process.env.MEGA_SESSION_PULL_SECRET || "").trim();
+  const base = apiBase();
+  if (!pullSecret || !base) return;
+
+  const remote = await requestJsonWithRetry(`${base}/api/mega-session-export`, {
+    headers: { ...apiHeaders(), "x-mega-session-pull": pullSecret },
+  });
+  if (remote.status === 404) return;
+  if (remote.status < 200 || remote.status >= 300) {
+    throw new Error(`Railway did not share the MEGA session (${remote.status})`);
+  }
+
+  const body = JSON.parse(remote.text);
+  const local = await readMegaSession();
+  const localAt = Date.parse(local?.savedAt || "") || 0;
+
+  if (body?.session?.sid && body?.session?.key) {
+    const remoteAt = Date.parse(body.session.savedAt || "") || 0;
+    if (local && localAt > remoteAt) return;
+    await writeMegaSession(body.session);
+    log("[MEGA] Session copied onto Modal. The password was not included.");
+    return;
+  }
+
+  const clearedAt = Date.parse(body?.clearedAt || "") || 0;
+  if (clearedAt && clearedAt >= localAt) {
+    await clearMegaSession();
+    log("[MEGA] Saved session removed from Modal.");
+  }
+};
+
 /** Refresh the saved MEGA list when due, then give Railway the same copy. */
 const syncMegaManifest = async () => {
   if (!isMegaRefresher()) return;
 
+  await pullMegaSession();
   const { refreshed, reason, manifest } = await refreshMegaManifest();
   log(
     refreshed
@@ -254,7 +289,9 @@ const syncMegaManifest = async () => {
 
   const remote = await requestJsonWithRetry(`${base}/api/mega-manifest?meta=1`, { headers: apiHeaders() });
   const remoteMeta = remote.status === 200 ? JSON.parse(remote.text).meta : null;
-  if (remoteMeta?.updatedAt === manifest.updatedAt) return;
+  const remoteAt = Date.parse(remoteMeta?.updatedAt || "") || 0;
+  const localAt = Date.parse(manifest.updatedAt || "") || 0;
+  if (remoteAt >= localAt) return;
 
   const pushed = await requestJsonWithRetry(`${base}/api/mega-manifest`, {
     method: "POST",

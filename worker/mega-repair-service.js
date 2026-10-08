@@ -248,7 +248,7 @@ export const repairMegaFile = async ({
 
   const storage = await getAuthenticatedStorage();
   if (!storage) {
-    throw new Error("MEGA login is not configured. Add MEGA_EMAIL and MEGA_PASSWORD to .env.");
+    throw new Error("No saved MEGA session. Connect MEGA once on the Sources page.");
   }
 
   const target = await locateRepairTarget({ shareUrl, section, audioUrl, megaFileId, timestamp });

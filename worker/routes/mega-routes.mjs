@@ -1,14 +1,26 @@
+import { timingSafeEqual } from "node:crypto";
 import { readRequestBody, sendError, sendJson, getRequestUrl } from "../api-utils.mjs";
 import { verifyApiAuth } from "../api-auth.mjs";
 import { writeJson } from "../captivate/shared.js";
+import { connectMegaSession, forgetMegaSession } from "../mega-auth.js";
 import {
+  INTERACTIVE_REFRESH_MS,
   MANIFEST_PATH,
   applyKnownMegaNames,
   megaSummaryFromManifest,
   normalizeMegaManifest,
   readMegaManifest,
+  refreshMegaManifest,
 } from "../mega-manifest.js";
+import { megaSessionStatus, readMegaSession, readMegaSessionRecord } from "../mega-session.js";
 import { repairMegaFile, verifyMegaSharedFolders } from "../mega-repair-service.js";
+
+const sessionPullAuthorized = (req) => {
+  const expected = (process.env.MEGA_SESSION_PULL_SECRET || "").trim();
+  const provided = String(req.headers?.["x-mega-session-pull"] || "").trim();
+  if (!expected || !provided || expected.length !== provided.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+};
 
 const manifestMeta = (manifest) => ({
   refreshedAt: manifest.refreshedAt,
@@ -20,6 +32,87 @@ const manifestMeta = (manifest) => ({
   folders: manifest.folders,
   itemCount: manifest.items.length,
 });
+
+/** Status only. The session token is never returned to the browser. */
+export const handleMegaSession = async (req, res) => {
+  if (req.method === "GET") {
+    try {
+      sendJson(res, 200, { ok: true, ...megaSessionStatus(await readMegaSession()) });
+    } catch (error) {
+      sendError(res, error);
+    }
+    return true;
+  }
+
+  if (req.method === "DELETE") {
+    try {
+      await forgetMegaSession();
+      sendJson(res, 200, { ok: true, connected: false, name: "", savedAt: null });
+    } catch (error) {
+      sendError(res, error);
+    }
+    return true;
+  }
+
+  return false;
+};
+
+/**
+ * Modal copies the session onto its volume. The browser API secret is not enough;
+ * the request also needs MEGA_SESSION_PULL_SECRET, which is not in the website bundle.
+ */
+export const handleMegaSessionExport = async (req, res) => {
+  if (req.method !== "GET") return false;
+  if (!sessionPullAuthorized(req)) {
+    sendJson(res, 404, { ok: false, error: "Not found" });
+    return true;
+  }
+  try {
+    const record = await readMegaSessionRecord();
+    sendJson(res, 200, {
+      ok: true,
+      session: await readMegaSession(),
+      clearedAt: typeof record?.clearedAt === "string" ? record.clearedAt : null,
+    });
+  } catch (error) {
+    sendError(res, error);
+  }
+  return true;
+};
+
+/** One sign-in. The password is not written to disk. */
+export const handleMegaConnect = async (req, res) => {
+  if (req.method !== "POST") return false;
+  try {
+    const body = await readRequestBody(req);
+    const status = await connectMegaSession({
+      email: body?.email,
+      password: body?.password,
+      secondFactorCode: body?.secondFactorCode,
+    });
+    sendJson(res, 200, { ok: true, ...status });
+  } catch (error) {
+    sendError(res, error);
+  }
+  return true;
+};
+
+/** While the dashboard is open, refresh the shared folders at most every 15 minutes. */
+export const handleMegaRefresh = async (req, res) => {
+  if (req.method !== "POST") return false;
+  try {
+    const { refreshed, reason, manifest } = await refreshMegaManifest({ minIntervalMs: INTERACTIVE_REFRESH_MS });
+    sendJson(res, 200, {
+      ok: true,
+      refreshed,
+      reason,
+      meta: manifestMeta(manifest),
+    });
+  } catch (error) {
+    sendError(res, error);
+  }
+  return true;
+};
 
 /** GET: the saved MEGA list. POST: the Modal refresher stores its copy here. Neither contacts MEGA. */
 export const handleMegaManifest = async (req, res) => {

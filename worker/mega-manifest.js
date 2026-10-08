@@ -1,10 +1,11 @@
 /**
  * MEGA manifest — the saved list of MEGA audio that every scan reads.
  *
- * Only the Modal worker (MEGA_REFRESHER=1) contacts MEGA, and at most once per
- * REFRESH_INTERVAL_MS. Folder listings use the anonymous share links. The
- * account login runs only for filenames MEGA shows as undisclosed, and a decoded
- * name is kept forever so the same file never needs the login again.
+ * Folder listings use the anonymous share links. A saved MEGA session — never
+ * the password — is used only for filenames MEGA shows as undisclosed, and a
+ * decoded name is kept forever so the same file never needs the session again.
+ * The unattended Modal run waits REFRESH_INTERVAL_MS. An open dashboard may
+ * refresh sooner, through INTERACTIVE_REFRESH_MS.
  * Any MEGA error pauses all access with a doubling backoff.
  */
 
@@ -13,6 +14,7 @@ import { MEGA_FOLDERS } from "./mega-folder-urls.js";
 
 export const MANIFEST_PATH = resolveFromRoot("data", "mega-manifest.json");
 export const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const INTERACTIVE_REFRESH_MS = 15 * 60 * 1000;
 const BASE_BACKOFF_MS = 6 * 60 * 60 * 1000;
 const MAX_BACKOFF_MS = 48 * 60 * 60 * 1000;
 const FOLDER_DELAY_MS = 3_000;
@@ -77,11 +79,11 @@ const timeMs = (value) => {
 };
 
 /** due: MEGA may be contacted now. reason explains a skip. */
-export const megaRefreshDue = (manifest, now = Date.now()) => {
+export const megaRefreshDue = (manifest, now = Date.now(), minIntervalMs = REFRESH_INTERVAL_MS) => {
   const blockedUntil = timeMs(manifest.blockedUntil);
   if (blockedUntil && now < blockedUntil) return { due: false, reason: `paused until ${manifest.blockedUntil}` };
   const refreshedAt = timeMs(manifest.refreshedAt);
-  if (refreshedAt && now - refreshedAt < REFRESH_INTERVAL_MS) {
+  if (refreshedAt && now - refreshedAt < minIntervalMs) {
     return { due: false, reason: `fresh (refreshed ${manifest.refreshedAt})` };
   }
   return { due: true, reason: "" };
@@ -117,11 +119,13 @@ export const refreshMegaManifest = async ({
   scanFolder,
   login,
   enrich,
-  loginConfigured = Boolean(process.env.MEGA_EMAIL && process.env.MEGA_PASSWORD),
+  loginConfigured,
+  sessionExists,
+  minIntervalMs = REFRESH_INTERVAL_MS,
   delayMs = FOLDER_DELAY_MS,
 } = {}) => {
   const manifest = await readMegaManifest(filePath);
-  const { due, reason } = megaRefreshDue(manifest, now);
+  const { due, reason } = megaRefreshDue(manifest, now, minIntervalMs);
   if (!due) return { refreshed: false, reason, manifest };
 
   const scan = scanFolder ?? (await import("./mega-scan-service.js")).scanMegaSharedFolder;
@@ -192,8 +196,13 @@ export const refreshMegaManifest = async ({
   let unnamedAfterLogin = manifest.unnamedAfterLogin;
   const alreadyTried = new Set(unnamedAfterLogin);
   const newUndisclosed = items.filter((item) => isUndisclosed(item) && !alreadyTried.has(item.megaFileId || item.id));
+  let sessionReady = loginConfigured !== undefined ? Boolean(loginConfigured) : Boolean(login);
+  if (loginConfigured === undefined && !sessionReady) {
+    const exists = sessionExists ?? (await import("./mega-session.js")).readMegaSession;
+    sessionReady = Boolean(await exists());
+  }
   const loginBlocked = timeMs(manifest.loginBlockedUntil);
-  if (newUndisclosed.length > 0 && loginConfigured && !(loginBlocked && now < loginBlocked)) {
+  if (newUndisclosed.length > 0 && sessionReady && !(loginBlocked && now < loginBlocked)) {
     const auth = login ? null : await import("./mega-auth.js");
     const doLogin = login ?? auth.getAuthenticatedStorage;
     let loggedIn = false;
@@ -222,6 +231,7 @@ export const refreshMegaManifest = async ({
       loginState = { loginBlockedUntil: null, loginFailureCount: 0, loginError: null };
       unnamedAfterLogin = items.filter(isUndisclosed).map((item) => item.megaFileId || item.id);
     }
+    // Stop the local connection only. Logging out would kill the saved token.
     await auth?.closeAuthenticatedStorage();
   }
 

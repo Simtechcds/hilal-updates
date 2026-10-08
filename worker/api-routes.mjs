@@ -4,9 +4,13 @@ import { sendJson, getRequestUrl } from "./api-utils.mjs";
 import {
   handleScanMegaAll,
   handleScanMega,
+  handleMegaConnect,
   handleMegaEnrich,
   handleMegaManifest,
+  handleMegaRefresh,
   handleMegaRepair,
+  handleMegaSession,
+  handleMegaSessionExport,
   handleMegaVerify,
 } from "./routes/mega-routes.mjs";
 
@@ -47,8 +51,12 @@ const API_ROUTES = [
   { path: "/api/scan-masjid-site", handler: handleScanMasjidSite },
   { path: "/api/scan-mega-all", handler: handleScanMegaAll },
   { path: "/api/scan-mega", handler: handleScanMega },
+  { path: "/api/mega-connect", handler: handleMegaConnect },
   { path: "/api/mega-enrich", handler: handleMegaEnrich },
   { path: "/api/mega-manifest", handler: handleMegaManifest },
+  { path: "/api/mega-refresh", handler: handleMegaRefresh },
+  { path: "/api/mega-session", handler: handleMegaSession },
+  { path: "/api/mega-session-export", handler: handleMegaSessionExport },
   { path: "/api/mega-repair", handler: handleMegaRepair },
   { path: "/api/mega-verify", handler: handleMegaVerify },
   { path: "/api/scan-live-masjid", handler: handleScanLiveMasjid },
