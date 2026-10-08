@@ -128,9 +128,14 @@ const collectAudioEntries = (node, folderNames = []) => {
 };
 
 const fileMatchesId = (file, fileId) => {
-  if (!fileId) return false;
-  const downloadId = file.downloadId ?? [];
-  return downloadId.includes(fileId);
+  if (!fileId || !file) return false;
+  const ids = [];
+  if (file.nodeId) ids.push(file.nodeId);
+  if (file.h) ids.push(file.h);
+  const downloadId = file.downloadId;
+  if (Array.isArray(downloadId)) ids.push(...downloadId);
+  else if (typeof downloadId === "string") ids.push(downloadId);
+  return ids.includes(fileId);
 };
 
 const isUndisclosedItem = (item) =>

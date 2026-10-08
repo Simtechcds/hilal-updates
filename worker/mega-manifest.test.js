@@ -111,6 +111,26 @@ test("files a login could not name do not trigger another login", async () => {
   assert.equal(fake.calls.login, 1);
 });
 
+test("a fresh session names files an earlier login left hidden", async () => {
+  const filePath = await tempManifest({
+    refreshedAt: new Date(NOW - 7 * HOUR).toISOString(),
+    unnamedAfterLogin: ["f1"],
+    items: [],
+  });
+  const fake = counter();
+  await refreshMegaManifest({
+    now: NOW,
+    filePath,
+    folders: FOLDERS,
+    delayMs: 0,
+    loginConfigured: true,
+    retryUnnamed: true,
+    ...fake,
+  });
+  assert.equal(fake.calls.login, 1);
+  assert.equal(fake.calls.enrich, 1);
+});
+
 test("a missing saved session does not log in", async () => {
   const filePath = await tempManifest();
   let logins = 0;

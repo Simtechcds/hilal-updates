@@ -101,7 +101,12 @@ export const handleMegaConnect = async (req, res) => {
 export const handleMegaRefresh = async (req, res) => {
   if (req.method !== "POST") return false;
   try {
-    const { refreshed, reason, manifest } = await refreshMegaManifest({ minIntervalMs: INTERACTIVE_REFRESH_MS });
+    const body = await readRequestBody(req);
+    const force = body?.force === true;
+    const { refreshed, reason, manifest } = await refreshMegaManifest({
+      minIntervalMs: force ? 0 : INTERACTIVE_REFRESH_MS,
+      retryUnnamed: force,
+    });
     sendJson(res, 200, {
       ok: true,
       refreshed,

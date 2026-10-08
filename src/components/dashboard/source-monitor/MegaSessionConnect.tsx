@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   connectMegaSession,
   forgetMegaSession,
+  MEGA_SESSION_CONNECTED_EVENT,
   readMegaSessionStatus,
+  refreshMegaNames,
   type MegaSessionStatus,
 } from "@/lib/mega-health";
 import { cn } from "@/lib/utils";
@@ -15,6 +17,7 @@ export const MegaSessionConnect = () => {
   const [status, setStatus] = useState<MegaSessionStatus | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [secondFactorCode, setSecondFactorCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,8 +43,12 @@ export const MegaSessionConnect = () => {
       const next = await connectMegaSession({ email, password, secondFactorCode });
       setStatus(next);
       setPassword("");
+      setShowPassword(false);
       setSecondFactorCode("");
-      setMessage(next.name ? `Session saved for ${next.name}.` : "Session saved.");
+      setMessage("Session saved. Reading MEGA filenames…");
+      await refreshMegaNames();
+      window.dispatchEvent(new Event(MEGA_SESSION_CONNECTED_EVENT));
+      setMessage(next.name ? `Session saved for ${next.name}. Filenames are updating.` : "Session saved. Filenames are updating.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "MEGA connect failed.");
     } finally {
@@ -85,14 +92,27 @@ export const MegaSessionConnect = () => {
           disabled={busy}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <Input
-          type="password"
-          autoComplete="new-password"
-          placeholder="MEGA password"
-          value={password}
-          disabled={busy}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <div className="relative">
+          <Input
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            placeholder="MEGA password"
+            value={password}
+            disabled={busy}
+            className="pr-10"
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            disabled={busy}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-slate-700 disabled:opacity-50"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
         <Input
           className="sm:col-span-2"
           autoComplete="one-time-code"

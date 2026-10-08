@@ -35,6 +35,7 @@ export const emptyMegaManifest = () => ({
   loginBlockedUntil: null,
   loginFailureCount: 0,
   loginError: null,
+  namesAttemptedAt: null,
   unnamedAfterLogin: [],
   folders: {},
   names: {},
@@ -121,6 +122,7 @@ export const refreshMegaManifest = async ({
   enrich,
   loginConfigured,
   sessionExists,
+  retryUnnamed = false,
   minIntervalMs = REFRESH_INTERVAL_MS,
   delayMs = FOLDER_DELAY_MS,
 } = {}) => {
@@ -194,7 +196,17 @@ export const refreshMegaManifest = async ({
   };
 
   let unnamedAfterLogin = manifest.unnamedAfterLogin;
-  const alreadyTried = new Set(unnamedAfterLogin);
+  let namesAttemptedAt = manifest.namesAttemptedAt || null;
+  let retryForNewSession = Boolean(retryUnnamed);
+  if (!retryForNewSession && loginConfigured === undefined && !login) {
+    const session = await (await import("./mega-session.js")).readMegaSession().catch(() => null);
+    const savedAt = Date.parse(session?.savedAt || "");
+    const attemptedAt = Date.parse(namesAttemptedAt || "");
+    if (Number.isFinite(savedAt) && (!Number.isFinite(attemptedAt) || savedAt > attemptedAt)) {
+      retryForNewSession = true;
+    }
+  }
+  const alreadyTried = new Set(retryForNewSession ? [] : unnamedAfterLogin);
   const newUndisclosed = items.filter((item) => isUndisclosed(item) && !alreadyTried.has(item.megaFileId || item.id));
   let sessionReady = loginConfigured !== undefined ? Boolean(loginConfigured) : Boolean(login);
   if (loginConfigured === undefined && !sessionReady) {
@@ -202,7 +214,8 @@ export const refreshMegaManifest = async ({
     sessionReady = Boolean(await exists());
   }
   const loginBlocked = timeMs(manifest.loginBlockedUntil);
-  if (newUndisclosed.length > 0 && sessionReady && !(loginBlocked && now < loginBlocked)) {
+  const sessionPaused = !retryForNewSession && loginBlocked && now < loginBlocked;
+  if (newUndisclosed.length > 0 && sessionReady && !sessionPaused) {
     const auth = login ? null : await import("./mega-auth.js");
     const doLogin = login ?? auth.getAuthenticatedStorage;
     let loggedIn = false;
@@ -230,6 +243,8 @@ export const refreshMegaManifest = async ({
       items = applyKnownMegaNames(items, names);
       loginState = { loginBlockedUntil: null, loginFailureCount: 0, loginError: null };
       unnamedAfterLogin = items.filter(isUndisclosed).map((item) => item.megaFileId || item.id);
+      const session = await (await import("./mega-session.js")).readMegaSession().catch(() => null);
+      namesAttemptedAt = session?.savedAt || nowIso;
     }
     // Stop the local connection only. Logging out would kill the saved token.
     await auth?.closeAuthenticatedStorage();
@@ -253,6 +268,7 @@ export const refreshMegaManifest = async ({
       lastError: errors.length ? errors.join("; ") : null,
       folders: folderState,
       names,
+      namesAttemptedAt,
       unnamedAfterLogin,
       items: unique,
     },

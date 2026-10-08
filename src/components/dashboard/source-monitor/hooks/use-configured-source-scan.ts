@@ -4,6 +4,7 @@ import { mergeScanResult } from "@/lib/audio-sources/merge-scan-results";
 import { reportNewlyFoundSourceAudio } from "@/lib/email-report-client";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/index";
 import {
+  MEGA_SESSION_CONNECTED_EVENT,
   repairMegaItem,
   resolveMegaShareUrlForItem,
   verifyMegaShares,
@@ -231,6 +232,14 @@ export const useConfiguredSourceScan = ({
 
   const runScanRef = useRef(runScan);
   runScanRef.current = runScan;
+
+  useEffect(() => {
+    const onConnected = () => {
+      void runScanRef.current();
+    };
+    window.addEventListener(MEGA_SESSION_CONNECTED_EVENT, onConnected);
+    return () => window.removeEventListener(MEGA_SESSION_CONNECTED_EVENT, onConnected);
+  }, []);
 
   useEffect(() => {
     // Site load reads the saved archive. A live check runs only from Scan

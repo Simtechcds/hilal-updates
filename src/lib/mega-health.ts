@@ -89,6 +89,20 @@ export const connectMegaSession = async ({
   };
 };
 
+export const MEGA_SESSION_CONNECTED_EVENT = "hilal-mega-session-connected";
+
+/** Read real filenames for files MEGA left unnamed. Used once after Connect. */
+export const refreshMegaNames = async (): Promise<void> => {
+  const response = await apiFetch("/api/mega-refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ force: true }),
+  });
+  if (!response.ok) {
+    throw new Error(await readMegaError(response, "MEGA filenames could not be read."));
+  }
+};
+
 export const forgetMegaSession = async (): Promise<void> => {
   const response = await apiFetch("/api/mega-session", { method: "DELETE" });
   if (!response.ok) {
