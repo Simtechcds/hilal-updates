@@ -156,13 +156,20 @@ worker_secret = modal.Secret.from_name(SECRET_NAME)
     volumes={"/app/data": data_volume},
     max_containers=1,
 )
-def auto_process():
-    """Check the dashboard timer and publish when that interval has elapsed."""
+def auto_process(run_now: bool = False):
+    """Check the dashboard timer and publish when that interval has elapsed.
+
+    `modal run modal/hilal_auto.py::auto_process --run-now` skips the timer once.
+    Pause and Auto-Process in the dashboard still apply.
+    """
+    env = {**os.environ, "MEGA_REFRESHER": "1"}
+    if run_now:
+        env["HILAL_RUN_NOW"] = "1"
     completed = subprocess.run(
         ["npx", "tsx", "--tsconfig", "tsconfig.worker.json", "worker/run-auto-scan.mjs"],
         cwd="/app",
         check=False,
-        env={**os.environ, "MEGA_REFRESHER": "1"},
+        env=env,
     )
     data_volume.commit()
     if completed.returncode != 0:

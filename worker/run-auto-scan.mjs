@@ -342,8 +342,12 @@ const main = async () => {
     return;
   }
 
-  const lastRunMs = latestTimestamp(schedule.lastRunAt, await readLastScanAt());
-  if (lastRunMs) {
+  const previousScanAt = await readLastScanAt();
+  const lastRunMs = latestTimestamp(schedule.lastRunAt, previousScanAt);
+  const runNow = process.env.HILAL_RUN_NOW === "1";
+  if (runNow) {
+    log(`[Auto-Scan] Run requested by hand. Dashboard interval of ${minutes} min ignored this once; the timer is left as it was.`);
+  } else if (lastRunMs) {
     const intervalMs = minutes * 60 * 1000;
     const elapsed = Date.now() - lastRunMs;
     if (elapsed < intervalMs - DUE_GRACE_MS) {
@@ -364,7 +368,12 @@ const main = async () => {
     const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false });
     await forwardEmailReport("found", cycle?.found);
     await forwardEmailReport("published", cycle?.published);
-    await rememberLastRun(new Date().toISOString());
+    if (runNow) {
+      const state = await readJson(STATE_PATH);
+      await writeJson(STATE_PATH, { ...state, lastScanAt: previousScanAt });
+    } else {
+      await rememberLastRun(new Date().toISOString());
+    }
   } finally {
     await releaseLock();
   }
