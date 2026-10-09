@@ -8,6 +8,7 @@ export type TabId =
   | "sources-new"
   | "sources-review"
   | "sources-existing"
+  | "mega-login"
   | "pending"
   | "review"
   | "published"

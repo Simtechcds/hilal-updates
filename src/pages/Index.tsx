@@ -15,6 +15,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { AutomationControls } from "@/components/dashboard/AutomationControls";
+import { MegaSessionConnect } from "@/components/dashboard/source-monitor/MegaSessionConnect";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { DashboardView } from "@/components/dashboard/DashboardView";
 import { PAGE_TITLES } from "@/config/page-config";
@@ -462,6 +463,7 @@ const Index = () => {
   const showReview = activeTab === "review";
   const showQueues = showProcess || showPending || showReview;
   const showAutomation = activeTab === "automation";
+  const showMegaLogin = activeTab === "mega-login";
   const showLogs = activeTab === "logs";
   const showNotifications = activeTab === "notifications";
   const showHelp = activeTab === "help";
@@ -801,6 +803,14 @@ const Index = () => {
                     onScanSnapshotChange={handleScanSnapshotChange}
                   />
                 </Suspense>
+              </ErrorBoundary>
+            </div>
+          )}
+
+          {showMegaLogin && (
+            <div className="mb-6 md:mb-7">
+              <ErrorBoundary>
+                <MegaSessionConnect />
               </ErrorBoundary>
             </div>
           )}

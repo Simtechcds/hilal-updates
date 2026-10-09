@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox, LogOut,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox, LogOut, KeyRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import masjidLogo from "@/assets/masjid-logo.webp";
@@ -243,6 +243,8 @@ function SidebarContent({
         <NavItem id="sources-existing" label="Existing sources" icon={ListMusic}
           isActive={activeTab === "sources-existing"} onClick={() => go("sources-existing")}
           badge={existingSourcesBadge > 0 ? existingSourcesBadge : null} badgeVariant="green" collapsed={collapsed} />
+        <NavItem id="mega-login" label="MEGA login" icon={KeyRound}
+          isActive={activeTab === "mega-login"} onClick={() => go("mega-login")} collapsed={collapsed} />
 
 
         {/* Automations */}

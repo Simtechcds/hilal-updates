@@ -8,6 +8,7 @@ export const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
   "sources-new": "New Sources",
   "sources-review": "Source Review",
   "sources-existing": "Existing Sources",
+  "mega-login": "MEGA Login",
   pending: "Tagging",
   review: "Approve",
   published: "Published",
