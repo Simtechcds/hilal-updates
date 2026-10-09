@@ -31,8 +31,9 @@ import { useAppActivity } from "@/hooks/use-app-activity";
 import { isIssueNotification } from "@/lib/notifications";
 import { usePageEnterAnimation } from "@/hooks/use-page-enter-animation";
 import { useBackendStatus } from "@/hooks/use-backend-status";
-import { pushAutomationSchedule } from "@/lib/automation-schedule-sync";
+import { pullAutomationSchedule, pushAutomationSchedule } from "@/lib/automation-schedule-sync";
 import { subscribeCatalogueUpdated } from "@/lib/catalogue-updated";
+import { runWhenIdle } from "@/lib/run-when-idle";
 import {
   buildSourceScanSnapshot,
   collectAutoProcessAudioItems,
@@ -200,8 +201,40 @@ const Index = () => {
     isScanning: scanSnapshot.isScanning,
   });
 
+  // Railway holds the schedule Modal follows. Adopt it on load and send only later changes,
+  // so opening the site in a browser with older saved settings cannot switch automation off.
+  const scheduleLoadedRef = useRef(false);
+  const lastPushedScheduleRef = useRef<string | null>(null);
+  const scanPausedRef = useRef(scanPaused);
+  scanPausedRef.current = scanPaused;
   useEffect(() => {
-    void pushAutomationSchedule({ ...automationSettings, paused: scanPaused });
+    let cancelled = false;
+    void pullAutomationSchedule().then((remote) => {
+      if (cancelled) return;
+      if (remote) {
+        lastPushedScheduleRef.current = JSON.stringify(remote);
+        const { paused, ...settings } = remote;
+        handleAutomationSettingsChange(settings);
+        if (paused !== scanPausedRef.current) toggleScanPaused();
+      }
+      scheduleLoadedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
+  }, []);
+
+  useEffect(() => {
+    const schedule = { ...automationSettings, paused: scanPaused };
+    const signature = JSON.stringify(schedule);
+    if (!scheduleLoadedRef.current) {
+      lastPushedScheduleRef.current = signature;
+      return;
+    }
+    if (signature === lastPushedScheduleRef.current) return;
+    lastPushedScheduleRef.current = signature;
+    void pushAutomationSchedule(schedule);
   }, [automationSettings, scanPaused]);
 
   const configuredScan = useConfiguredSourceScan({
@@ -232,7 +265,22 @@ const Index = () => {
     const hasSources = readCachedSourceScanResults().length > 0;
     const hasCatalogue = readCachedExistingAudioResults().some((result) => result.items.length > 0);
     if (hasSources && hasCatalogue) {
-      return unsubscribe;
+      // The saved sheet and feeds only change on a scan. Reload them once per visit so
+      // Process cards already published elsewhere are removed without waiting for a scan.
+      let cancelled = false;
+      const cancelIdle = runWhenIdle(() => {
+        void import("@/components/dashboard/source-monitor/scan-actions")
+          .then(({ refreshCatalogueCache }) => refreshCatalogueCache())
+          .then((catalogue) => {
+            if (!cancelled && catalogue.length > 0) setExistingAudioEpoch((n) => n + 1);
+          })
+          .catch(() => undefined);
+      }, 5000);
+      return () => {
+        cancelled = true;
+        cancelIdle();
+        unsubscribe();
+      };
     }
 
     let cancelled = false;
