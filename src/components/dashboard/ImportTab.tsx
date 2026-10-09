@@ -344,11 +344,11 @@ function SourceItemRow({ title, subtitle, category, likelyType, importing, actio
           "rounded-full h-8 px-3 text-[12px] font-medium flex items-center gap-1.5 ml-2 shrink-0 transition-all",
           action === "import" && "text-white disabled:opacity-60",
           action === "review" && "bg-amber-500/15 text-amber-800 border border-amber-500/30",
-          action === "published" && "bg-emerald-600/10 text-emerald-800 border border-emerald-600/25 cursor-default",
+          action === "published" && "bg-sky-600/10 text-sky-800 border border-sky-600/30 cursor-default",
           action === "loading" && "bg-muted text-muted-foreground border border-border cursor-default",
         )}
         style={action === "import" ? { background: "hsl(var(--primary))" } : {}}>
-        {importing ? <Loader2 className="w-3 h-3 animate-spin" /> : action === "import" ? "Import" : action === "published" ? "Published" : action === "loading" ? "Loading" : <><AlertCircle className="w-3 h-3" />Review</>}
+        {importing ? <Loader2 className="w-3 h-3 animate-spin" /> : action === "import" ? "Import" : action === "published" ? <><CheckCircle2 className="w-3 h-3" />Published</> : action === "loading" ? "Loading" : <><AlertCircle className="w-3 h-3" />Review</>}
       </button>
     </div>
   );
