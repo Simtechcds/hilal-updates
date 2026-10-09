@@ -8,6 +8,7 @@ import { validateDropboxRuntime } from "../dropbox-runtime.js";
 import { testDropboxCredentials } from "../dropbox-upload-service.js";
 import { logPublishRecordsToSheet } from "../google-sheets-logger.js";
 import { reportPublished } from "../email-report.js";
+import { findPublishedEpisode } from "../published-catalogue.js";
 
 export const handleDeletePublishedRecord = async (req, res) => {
   if (req.method !== "POST") return false;
@@ -52,6 +53,16 @@ export const handleLocalPublish = async (req, res) => {
 
   try {
     const payload = await readRequestBody(req);
+    if (payload?.destinations?.podcastEnabled) {
+      const duplicate = await findPublishedEpisode({ ...payload.metadata, audioUrl: payload.audioUrl });
+      if (duplicate) {
+        sendJson(res, 409, {
+          ok: false,
+          error: `Already on Captivate as "${duplicate}". Nothing was uploaded. Reject this card to clear it.`,
+        });
+        return true;
+      }
+    }
     const records = await runPublishBridge(payload);
 
     // Log to Google Sheets (non-blocking — don't fail the publish if sheets fails)

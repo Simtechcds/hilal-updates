@@ -155,3 +155,64 @@ export const publishedCatalogueStatus = (catalogue, item, metadata) => {
   if (catalogue?.failed?.has(category)) return "unchecked";
   return catalogue?.keys?.has(`${date}|${category}`) ? "published" : "absent";
 };
+
+const NOT_A_SURNAME = new Set([
+  "moulana", "maulana", "molana", "ml", "mufti", "hafez", "hafiz", "qari", "hajee", "haji",
+  "sheikh", "shaykh", "dr", "mr", "bhai", "saheb", "sahib",
+  "jhb", "cpt", "india", "newcastle", "welkom", "kelvin", "azaadville", "durban",
+]);
+
+/** "Moulana Muhammad Saley JHB" -> "saley". */
+export const speakerSurname = (speaker) =>
+  String(speaker || "")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length >= 3 && !NOT_A_SURNAME.has(word))
+    .at(-1) || "";
+
+const feedEpisodes = (xml) =>
+  (xml.match(/<item\b[\s\S]*?<\/item>/gi) || []).map((block) => {
+    const pick = (tag) =>
+      block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`, "i"))?.[1] || "";
+    const title = pick("title");
+    const description = pick("description").replace(/<[^>]+>/g, " ");
+    return {
+      title,
+      words: new Set(`${title} ${description}`.toLowerCase().split(/[^a-z]+/)),
+      date: lectureDateFromText(title) || lectureDateFromText(description) || lectureDateFromText(pick("pubDate")),
+    };
+  });
+
+/**
+ * The episode a manual publish would duplicate: the same title, or the same lecture day
+ * with the same speaker. Day alone is not enough here, because some days have two
+ * Special programmes by different speakers.
+ */
+export const findDuplicateEpisode = (xml, { title, speaker, date }) => {
+  const wanted = titleKey(title);
+  const surname = speakerSurname(speaker);
+  for (const episode of feedEpisodes(xml)) {
+    if (wanted && titleKey(episode.title) === wanted) return episode.title;
+    if (date && surname && episode.date === date && episode.words.has(surname)) return episode.title;
+  }
+  return null;
+};
+
+/** Checks the programme's Captivate feed. A feed that does not load blocks nothing. */
+export const findPublishedEpisode = async ({ title, speaker, category, album, audioUrl }) => {
+  const programme = catalogueCategory(category, album);
+  const date = lectureDateFromText(title) || lectureDateFromText(audioUrl);
+  const feeds = programme ? FEEDS.filter(([name]) => name === programme) : FEEDS;
+
+  for (const [name, url] of feeds) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const match = findDuplicateEpisode(await response.text(), { title, speaker, date: programme ? date : "" });
+      if (match) return match;
+    } catch (error) {
+      logError(`[Publish] Captivate ${name} feed check failed: ${error.message}`);
+    }
+  }
+  return null;
+};

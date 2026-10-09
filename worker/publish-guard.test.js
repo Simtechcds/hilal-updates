@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogueKeysFromFeed, catalogueTitlesFromFeed, publishedCatalogueStatus } from "./published-catalogue.js";
+import {
+  catalogueKeysFromFeed,
+  catalogueTitlesFromFeed,
+  findDuplicateEpisode,
+  publishedCatalogueStatus,
+  speakerSurname,
+} from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { importRowAction } from "../src/lib/import-row-action.ts";
 
@@ -120,6 +126,38 @@ test("an undated Jalsa part already on the Jalsa feed is skipped by title", () =
 test("a lecture with no readable programme or day is never auto-published", () => {
   assert.equal(autoPublishStep("unknown"), "skip-unchecked");
   assert.equal(autoPublishStep("absent"), "publish");
+});
+
+test("Process refuses 02 October Jummuah: Captivate has it under a topic title", () => {
+  const feed = `<rss><channel><item>
+    <title>Qualities of the Successful Believer by ML Muhammad Saley</title>
+    <description><![CDATA[<p>02 October 2026 - Qualities of the Successful Believer by ML Muhammad Saley</p>]]></description>
+    <pubDate>Fri, 02 Oct 2026 13:00:00 +0200</pubDate>
+  </item></channel></rss>`;
+  assert.equal(speakerSurname("Moulana Muhammad Saley JHB"), "saley");
+  assert.equal(
+    findDuplicateEpisode(feed, {
+      title: "02 October 2026 - Jummuah - Moulana Muhammad Saley JHB",
+      speaker: "Moulana Muhammad Saley JHB",
+      date: "2026-10-02",
+    }),
+    "Qualities of the Successful Believer by ML Muhammad Saley",
+  );
+});
+
+test("Process still allows a second Special lecture on the same day by another speaker", () => {
+  const feed = `<rss><channel><item>
+    <title>28 September 2026 - Special Program - Moulana Ebrahim Devla Saheb India</title>
+    <pubDate>Mon, 28 Sep 2026 20:00:00 +0200</pubDate>
+  </item></channel></rss>`;
+  assert.equal(
+    findDuplicateEpisode(feed, {
+      title: "28 September 2026 - Special Program - Moulana Ahmed Hoosen India",
+      speaker: "Moulana Ahmed Hoosen India",
+      date: "2026-09-28",
+    }),
+    null,
+  );
 });
 
 test("Import does not offer Import for a lecture already on Captivate", () => {
