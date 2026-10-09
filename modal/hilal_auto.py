@@ -132,14 +132,15 @@ def _publish_worker_secret() -> None:
         return
 
     payload = _worker_secret_payload()
-    # Secret.update only merges keys, so a key dropped from WORKER_ENV_KEYS
-    # (such as the old MEGA login) would stay in Modal. Replace the whole secret.
+    # Update in place. Deleting and recreating gives the secret a new ID, and the
+    # deployed cron keeps the old ID, so every `modal run` would break the 11:00/23:00 runs.
+    # update() only adds or changes keys; to drop a key, delete the secret by hand, then deploy.
     try:
-        modal.Secret.objects.delete(SECRET_NAME)
+        modal.Secret.objects.create(SECRET_NAME, payload)
     except Exception as error:
-        if type(error).__name__ != "NotFoundError" and "not found" not in str(error).lower():
+        if type(error).__name__ != "AlreadyExistsError" and "already exists" not in str(error).lower():
             raise
-    modal.Secret.objects.create(SECRET_NAME, payload)
+        modal.Secret.from_name(SECRET_NAME).update(payload)
 
 
 _publish_worker_secret()
