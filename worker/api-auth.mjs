@@ -1,6 +1,7 @@
 import { sendJson } from "./api-utils.mjs";
 
-const PUBLIC_API_PATHS = new Set(["/api/health"]);
+// The approve link is opened from an email, so it cannot carry the API secret.
+const PUBLIC_API_PATHS = new Set(["/api/health", "/api/automation-schedule/confirm"]);
 
 const getConfiguredApiSecret = () => (process.env.API_SECRET ?? "").trim();
 

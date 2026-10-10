@@ -1,38 +1,23 @@
-import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, Clock, Clock3, ScanSearch } from "lucide-react";
+import { Bot, CheckCircle2, Clock, Clock3, MailCheck, ScanSearch } from "lucide-react";
 import type { AutomationSettings } from "@/lib/automation-settings";
 import { GLASS_BORDER } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { getAutomationIndicators, getAutomationModeLabel, isAutomationActive, formatCountdownMs } from "@/lib/automation-ui";
+import {
+  formatSastDateTime,
+  getAutomationIndicators,
+  getAutomationModeLabel,
+  isAutomationActive,
+} from "@/lib/automation-ui";
 
 type AutomationStatusBarProps = {
   settings: AutomationSettings;
-  nextScanAt?: number | null;
-  scanPaused?: boolean;
+  nextRunAt?: string | null;
+  pending?: boolean;
 };
 
-export const AutomationStatusBar = ({
-  settings,
-  nextScanAt = null,
-  scanPaused = false,
-}: AutomationStatusBarProps) => {
+export const AutomationStatusBar = ({ settings, nextRunAt = null, pending = false }: AutomationStatusBarProps) => {
   const automationActive = isAutomationActive(settings);
-  const isScanDisabled = settings.scanInterval === "disabled";
-  const [countdown, setCountdown] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (isScanDisabled || scanPaused || !nextScanAt) {
-      setCountdown(null);
-      return;
-    }
-
-    const tick = () => setCountdown(Math.max(0, nextScanAt - Date.now()));
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [isScanDisabled, nextScanAt, scanPaused]);
-
-  const formatCountdown = (ms: number) => formatCountdownMs(ms);
+  const nextRunLabel = formatSastDateTime(nextRunAt);
 
   const indicators = getAutomationIndicators(settings).map((indicator) => ({
     ...indicator,
@@ -55,7 +40,7 @@ export const AutomationStatusBar = ({
             <div>
               <p className="text-[15px] font-semibold text-foreground">Automation Status</p>
               <p className="text-sm text-muted-foreground">
-                {automationActive ? "Automatic actions are active." : "Manual mode is active."}
+                {automationActive ? "The Modal worker runs on its own." : "The Modal worker is idle. Scan by hand."}
               </p>
             </div>
           </div>
@@ -72,15 +57,16 @@ export const AutomationStatusBar = ({
           >
             Mode: {getAutomationModeLabel(settings)}
           </span>
-          {!isScanDisabled && !scanPaused && countdown !== null && (
+          {automationActive && nextRunLabel && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary">
               <Clock className="h-3.5 w-3.5" />
-              Next scan: {formatCountdown(countdown)}
+              Next Modal run: {nextRunLabel}
             </span>
           )}
-          {scanPaused && !isScanDisabled && (
-            <span className="inline-flex items-center rounded-full border border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
-              Scans paused
+          {pending && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
+              <MailCheck className="h-3.5 w-3.5" />
+              Change waiting for email approval
             </span>
           )}
           {indicators.map(({ icon: Icon, label, value, active }) => (

@@ -1,6 +1,7 @@
 /**
  * One auto-process check. Modal wakes this at 11:00 and 23:00 SAST.
- * It runs the publish cycle only when the dashboard interval is due.
+ * "Every 12 hours" works at both wakes, "Every 24 hours" at 23:00 only.
+ * Auto-Scan alone scans and mails what is new; Auto-Process also publishes.
  *
  * The dashboard writes the interval to /api/automation-schedule.
  * Set HILAL_API_BASE_URL so this process reads that file from Railway.
@@ -12,7 +13,7 @@ import https from "node:https";
 import { URL } from "node:url";
 import "./load-env.js";
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
-import { normalizeSchedule, parseIntervalMinutes } from "./automation-schedule.js";
+import { isModalRunDue, normalizeSchedule, parseIntervalMinutes, RUN_HOURS_BY_INTERVAL } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
 import { isMegaRefresher, refreshMegaManifest } from "./mega-manifest.js";
@@ -23,8 +24,6 @@ const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
 const LOCK_STALE_MS = 9 * 60 * 1000;
-// The last run is stamped when it finishes, minutes after the wake; without this a 12-hour interval would run every 24 hours.
-const DUE_GRACE_MS = 30 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -337,24 +336,21 @@ const main = async () => {
     return;
   }
 
-  if (!schedule.autoApprove) {
-    log(`[Auto-Scan] Auto-Process is off. Interval is ${minutes} min, nothing published.`);
+  if (!schedule.autoProcess && !schedule.autoApprove) {
+    log(`[Auto-Scan] Auto-Scan and Auto-Process are off. Interval is ${minutes} min, nothing scanned.`);
     return;
   }
+  const publish = schedule.autoApprove;
 
   const previousScanAt = await readLastScanAt();
   const lastRunMs = latestTimestamp(schedule.lastRunAt, previousScanAt);
   const runNow = process.env.HILAL_RUN_NOW === "1";
+  const hours = RUN_HOURS_BY_INTERVAL[schedule.scanInterval].map((hour) => `${hour}:00`).join(" and ");
   if (runNow) {
-    log(`[Auto-Scan] Run requested by hand. Dashboard interval of ${minutes} min ignored this once; the timer is left as it was.`);
-  } else if (lastRunMs) {
-    const intervalMs = minutes * 60 * 1000;
-    const elapsed = Date.now() - lastRunMs;
-    if (elapsed < intervalMs - DUE_GRACE_MS) {
-      const waitMin = Math.max(1, Math.ceil((intervalMs - elapsed) / 60000));
-      log(`[Auto-Scan] Not due. Dashboard interval is ${minutes} min, about ${waitMin} min left.`);
-      return;
-    }
+    log(`[Auto-Scan] Run requested by hand. The ${hours} schedule is ignored this once; the timer is left as it was.`);
+  } else if (!isModalRunDue(schedule, Date.now(), lastRunMs)) {
+    log(`[Auto-Scan] Not due. The dashboard runs at ${hours} SAST.`);
+    return;
   }
 
   const locked = await acquireLock();
@@ -364,8 +360,12 @@ const main = async () => {
   }
 
   try {
-    log(`[Auto-Scan] Dashboard interval is ${minutes} min. Starting publish cycle.`);
-    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false });
+    log(
+      publish
+        ? `[Auto-Scan] Scheduled run (${hours} SAST). Starting publish cycle.`
+        : `[Auto-Scan] Scheduled run (${hours} SAST). Auto-Process is off, so this scans and mails only.`,
+    );
+    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false, publish });
     await forwardEmailReport("found", cycle?.found);
     await forwardEmailReport("published", cycle?.published);
     if (runNow) {

@@ -2,14 +2,18 @@ let errorSequence = 0;
 
 export const getRequestUrl = (req) => new URL(req.url ?? "/", "http://127.0.0.1");
 
-export const readRequestBody = async (request) => {
+export const readRequestText = async (request) => {
   const chunks = [];
 
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
 
-  const body = Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks).toString("utf8");
+};
+
+export const readRequestBody = async (request) => {
+  const body = await readRequestText(request);
   return body ? JSON.parse(body) : {};
 };
 

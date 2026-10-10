@@ -24,7 +24,6 @@ interface DashboardViewProps {
     errors: number;
   };
   automationSettings: AutomationSettings;
-  onAutomationChange?: (settings: AutomationSettings) => void;
   scanResults?: SourceScanSummary[];
   lastScanLabel?: string | null;
   csvItemCount?: number;
@@ -81,7 +80,6 @@ const SOURCE_CONFIGS = [
 export const DashboardView = ({
   counts,
   automationSettings,
-  onAutomationChange,
   scanResults = [],
   lastScanLabel,
   csvItemCount = 0,
@@ -172,7 +170,7 @@ export const DashboardView = ({
       )}
 
       {/* Automation status — bottom of dashboard */}
-      <AutomationBar settings={automationSettings} onChange={onAutomationChange} />
+      <AutomationBar settings={automationSettings} onOpenAutomation={() => onTabChange("automation")} />
     </div>
   );
 };

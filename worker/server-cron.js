@@ -139,7 +139,8 @@ const deduplicateItems = (allItems) => {
   return [...seen.values()];
 };
 
-export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = true } = {}) => {
+/** publish: false scans and collects found items without uploading anything. */
+export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = true, publish = true } = {}) => {
   const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
 
@@ -272,7 +273,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
     });
     log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
 
-    for (const { item, provider } of uniqueItems) {
+    for (const { item, provider } of publish ? uniqueItems : []) {
       if (cutoffReached()) {
         stoppedForCutoff = true;
         log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");

@@ -228,6 +228,11 @@ const sendMail = async ({ kind, subject, found = [], published = [], showEmpty =
     ];
   }
 
+  await postToResend(key, payload);
+  return true;
+};
+
+const postToResend = async (key, payload) => {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -240,8 +245,25 @@ const sendMail = async ({ kind, subject, found = [], published = [], showEmpty =
     const detail = await response.text();
     throw new Error(`Resend returned ${response.status}: ${detail.slice(0, 180)}`);
   }
-  log(`[Email] Sent "${subject}" to ${to.length} address${to.length === 1 ? "" : "es"}.`);
-  return true;
+  log(`[Email] Sent "${payload.subject}" to ${payload.to.length} address${payload.to.length === 1 ? "" : "es"}.`);
+};
+
+/** Report recipients shown as s***@example.com, for the dashboard. */
+export const maskedRecipients = () =>
+  recipients().map((address) => {
+    const [name, domain] = address.split("@");
+    return `${name.slice(0, 1)}***@${domain}`;
+  });
+
+/** One plain message to the report recipients. Throws when Resend is not set up. */
+export const sendNoticeEmail = async ({ subject, html, text }) => {
+  const key = (process.env.RESEND_API_KEY || "").trim();
+  const fromEmail = (process.env.RESEND_FROM_EMAIL || "").trim();
+  const to = recipients();
+  if (!key || !fromEmail || !to.length) {
+    throw new Error("Resend is not configured, so no approval email can be sent.");
+  }
+  await postToResend(key, { from: `${fromNameFor("updates")} <${fromEmail}>`, to, subject, html, text });
 };
 
 const remember = (current, keys) => [...current, ...keys].slice(-MAX_SEEN);

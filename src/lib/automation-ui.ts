@@ -8,13 +8,12 @@ export type AutomationIndicator = {
   active: boolean;
 };
 
-export const formatScanLabel = (scanInterval: string) => {
-  if (scanInterval === "disabled") return "Manual scan";
-  return SCAN_INTERVALS.find(({ value }) => value === scanInterval)?.label ?? `Every ${scanInterval} min`;
-};
+export const formatScanLabel = (scanInterval: string) =>
+  SCAN_INTERVALS.find(({ value }) => value === scanInterval)?.label ?? "Off";
 
+/** Same rule as the Modal worker (worker/automation-schedule.js): a run time and at least one switch on. */
 export const isAutomationActive = (settings: AutomationSettings) =>
-  settings.scanInterval !== "disabled" || settings.autoProcess || settings.autoApprove;
+  settings.scanInterval !== "disabled" && (settings.autoProcess || settings.autoApprove);
 
 export const getAutomationModeLabel = (settings: AutomationSettings) =>
   isAutomationActive(settings) ? "Auto" : "Manual";
@@ -22,7 +21,7 @@ export const getAutomationModeLabel = (settings: AutomationSettings) =>
 export const getAutomationIndicators = (settings: AutomationSettings): AutomationIndicator[] => [
   {
     key: "scan",
-    label: "Scan",
+    label: "Modal runs",
     value: formatScanLabel(settings.scanInterval),
     active: settings.scanInterval !== "disabled",
   },
@@ -40,10 +39,17 @@ export const getAutomationIndicators = (settings: AutomationSettings): Automatio
   },
 ];
 
-/** Shared countdown formatter used by AutomationControls and AutomationStatusBar. */
-export const formatCountdownMs = (ms: number): string => {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+/** "Fri 9 Oct, 23:00" in South African time, whatever the viewer's time zone. */
+export const formatSastDateTime = (iso: string | null | undefined) => {
+  const ms = Date.parse(iso || "");
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toLocaleString("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 };

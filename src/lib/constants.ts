@@ -116,7 +116,7 @@ export const getCategoryThumbnail = (value: string | undefined) => {
 
 // Scan interval options
 export const SCAN_INTERVALS = [
-  { value: "disabled", label: "Disabled" },
-  { value: "720", label: "Every 12 hours (11am & 11pm)" },
-  { value: "1440", label: "Every 24 hours" },
+  { value: "720", label: "Twice a day (11:00 & 23:00)" },
+  { value: "1440", label: "Once a day (23:00)" },
+  { value: "disabled", label: "Off" },
 ] as const;

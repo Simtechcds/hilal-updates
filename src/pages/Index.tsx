@@ -31,7 +31,7 @@ import { useAppActivity } from "@/hooks/use-app-activity";
 import { isIssueNotification } from "@/lib/notifications";
 import { usePageEnterAnimation } from "@/hooks/use-page-enter-animation";
 import { useBackendStatus } from "@/hooks/use-backend-status";
-import { pullAutomationSchedule, pushAutomationSchedule } from "@/lib/automation-schedule-sync";
+import { useModalSchedule } from "@/hooks/use-modal-schedule";
 import { subscribeCatalogueUpdated } from "@/lib/catalogue-updated";
 import { runWhenIdle } from "@/lib/run-when-idle";
 import {
@@ -188,54 +188,25 @@ const Index = () => {
 
   const backendStatus = useBackendStatus();
 
-  const {
-    registerRunScan,
-    triggerScanNow,
-    scanPaused,
-    toggleScanPaused,
-    nextScanAt,
-  } = useSourceScanScheduler({
-    scanInterval: automationSettings.scanInterval,
-    // Prefer live scan flag once available via snapshot; avoids starting a
-    // scheduled scan while a progressive refresh is still writing results.
+  const { registerRunScan, triggerScanNow } = useSourceScanScheduler({
     isScanning: scanSnapshot.isScanning,
   });
 
-  // Railway holds the schedule Modal follows. Adopt it on load and send only later changes,
-  // so opening the site in a browser with older saved settings cannot switch automation off.
-  const scheduleLoadedRef = useRef(false);
-  const lastPushedScheduleRef = useRef<string | null>(null);
-  const scanPausedRef = useRef(scanPaused);
-  scanPausedRef.current = scanPaused;
+  // Railway holds the schedule Modal follows, and only an emailed approval changes it.
+  // This browser mirrors it, so the Process queue follows the same Auto-Scan / Auto-Process.
+  const modalSchedule = useModalSchedule();
+  const liveSchedule = modalSchedule.state?.schedule;
   useEffect(() => {
-    let cancelled = false;
-    void pullAutomationSchedule().then((remote) => {
-      if (cancelled) return;
-      if (remote) {
-        lastPushedScheduleRef.current = JSON.stringify(remote);
-        const { paused, ...settings } = remote;
-        handleAutomationSettingsChange(settings);
-        if (paused !== scanPausedRef.current) toggleScanPaused();
-      }
-      scheduleLoadedRef.current = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
-  }, []);
-
-  useEffect(() => {
-    const schedule = { ...automationSettings, paused: scanPaused };
-    const signature = JSON.stringify(schedule);
-    if (!scheduleLoadedRef.current) {
-      lastPushedScheduleRef.current = signature;
-      return;
+    if (!liveSchedule) return;
+    const { scanInterval, autoProcess, autoApprove } = liveSchedule;
+    if (
+      scanInterval !== automationSettings.scanInterval ||
+      autoProcess !== automationSettings.autoProcess ||
+      autoApprove !== automationSettings.autoApprove
+    ) {
+      handleAutomationSettingsChange({ scanInterval, autoProcess, autoApprove });
     }
-    if (signature === lastPushedScheduleRef.current) return;
-    lastPushedScheduleRef.current = signature;
-    void pushAutomationSchedule(schedule);
-  }, [automationSettings, scanPaused]);
+  }, [liveSchedule, automationSettings, handleAutomationSettingsChange]);
 
   const configuredScan = useConfiguredSourceScan({
     onRegisterRunScan: registerRunScan,
@@ -795,7 +766,6 @@ const Index = () => {
                   errors: publishErrorCount,
                 }}
                 automationSettings={automationSettings}
-                onAutomationChange={handleAutomationSettingsChange}
                 scanResults={scanSnapshot.scanResults}
                 lastScanLabel={scanSnapshot.lastScanLabel}
                 csvItemCount={scanSnapshot.csvItemCount}
@@ -812,8 +782,8 @@ const Index = () => {
             <div className="mb-5 md:mb-6">
               <AutomationStatusBar
                 settings={automationSettings}
-                nextScanAt={nextScanAt}
-                scanPaused={scanPaused}
+                nextRunAt={modalSchedule.state?.nextRunAt ?? null}
+                pending={Boolean(modalSchedule.state?.pending)}
               />
             </div>
           )}
@@ -866,14 +836,10 @@ const Index = () => {
           {showAutomation && (
             <div className="mb-6 md:mb-7">
               <AutomationControls
-                settings={automationSettings}
-                onChange={handleAutomationSettingsChange}
+                modal={modalSchedule}
                 onScanNow={() => void triggerScanNow()}
-                onTogglePause={toggleScanPaused}
                 onOpenLogs={() => handleTabChange("logs")}
                 isScanning={configuredScan.isScanning}
-                scanPaused={scanPaused}
-                nextScanAt={nextScanAt}
               />
             </div>
           )}

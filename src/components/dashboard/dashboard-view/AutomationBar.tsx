@@ -7,55 +7,46 @@ import { formatScanLabel, getAutomationModeLabel } from "@/lib/automation-ui";
 
 interface AutomationBarProps {
   settings: AutomationSettings;
-  onChange?: (settings: AutomationSettings) => void;
+  onOpenAutomation?: () => void;
 }
 
-export function AutomationBar({ settings, onChange }: AutomationBarProps) {
+const CHANGE_HINT = "Click to change it in Automation. Changes need email approval.";
+
+/** Shows the schedule the Modal worker follows. Changes go through the Automation page. */
+export function AutomationBar({ settings, onOpenAutomation }: AutomationBarProps) {
   const modeLabel = getAutomationModeLabel(settings);
   const isManual = modeLabel === "Manual";
 
   const pills = [
     {
       label: `Mode: ${modeLabel}`,
-      tooltip: "Overall automation mode — determined by your scan/process/approve settings",
+      tooltip: isManual
+        ? "The Modal worker is idle. Scan and publish by hand."
+        : "The Modal worker scans on its own at the times below.",
       active: !isManual,
       activeClass: "border-green-600/40 bg-green-600/10 text-green-700",
-      inactiveClass: "border-border/60 bg-white/75 text-muted-foreground",
-      onClick: undefined,
     },
     {
-      label: `Scan: ${settings.scanInterval === "disabled" ? "Manual" : formatScanLabel(settings.scanInterval)}`,
-      tooltip: settings.scanInterval === "disabled"
-        ? "Manual mode — site load runs one scan; refresh only when you tap Scan"
-        : `Auto-scan ${formatScanLabel(settings.scanInterval).toLowerCase()} — site load shows saved JSON (no scan until interval or manual Scan)`,
+      label: `Modal runs: ${formatScanLabel(settings.scanInterval)}`,
+      tooltip: "When the Modal worker wakes up to scan (South African time).",
       active: settings.scanInterval !== "disabled",
       activeClass: "border-green-700/30 bg-green-700/10 text-green-800",
-      inactiveClass: "border-slate-400/60 bg-white/75 text-muted-foreground hover:bg-accent/50 cursor-pointer",
-      onClick: () =>
-        onChange?.({
-          ...settings,
-          scanInterval: settings.scanInterval === "disabled" ? "720" : "disabled",
-        }),
     },
     {
-      label: `Auto-scan: ${settings.autoProcess ? "On" : "Off"}`,
+      label: `Auto-Scan: ${settings.autoProcess ? "On" : "Off"}`,
       tooltip: settings.autoProcess
-        ? "Auto-scan is on — after each scan, new items move to Approve automatically. Click to disable."
-        : "Auto-scan is off — click to automatically move new scan items to Approve (no publish)",
+        ? "Each run finds new audio and emails what it found."
+        : "Runs do not look for new audio.",
       active: settings.autoProcess,
       activeClass: "border-blue-700/30 bg-blue-700/10 text-blue-800",
-      inactiveClass: "border-slate-400/60 bg-white/75 text-muted-foreground hover:bg-accent/50 cursor-pointer",
-      onClick: () => onChange?.({ ...settings, autoProcess: !settings.autoProcess }),
     },
     {
-      label: `Auto-process: ${settings.autoApprove ? "On" : "Off"}`,
+      label: `Auto-Process: ${settings.autoApprove ? "On" : "Off"}`,
       tooltip: settings.autoApprove
-        ? "Auto-process is on — items in Approve are published automatically. Click to disable."
-        : "Auto-process is off — click to publish automatically after scan+process (requires Auto-Scan on)",
+        ? "Each run also publishes new audio to Captivate."
+        : "Nothing is published until someone approves it.",
       active: settings.autoApprove,
       activeClass: "border-violet-600/30 bg-violet-600/10 text-violet-700",
-      inactiveClass: "border-slate-400/60 bg-white/75 text-muted-foreground hover:bg-accent/50 cursor-pointer",
-      onClick: () => onChange?.({ ...settings, autoApprove: !settings.autoApprove }),
     },
   ];
 
@@ -74,12 +65,12 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={p.onClick}
-                  disabled={!p.onClick}
+                  onClick={onOpenAutomation}
+                  disabled={!onOpenAutomation}
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                    p.active ? p.activeClass : p.inactiveClass,
-                    !p.onClick && "cursor-default",
+                    p.active ? p.activeClass : "border-border/60 bg-white/75 text-muted-foreground",
+                    onOpenAutomation ? "hover:bg-accent/50 cursor-pointer" : "cursor-default",
                   )}
                 >
                   {p.label}
@@ -87,6 +78,7 @@ export function AutomationBar({ settings, onChange }: AutomationBarProps) {
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-[220px] text-center text-xs">
                 {p.tooltip}
+                {onOpenAutomation && <span className="mt-1 block opacity-80">{CHANGE_HINT}</span>}
               </TooltipContent>
             </Tooltip>
           ))}

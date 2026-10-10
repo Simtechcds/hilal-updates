@@ -34,7 +34,11 @@ import {
 } from "./routes/system-routes.mjs";
 
 import { handleSourceScanCache, handleRssCatalogue } from "./routes/scan-cache-routes.mjs";
-import { handleAutomationSchedule } from "./routes/automation-schedule-routes.mjs";
+import {
+  handleAutomationSchedule,
+  handleAutomationScheduleConfirm,
+  handleAutomationScheduleRequest,
+} from "./routes/automation-schedule-routes.mjs";
 import { handleEmailReport } from "./email-report.js";
 
 import { handleTriggerAutoScan } from "./server-cron.js";
@@ -42,6 +46,8 @@ import { handleTriggerAutoScan } from "./server-cron.js";
 const API_ROUTES = [
   { path: "/api/health", handler: handleHealth },
   { path: "/api/automation-schedule", handler: handleAutomationSchedule },
+  { path: "/api/automation-schedule/request", handler: handleAutomationScheduleRequest },
+  { path: "/api/automation-schedule/confirm", handler: handleAutomationScheduleConfirm },
   { path: "/api/email-report", handler: handleEmailReport },
   { path: "/api/source-scan-cache", handler: handleSourceScanCache },
   { path: "/api/rss-catalogue", handler: handleRssCatalogue },
