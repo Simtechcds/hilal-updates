@@ -104,38 +104,33 @@ export const fetchMegaAudioBuffer = async (url, { onProgress } = {}) => {
   onProgress?.({
     step: "extract",
     status: "active",
-    message: "Opening MEGA shared folder…",
+    message: "Downloading audio from MEGA…",
     percent: 14,
   });
 
-  const shareUrl = findFolderShareUrl(parsed.folderId);
-  if (!shareUrl) {
-    throw new Error(`No configured MEGA folder link for folder id "${parsed.folderId}".`);
+  // The link carries the file key, so the folder (whose share key can be out of date)
+  // does not need to be opened. Older links hold the share-link key, so fall back.
+  let buffer;
+  try {
+    buffer = await new File({ downloadId: [parsed.folderId, parsed.fileId], key: parsed.fileKey }).downloadBuffer();
+  } catch (directError) {
+    const shareUrl = findFolderShareUrl(parsed.folderId);
+    if (!shareUrl) throw directError;
+
+    onProgress?.({
+      step: "extract",
+      status: "active",
+      message: "Locating audio file in MEGA folder…",
+      percent: 22,
+    });
+
+    const folder = await loadMegaFolder(shareUrl);
+    const fileNode = findMegaFileNode(folder, parsed.fileId);
+    if (!fileNode) {
+      throw new Error("MEGA file was not found in the configured shared folder.");
+    }
+    buffer = await fileNode.downloadBuffer();
   }
-
-  const folder = await loadMegaFolder(shareUrl);
-
-  onProgress?.({
-    step: "extract",
-    status: "active",
-    message: "Locating audio file in MEGA folder…",
-    percent: 22,
-  });
-
-  const fileNode = findMegaFileNode(folder, parsed.fileId);
-
-  if (!fileNode) {
-    throw new Error("MEGA file was not found in the configured shared folder.");
-  }
-
-  onProgress?.({
-    step: "extract",
-    status: "active",
-    message: `Downloading ${fileNode.name ?? "audio"} from MEGA…`,
-    percent: 28,
-  });
-
-  const buffer = await fileNode.downloadBuffer();
 
   if (!buffer || buffer.length < 256) {
     throw new Error("MEGA download returned an empty audio file.");

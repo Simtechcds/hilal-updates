@@ -178,7 +178,15 @@ const findYearFolder = async (storage, year) => {
 
 // ─── Item builder ─────────────────────────────────────────────────────────────
 
-const buildItems = async (files, limit, { shareUrl } = {}) => {
+// Shared-folder files carry [folderId, fileId]; account files carry nodeId.
+const megaFileIdOf = (file) =>
+  Array.isArray(file.downloadId)
+    ? file.downloadId.at(-1)
+    : typeof file.downloadId === "string"
+      ? file.downloadId
+      : file.nodeId;
+
+const buildItems = async (files, limit, { shareUrl, linkFor = (file) => file.link({}) } = {}) => {
   const sorted = files.sort(
     (l, r) =>
       getRecordedSortTimestamp({ title: r.file.name, folderNames: r.folderNames, fileTimestamp: r.file.timestamp }) -
@@ -203,7 +211,7 @@ const buildItems = async (files, limit, { shareUrl } = {}) => {
     seenTitles.add(dedupeKey);
 
     let audioUrl;
-    try { audioUrl = await file.link({}); } catch { audioUrl = undefined; }
+    try { audioUrl = await linkFor(file); } catch { audioUrl = undefined; }
 
     const recordedDate = resolveRecordedDate({
       title,
@@ -212,12 +220,7 @@ const buildItems = async (files, limit, { shareUrl } = {}) => {
     });
 
     const needsRepair = !file.name;
-    // Shared-folder files carry [folderId, fileId]; the folder id is the same for every file.
-    const megaFileId = Array.isArray(file.downloadId)
-      ? file.downloadId.at(-1)
-      : typeof file.downloadId === "string"
-        ? file.downloadId
-        : undefined;
+    const megaFileId = megaFileIdOf(file);
     const stableId = megaFileId ? `mega_${megaFileId}` : `mega_${dedupeKey}`;
 
     items.push({
@@ -341,6 +344,41 @@ export const scanMegaSharedFolder = async ({ shareUrl, limit = 20 }) => {
   await loadFolderTree(folder);
   const files = collectAudioFiles(folder);
   const items = await buildItems(files, limit, { shareUrl });
+
+  return {
+    sourceName: "Mega Drive",
+    provider: "mega-drive",
+    scanUrl: shareUrl,
+    scannedAt: new Date().toISOString(),
+    transport: "live",
+    status: items.length > 0 ? "success" : "empty",
+    message:
+      items.length > 0
+        ? `Loaded ${items.length} audio file${items.length === 1 ? "" : "s"} from MEGA folder.`
+        : "The MEGA folder responded but no audio files were detected.",
+    items,
+  };
+};
+
+/**
+ * List a shared programme folder through the saved session. The share link cannot
+ * decrypt files MEGAsync added later, so their names and file keys come from the
+ * account. Links keep the share-link form (folder,file#key), so a download still
+ * needs no login. Read-only. Returns null without a session or when the account
+ * has no folder shared under this link.
+ */
+export const scanMegaAccountShare = async ({ shareUrl, limit = 20 }) => {
+  const shareId = parseFolderIdFromShareUrl(shareUrl);
+  const storage = shareId ? await getAuthenticatedStorage().catch(() => null) : null;
+  if (!storage) return null;
+
+  const folder = Object.values(storage.files ?? {}).find((node) => node?.directory && node.shareId === shareId);
+  if (!folder) return null;
+
+  const files = collectAudioFiles(folder).filter((entry) => entry.file.name && entry.file.key);
+  const linkFor = (file) =>
+    `https://mega.nz/file/${shareId},${file.nodeId}#${Buffer.from(file.key).toString("base64url")}`;
+  const items = await buildItems(files, limit, { shareUrl, linkFor });
 
   return {
     sourceName: "Mega Drive",

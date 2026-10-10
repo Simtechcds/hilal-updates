@@ -20,23 +20,29 @@ const tempManifest = async (contents) => {
 };
 
 const counter = () => {
-  const calls = { scan: 0, login: 0, enrich: 0 };
+  const calls = { scan: 0, login: 0, account: 0 };
   return {
     calls,
     scanFolder: async ({ shareUrl }) => {
       calls.scan += 1;
+      const fileId = shareUrl === FOLDERS[0].shareUrl ? "f1" : "f2";
       return {
         status: "success",
-        items: [{ id: `mega_${shareUrl.slice(-4)}`, title: "Undecrypted MEGA audio (2026-10-02)", needsRepair: true, megaFileId: "f1", megaShareUrl: shareUrl }],
+        items: [{ id: `mega_${fileId}`, title: "Undecrypted MEGA audio (2026-10-02)", needsRepair: true, megaFileId: fileId, megaShareUrl: shareUrl, audioUrl: `https://mega.nz/file/AAA,${fileId}#sharekey` }],
       };
     },
     login: async () => {
       calls.login += 1;
       return {};
     },
-    enrich: async (items) => {
-      calls.enrich += 1;
-      return { items: items.map((item) => ({ ...item, title: "02-October-2026-Morning-Discourses-Moulana-Test.mp3", needsRepair: false })) };
+    listAccountFolder: async ({ shareUrl }) => {
+      calls.account += 1;
+      return {
+        status: "success",
+        items: shareUrl === FOLDERS[0].shareUrl
+          ? [{ id: "mega_f1", title: "02-October-2026-Morning-Discourses-Moulana-Test.mp3", megaFileId: "f1", audioUrl: "https://mega.nz/file/AAA,f1#accountkey" }]
+          : [],
+      };
     },
   };
 };
@@ -46,7 +52,7 @@ test("a list refreshed under 6 hours ago does not contact MEGA", async () => {
   const fake = counter();
   const result = await refreshMegaManifest({ now: NOW, filePath, folders: FOLDERS, delayMs: 0, ...fake });
   assert.equal(result.refreshed, false);
-  assert.deepEqual(fake.calls, { scan: 0, login: 0, enrich: 0 });
+  assert.deepEqual(fake.calls, { scan: 0, login: 0, account: 0 });
   assert.equal(megaRefreshDue({ refreshedAt: new Date(NOW - REFRESH_INTERVAL_MS).toISOString() }, NOW).due, true);
 });
 
@@ -103,11 +109,11 @@ test("a failed login waits 6 hours, then 12, before trying again", async () => {
 test("files a login could not name do not trigger another login", async () => {
   const filePath = await tempManifest();
   const fake = counter();
-  const unnamedEnrich = async (items) => ({ items });
-  await refreshMegaManifest({ now: NOW, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, enrich: unnamedEnrich });
+  const nothingFound = async () => null;
+  await refreshMegaManifest({ now: NOW, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, listAccountFolder: nothingFound });
   assert.equal(fake.calls.login, 1);
 
-  await refreshMegaManifest({ now: NOW + REFRESH_INTERVAL_MS + 1, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, enrich: unnamedEnrich });
+  await refreshMegaManifest({ now: NOW + REFRESH_INTERVAL_MS + 1, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake, listAccountFolder: nothingFound });
   assert.equal(fake.calls.login, 1);
 });
 
@@ -128,7 +134,7 @@ test("a fresh session names files an earlier login left hidden", async () => {
     ...fake,
   });
   assert.equal(fake.calls.login, 1);
-  assert.equal(fake.calls.enrich, 1);
+  assert.equal(fake.calls.account, FOLDERS.length);
 });
 
 test("a missing saved session does not log in", async () => {
@@ -163,7 +169,74 @@ test("a decoded filename is saved and reused without logging in again", async ()
   assert.equal(saved.names.f1.title, "02-October-2026-Morning-Discourses-Moulana-Test.mp3");
   assert.equal(saved.items[0].needsRepair, false);
 
-  await refreshMegaManifest({ now: NOW + REFRESH_INTERVAL_MS + 1, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake });
+  const again = await refreshMegaManifest({ now: NOW + REFRESH_INTERVAL_MS + 1, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake });
   assert.equal(fake.calls.login, 1);
   assert.equal(fake.calls.scan, 4);
+  const morning = again.manifest.items.find((item) => item.megaFileId === "f1");
+  assert.equal(morning.title, "02-October-2026-Morning-Discourses-Moulana-Test.mp3");
+  assert.equal(morning.audioUrl, "https://mega.nz/file/AAA,f1#accountkey");
+});
+
+test("an undisclosed file gets the session's link, not the share link with the wrong key", async () => {
+  const filePath = await tempManifest();
+  const fake = counter();
+  const result = await refreshMegaManifest({ now: NOW, filePath, folders: FOLDERS, delayMs: 0, loginConfigured: true, ...fake });
+  const morning = result.manifest.items.find((item) => item.megaFileId === "f1");
+  assert.equal(morning.audioUrl, "https://mega.nz/file/AAA,f1#accountkey");
+  assert.equal(morning.via, "session");
+  assert.equal(result.manifest.names.f1.audioUrl, "https://mega.nz/file/AAA,f1#accountkey");
+});
+
+test("a file the share link reads in full is left as it is", async () => {
+  const filePath = await tempManifest();
+  const readableItem = { id: "mega_f1", title: "01-October-2026-Morning.mp3", megaFileId: "f1", audioUrl: "https://mega.nz/file/AAA,f1#sharekey" };
+  const result = await refreshMegaManifest({
+    now: NOW,
+    filePath,
+    folders: FOLDERS,
+    delayMs: 0,
+    loginConfigured: true,
+    login: async () => ({}),
+    scanFolder: async ({ shareUrl }) =>
+      shareUrl === FOLDERS[0].shareUrl
+        ? { status: "success", items: [readableItem] }
+        : { status: "error", message: "MEGA scan failed: Attributes could not be decrypted with provided key.", items: [] },
+    listAccountFolder: async ({ shareUrl }) => ({
+      status: "success",
+      items: shareUrl === FOLDERS[0].shareUrl
+        ? [{ ...readableItem, audioUrl: "https://mega.nz/file/AAA,f1#accountkey" }]
+        : [],
+    }),
+  });
+  const morning = result.manifest.items.find((item) => item.megaFileId === "f1");
+  assert.equal(morning.audioUrl, "https://mega.nz/file/AAA,f1#sharekey");
+  assert.equal(result.manifest.names.f1, undefined);
+});
+
+test("a folder whose share link no longer opens is listed through the session and kept", async () => {
+  const filePath = await tempManifest();
+  const jumuahFile = { id: "mega_j1", title: "09 October 2026 - Jummuah - Moulana Test.mp3", megaFileId: "j1", audioUrl: "https://mega.nz/file/BBB,j1#accountkey" };
+  const options = {
+    folders: FOLDERS,
+    delayMs: 0,
+    filePath,
+    scanFolder: async ({ shareUrl }) =>
+      shareUrl === FOLDERS[1].shareUrl
+        ? { status: "error", message: "MEGA scan failed: Attributes could not be decrypted with provided key.", items: [] }
+        : { status: "success", items: [] },
+  };
+  const first = await refreshMegaManifest({
+    ...options,
+    now: NOW,
+    loginConfigured: true,
+    login: async () => ({}),
+    listAccountFolder: async ({ shareUrl }) => ({ status: "success", items: shareUrl === FOLDERS[1].shareUrl ? [jumuahFile] : [] }),
+  });
+  assert.equal(first.manifest.folders.Jumuah.status, "success");
+  assert.equal(first.manifest.folders.Jumuah.via, "session");
+  assert.equal(first.manifest.lastError, null);
+  assert.equal(first.manifest.items.find((item) => item.megaFileId === "j1")?.section, "Jumuah");
+
+  const withoutSession = await refreshMegaManifest({ ...options, now: NOW + REFRESH_INTERVAL_MS + 1, loginConfigured: false });
+  assert.equal(withoutSession.manifest.items.find((item) => item.megaFileId === "j1")?.audioUrl, jumuahFile.audioUrl);
 });

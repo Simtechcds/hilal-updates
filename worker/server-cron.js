@@ -54,6 +54,13 @@ const normalizeDedupeKey = (title) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+// Published or already-on-Captivate items. Large enough that a MEGA file is never
+// dropped and checked again while it is still in the saved list.
+const PROCESSED_LIMIT = 5000;
+
+/** A MEGA file keeps its id when the session fixes its link or name. */
+const megaLedgerKey = (item) => (item?.megaFileId ? `mega:${item.megaFileId}` : null);
+
 /**
  * Same title parse as the Import screen, so Fajr becomes Morning and the
  * speaker is taken from the filename.
@@ -154,6 +161,13 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
   const processedUrls = new Set(state.processedUrls || []);
   const newProcessedTitles = [];
   const newProcessedUrls = [];
+  const isProcessed = (item, dedupeKey) =>
+    processedTitles.has(dedupeKey) || processedUrls.has(item.audioUrl) || processedUrls.has(megaLedgerKey(item));
+  const markProcessed = (item, dedupeKey) => {
+    newProcessedTitles.push(dedupeKey);
+    newProcessedUrls.push(item.audioUrl);
+    if (megaLedgerKey(item)) newProcessedUrls.push(megaLedgerKey(item));
+  };
   let publishedCount = 0;
   let skippedCount = 0;
   let errorCount = 0;
@@ -162,8 +176,8 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
   let stoppedForCutoff = false;
 
   const persistProgress = async () => {
-    const allTitles = [...processedTitles, ...newProcessedTitles].slice(-500);
-    const allUrls = [...processedUrls, ...newProcessedUrls].slice(-500);
+    const allTitles = [...new Set([...processedTitles, ...newProcessedTitles])].slice(-PROCESSED_LIMIT);
+    const allUrls = [...new Set([...processedUrls, ...newProcessedUrls])].slice(-PROCESSED_LIMIT);
     await writeScanState({
       processedTitles: allTitles,
       processedUrls: allUrls,
@@ -235,7 +249,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
       const dedupeKey = normalizeDedupeKey(item.title);
-      if (processedTitles.has(dedupeKey) || processedUrls.has(audioUrl)) continue;
+      if (isProcessed(item, dedupeKey)) continue;
       if (!mentionInFoundMail(catalogueState(item))) continue;
       foundItems.push({
         title: item.title,
@@ -272,7 +286,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
 
       // Check if already processed (by normalized title OR URL)
       const dedupeKey = normalizeDedupeKey(item.title);
-      if (processedTitles.has(dedupeKey) || processedUrls.has(audioUrl)) {
+      if (isProcessed(item, dedupeKey)) {
         skippedCount++;
         continue;
       }
@@ -281,8 +295,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
       if (step === "skip-already") {
         log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
-        newProcessedTitles.push(dedupeKey);
-        newProcessedUrls.push(audioUrl);
+        markProcessed(item, dedupeKey);
         skippedCount++;
         await persistProgress();
         continue;
@@ -339,8 +352,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
 
         publishedCount++;
         publishedItems.push(mailed);
-        newProcessedTitles.push(dedupeKey);
-        newProcessedUrls.push(audioUrl);
+        markProcessed(item, dedupeKey);
         log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
 
         logPublishRecordsToSheet(records, { metadata, audioUrl, source: "iHilal" })

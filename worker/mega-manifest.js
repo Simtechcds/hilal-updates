@@ -2,8 +2,9 @@
  * MEGA manifest — the saved list of MEGA audio that every scan reads.
  *
  * Folder listings use the anonymous share links. A saved MEGA session — never
- * the password — is used only for filenames MEGA shows as undisclosed, and a
- * decoded name is kept forever so the same file never needs the session again.
+ * the password — is used only for files the share link cannot read (undisclosed
+ * names, a wrong file key, or a folder link that no longer opens). The name and
+ * corrected link are kept forever, so the same file never needs the session again.
  * The unattended Modal run waits REFRESH_INTERVAL_MS. An open dashboard may
  * refresh sooner, through INTERACTIVE_REFRESH_MS.
  * Any MEGA error pauses all access with a doubling backoff.
@@ -92,20 +93,32 @@ export const megaRefreshDue = (manifest, now = Date.now(), minIntervalMs = REFRE
 
 const isUndisclosed = (item) => Boolean(item?.needsRepair || UNDISCLOSED_TITLE.test(String(item?.title ?? "")));
 
-/** Fill undisclosed items from names decoded on an earlier refresh. The share-link audioUrl is kept. */
+/**
+ * Fill items from files decoded through the session on an earlier refresh. A saved
+ * audioUrl replaces the share-link one, whose key is wrong for an undisclosed file.
+ */
 export const applyKnownMegaNames = (items, names) =>
   items.map((item) => {
-    if (!isUndisclosed(item) || !item.megaFileId) return item;
+    if (!item.megaFileId) return item;
     const known = names?.[item.megaFileId];
-    if (!known?.title) return item;
+    if (!known?.title || (!isUndisclosed(item) && !known.audioUrl)) return item;
     return {
       ...item,
       title: known.title,
       recordedAt: known.recordedAt ?? item.recordedAt,
       size: known.size ?? item.size,
+      audioUrl: known.audioUrl ?? item.audioUrl,
       needsRepair: false,
     };
   });
+
+/** Put one folder's new item list where its old items were. */
+const replaceFolderItems = (items, shareUrl, next) => {
+  const at = items.findIndex((item) => item.megaShareUrl === shareUrl);
+  const rest = items.filter((item) => item.megaShareUrl !== shareUrl);
+  rest.splice(at < 0 ? rest.length : at, 0, ...next);
+  return rest;
+};
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,7 +132,7 @@ export const refreshMegaManifest = async ({
   folders = MEGA_FOLDERS,
   scanFolder,
   login,
-  enrich,
+  listAccountFolder,
   loginConfigured,
   sessionExists,
   retryUnnamed = false,
@@ -135,6 +148,9 @@ export const refreshMegaManifest = async ({
   const listed = [];
   const folderState = { ...manifest.folders };
   const errors = [];
+  const failed = [];
+  // Files the share link read in full this time. Their share-link audioUrl is correct.
+  const readable = new Set();
   let blockMessage = "";
 
   for (const [index, folder] of folders.entries()) {
@@ -148,6 +164,7 @@ export const refreshMegaManifest = async ({
 
     if (summary.status === "error") {
       errors.push(`${folder.section}: ${summary.message}`);
+      failed.push(folder);
       folderState[folder.section] = {
         ...(folderState[folder.section] || {}),
         shareUrl: folder.shareUrl,
@@ -162,8 +179,16 @@ export const refreshMegaManifest = async ({
       continue;
     }
 
-    const items = (summary.items || []).map((item) => ({ ...item, section: folder.section }));
-    listed.push(...items);
+    const items = (summary.items || []).map((item) => ({ ...item, section: folder.section, megaShareUrl: folder.shareUrl }));
+    const seen = new Set(items.map((item) => item.megaFileId).filter(Boolean));
+    items.forEach((item) => {
+      if (item.megaFileId && !isUndisclosed(item)) readable.add(item.megaFileId);
+    });
+    // Files only the session can see stay listed until the next session pass.
+    const sessionOnly = manifest.items.filter(
+      (item) => item.megaShareUrl === folder.shareUrl && item.via === "session" && !seen.has(item.megaFileId),
+    );
+    listed.push(...items, ...sessionOnly);
     folderState[folder.section] = {
       shareUrl: folder.shareUrl,
       status: summary.status,
@@ -207,7 +232,12 @@ export const refreshMegaManifest = async ({
     }
   }
   const alreadyTried = new Set(retryForNewSession ? [] : unnamedAfterLogin);
-  const newUndisclosed = items.filter((item) => isUndisclosed(item) && !alreadyTried.has(item.megaFileId || item.id));
+  const needsSession = listed.filter((item) => {
+    const id = item.megaFileId || item.id;
+    if (readable.has(id) || item.via === "session" || names[id]?.audioUrl) return false;
+    return !alreadyTried.has(id);
+  });
+  const recovered = new Set();
   let sessionReady = loginConfigured !== undefined ? Boolean(loginConfigured) : Boolean(login);
   if (loginConfigured === undefined && !sessionReady) {
     const exists = sessionExists ?? (await import("./mega-session.js")).readMegaSession;
@@ -215,7 +245,7 @@ export const refreshMegaManifest = async ({
   }
   const loginBlocked = timeMs(manifest.loginBlockedUntil);
   const sessionPaused = !retryForNewSession && loginBlocked && now < loginBlocked;
-  if (newUndisclosed.length > 0 && sessionReady && !sessionPaused) {
+  if ((needsSession.length > 0 || failed.length > 0) && sessionReady && !sessionPaused) {
     const auth = login ? null : await import("./mega-auth.js");
     const doLogin = login ?? auth.getAuthenticatedStorage;
     let loggedIn = false;
@@ -231,16 +261,41 @@ export const refreshMegaManifest = async ({
     }
 
     if (loggedIn) {
-      const doEnrich = enrich ?? (await import("./mega-enrich-service.js")).enrichMegaScanItems;
-      const result = await doEnrich(items);
-      const enriched = Array.isArray(result?.items) ? result.items : items;
-      enriched.forEach((after, i) => {
-        const before = items[i];
-        if (before && isUndisclosed(before) && !isUndisclosed(after) && before.megaFileId && after.title) {
-          names[before.megaFileId] = { title: after.title, recordedAt: after.recordedAt, size: after.size };
+      const listAccount = listAccountFolder ?? (await import("./mega-scan-service.js")).scanMegaAccountShare;
+      for (const folder of folders) {
+        const summary = await listAccount({ shareUrl: folder.shareUrl, limit: PER_FOLDER_LIMIT }).catch(() => null);
+        if (!summary?.items?.length) continue;
+
+        const current = new Map(
+          items.filter((item) => item.megaShareUrl === folder.shareUrl).map((item) => [item.megaFileId, item]),
+        );
+        const next = summary.items.map((found) => {
+          const previous = current.get(found.megaFileId);
+          if (previous && readable.has(found.megaFileId)) return previous;
+          names[found.megaFileId] = {
+            title: found.title,
+            recordedAt: found.recordedAt,
+            size: found.size,
+            audioUrl: found.audioUrl,
+          };
+          return { ...previous, ...found, section: folder.section, megaShareUrl: folder.shareUrl, needsRepair: false, via: "session" };
+        });
+        const accountIds = new Set(summary.items.map((found) => found.megaFileId));
+        const leftover = [...current.values()].filter((item) => !accountIds.has(item.megaFileId) && item.via !== "session");
+        items = replaceFolderItems(items, folder.shareUrl, [...next, ...leftover]);
+
+        if (failed.includes(folder)) {
+          folderState[folder.section] = {
+            shareUrl: folder.shareUrl,
+            status: "success",
+            scannedAt: nowIso,
+            count: next.length,
+            via: "session",
+            shareLinkError: folderState[folder.section]?.error,
+          };
+          recovered.add(folder.section);
         }
-      });
-      items = applyKnownMegaNames(items, names);
+      }
       loginState = { loginBlockedUntil: null, loginFailureCount: 0, loginError: null };
       unnamedAfterLogin = items.filter(isUndisclosed).map((item) => item.megaFileId || item.id);
       const session = await (await import("./mega-session.js")).readMegaSession().catch(() => null);
@@ -265,7 +320,7 @@ export const refreshMegaManifest = async ({
       refreshedAt: nowIso,
       blockedUntil: null,
       failureCount: 0,
-      lastError: errors.length ? errors.join("; ") : null,
+      lastError: errors.filter((error) => !recovered.has(error.split(":")[0])).join("; ") || null,
       folders: folderState,
       names,
       namesAttemptedAt,
