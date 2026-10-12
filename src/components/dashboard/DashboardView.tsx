@@ -53,7 +53,7 @@ const SOURCE_CONFIGS = [
     iconBg: "bg-blue-700/15",
     iconColor: "text-blue-800",
     tab: "import",
-    getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, "").slice(0, 22) + "...",
+    getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
   },
   {
     provider: "mixlr",
@@ -110,17 +110,17 @@ export const DashboardView = ({
       {/* Sources section — only on Dashboard, not All Stages */}
       {showSources && (
         <div>
-          <div className="flex items-center justify-between gap-2 mb-3 px-1">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="mb-3 flex items-end justify-between gap-3 px-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-green-950/45">
               Sources
             </p>
             {isScanning && (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-right text-[11px] text-muted-foreground">
                 Refreshing — counts update as each source finishes
               </p>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {SOURCE_CONFIGS.map((config) => (
               <SourceCard
                 key={config.provider}
@@ -138,7 +138,7 @@ export const DashboardView = ({
               iconBg="bg-teal-600/15"
               iconColor="text-teal-700"
               label="Sheets (CSV)"
-              subtitle="docs.google.com/spreadsheets..."
+              subtitle="Published Google Sheet"
               typeBadge="CSV"
               typeBadgeClass="border-teal-600/30 bg-teal-600/10 text-teal-700"
               newCount={0}
@@ -155,7 +155,7 @@ export const DashboardView = ({
               iconBg="bg-violet-600/15"
               iconColor="text-violet-700"
               label="Podcast (RSS)"
-              subtitle={`${enabledRssFeedCount} enabled feed${enabledRssFeedCount === 1 ? "" : "s"} · Lookback 15`}
+              subtitle={`${enabledRssFeedCount} enabled feed${enabledRssFeedCount === 1 ? "" : "s"}`}
               typeBadge="RSS"
               typeBadgeClass="border-violet-600/30 bg-violet-600/10 text-violet-700"
               newCount={0}
