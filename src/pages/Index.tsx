@@ -18,7 +18,7 @@ import { AutomationControls } from "@/components/dashboard/AutomationControls";
 import { MegaSessionConnect } from "@/components/dashboard/source-monitor/MegaSessionConnect";
 import { AutomationStatusBar } from "@/components/dashboard/AutomationStatusBar";
 import { DashboardView } from "@/components/dashboard/DashboardView";
-import { PAGE_TITLES } from "@/config/page-config";
+import { PAGE_TITLES, tabFromSearch } from "@/config/page-config";
 import { useDashboardSettings } from "@/hooks/use-dashboard-settings";
 import { usePendingItems } from "@/hooks/use-pending-items";
 import { usePublishHandlers } from "@/hooks/use-publish-handlers";
@@ -54,7 +54,7 @@ import {
 import type { TabId } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 import type { PipelineAudioRef } from "@/components/dashboard/source-monitor/types";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AutoPublishReview } from "@/components/dashboard/AutoPublishReview";
 import { useAutoPublishReview } from "@/hooks/use-auto-publish-review";
 
@@ -142,12 +142,18 @@ const Index = () => {
     toastMessage,
   } = useBackgroundManager();
   const location = useLocation();
+  const navigate = useNavigate();
   const loginLanding = (location.state as { fromLogin?: boolean; landingTab?: TabId } | null)?.fromLogin
     ? ((location.state as { landingTab?: TabId }).landingTab ?? "import")
     : null;
+  const urlTab = tabFromSearch(location.search);
 
-  // After login handoff, open Import; otherwise start on Dashboard.
-  const [activeTab, setActiveTab] = useState<TabId>(loginLanding ?? "dashboard");
+  // A publish email opens this check after the upload. After login, Import. Otherwise Dashboard.
+  const [activeTab, setActiveTab] = useState<TabId>(urlTab ?? loginLanding ?? "dashboard");
+  useEffect(() => {
+    if (!urlTab) return;
+    navigate("/", { replace: true, state: location.state });
+  }, [location.state, navigate, urlTab]);
   const [fromLoginEnter] = useState(() => Boolean(loginLanding));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [focusedReviewIndex, setFocusedReviewIndex] = useState(0);

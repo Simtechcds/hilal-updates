@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
+import { tabFromSearch } from "@/config/page-config";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoginHandoffVeil } from "@/components/LoginHandoffVeil";
 import { LoginHandoffProvider } from "@/lib/login-handoff";
@@ -25,6 +26,7 @@ const RouteFallback = () => (
 
 const RequireAuth = ({ children }: { children: ReactNode }) => {
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const location = useLocation();
 
   useEffect(() => {
     const sync = () => setAuthed(isAuthed());
@@ -33,7 +35,10 @@ const RequireAuth = ({ children }: { children: ReactNode }) => {
   }, []);
 
   if (authed === null) return null;
-  if (!authed) return <Navigate to="/login" replace />;
+  if (!authed) {
+    const tab = tabFromSearch(location.search);
+    return <Navigate to={tab ? `/login?tab=${tab}` : "/login"} replace />;
+  }
   return <>{children}</>;
 };
 

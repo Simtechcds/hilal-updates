@@ -20,3 +20,9 @@ export const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
   settings: "Settings",
 };
 
+export const tabFromSearch = (search: string): TabId | null => {
+  const value = new URLSearchParams(search).get("tab");
+  if (!value || !(value in PAGE_TITLES)) return null;
+  return value as TabId;
+};
+

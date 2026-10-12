@@ -30,7 +30,7 @@ export const AutoPublishReview = ({
   const approve = async (item: AutoPublishReviewCard) => {
     try {
       await onApprove(item.id);
-      toast.success("Approved", { description: `${item.title} can leave the review list.` });
+      toast.success("Marked correct", { description: `${item.title} stays published.` });
     } catch (err) {
       toast.error("Could not approve", {
         description: err instanceof Error ? err.message : "Try again.",
@@ -56,8 +56,8 @@ export const AutoPublishReview = ({
       <div>
         <h2 className="text-lg font-semibold text-foreground">Auto-published lectures</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          These were uploaded by the automatic run. Approve a lecture if it sounds right.
-          Re-publish if the audio is incomplete or the wrong file. Approved lectures leave this list.
+          These lectures are already published. Approve only means the upload was correct.
+          Re-publish if the audio is incomplete or the wrong file.
         </p>
       </div>
 

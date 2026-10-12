@@ -367,37 +367,39 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
     { id: "masjid-site" as const, label: "Masjid Site", provider: "masjid-site", result: masjidSiteResult, Icon: Building2 },
   ];
   const [source, setSource] = useState<"mega" | "masjid-site">("mega");
-  const [showNewOnly, setShowNewOnly] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [selectedMegaSection, setSelectedMegaSection] = useState<string>("all");
   const active = sources.find((s) => s.id === source)!;
   const sorted = useMemo(
     () => takeImportPreviewItems(active.result),
     [active.result],
   );
+  // Default is new lectures only. The tick opens the full newest-first list.
+  const listed = useMemo(
+    () => (showAll ? sorted : sorted.filter((item) => item.state === "new")),
+    [showAll, sorted],
+  );
   const megaSectionCounts = useMemo(() => {
-    if (active.provider !== "mega-drive" || !active.result) {
+    if (active.provider !== "mega-drive") {
       return new Map<string, number>();
     }
     const counts = new Map<string, number>();
-    for (const item of active.result.items) {
+    for (const item of listed) {
       const section = getMegaSection(item);
       counts.set(section, (counts.get(section) ?? 0) + 1);
     }
     return counts;
-  }, [active.provider, active.result]);
-  // New = not on CSV / RSS / queue. Unticked = the full newest-first list.
+  }, [active.provider, listed]);
   const items = useMemo(() => {
-    const filtered = showNewOnly ? sorted.filter((item) => item.state === "new") : sorted;
     const sectioned =
       active.provider === "mega-drive" && selectedMegaSection !== "all"
-        ? filtered.filter((item) => getMegaSection(item) === selectedMegaSection)
-        : filtered;
+        ? listed.filter((item) => getMegaSection(item) === selectedMegaSection)
+        : listed;
     return sortSourceScanItemsByNewest(sectioned);
-  }, [active.provider, selectedMegaSection, showNewOnly, sorted]);
+  }, [active.provider, listed, selectedMegaSection]);
   const newCountBySource = Object.fromEntries(
     sources.map((s) => [s.id, s.result?.items.filter((item) => item.state === "new").length ?? 0]),
   );
-  const activeNewCount = newCountBySource[source] ?? 0;
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
@@ -427,21 +429,15 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
 
       <label className="mb-3 flex items-center gap-2 cursor-pointer select-none w-fit">
         <Checkbox
-          checked={showNewOnly}
-          onCheckedChange={(checked) => setShowNewOnly(checked === true)}
-          aria-label="Show only new lectures"
+          checked={showAll}
+          onCheckedChange={(checked) => setShowAll(checked === true)}
+          aria-label="Show all recordings"
         />
         <span className="text-[12px] text-muted-foreground">
-          {activeNewCount > 0 ? (
-            <>
-              New lecture
-              <span className="text-foreground/70"> · {activeNewCount}</span>
-            </>
-          ) : sorted.length > 0 ? (
-            <span className="text-emerald-700/80">Already published</span>
-          ) : (
-            "New lecture"
-          )}
+          Show all
+          {sorted.length > 0 ? (
+            <span className="text-foreground/70"> · {sorted.length}</span>
+          ) : null}
         </span>
       </label>
 
@@ -479,7 +475,7 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
       )}
 
       {items.length === 0 ? (
-        showNewOnly && sorted.length > 0 ? (
+        !showAll && sorted.length > 0 ? (
           <div
             className="flex flex-col items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/8 p-8 text-center"
           >
@@ -490,20 +486,16 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
               ALL UP TO DATE
             </p>
             <p className="max-w-[240px] text-[11px] leading-relaxed text-emerald-900/70">
-              Already published.
+              Already published. Tick Show all to see earlier recordings.
             </p>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-8 text-center"
             style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted)/0.3)" }}>
             <Cloud className="w-5 h-5 text-muted-foreground" />
-            <p className="text-[13px] font-semibold">
-              {showNewOnly ? "No new recordings" : "No recordings found"}
-            </p>
+            <p className="text-[13px] font-semibold">No recordings found</p>
             <p className="text-[11px] text-muted-foreground">
-              {showNewOnly
-                ? "Already published."
-                : "Run a scan to load the latest MEGA and Masjid Site files."}
+              Run a scan to load the latest MEGA and Masjid Site files.
             </p>
           </div>
         )

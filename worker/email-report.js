@@ -17,6 +17,22 @@ const SCAN_CID = "hilal-scan";
 const PUBLISH_CID = "hilal-publish";
 const MAX_LINES = 40;
 const MAX_SEEN = 800;
+const REVIEW_LINK_LABEL = "Confirm publish";
+
+const reviewPublishedUrl = () => {
+  const origin = String(process.env.HILAL_SITE_URL || "https://updates.ihilal.durban")
+    .trim()
+    .replace(/\/$/, "");
+  return `${origin}/?tab=auto-review`;
+};
+
+const reviewLinkHtml = () => `
+  <div style="margin-top:16px;font-size:13px;line-height:1.45;color:#5C6B7A;">
+    Already published. This only confirms it was correct.
+    <div style="margin-top:8px;">
+      <a href="${escapeHtml(reviewPublishedUrl())}" style="color:#146C36;font-size:14px;font-weight:700;text-decoration:underline;">${REVIEW_LINK_LABEL}</a>
+    </div>
+  </div>`;
 
 const emptyState = () => ({
   lastDailyOn: null,
@@ -154,6 +170,7 @@ const buildHtml = async ({ kind, found, published, showEmpty }) => {
   const blocks = [
     foundItems.length || showEmpty ? sectionHtml("New", foundItems, "Nothing new.") : "",
     publishedItems.length || showEmpty ? sectionHtml("Published", publishedItems, "Nothing published.") : "",
+    publishedItems.length ? reviewLinkHtml() : "",
   ].join("");
 
   const header = artwork.banner
@@ -207,6 +224,9 @@ const sendMail = async ({ kind, subject, found = [], published = [], showEmpty =
   const text = [
     ...textLines("New", found, showEmpty ? "Nothing new." : ""),
     ...textLines("Published", published, showEmpty ? "Nothing published." : ""),
+    ...(published.length
+      ? ["", "Already published. This only confirms it was correct.", `${REVIEW_LINK_LABEL}: ${reviewPublishedUrl()}`]
+      : []),
   ].join("\n");
 
   const payload = {

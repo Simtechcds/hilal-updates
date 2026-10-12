@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { tabFromSearch } from "@/config/page-config";
 import masjidLogo from "@/assets/hilal_app_logo_lg.webp";
 import waterfallVideo from "@/assets/waterfall-intro.webm";
 import { Button } from "@/components/ui/button";
@@ -127,7 +128,8 @@ export default function Login() {
 
   useEffect(() => {
     if (isAuthed()) {
-      navigate("/", { replace: true });
+      const tab = tabFromSearch(window.location.search);
+      navigate(tab ? `/?tab=${tab}` : "/", { replace: true });
     }
   }, [navigate]);
 
@@ -216,7 +218,11 @@ export default function Login() {
     if (cancelRef.current.cancelled) return;
 
     grantAuth(remember);
-    navigate("/", { replace: true, state: { fromLogin: true, landingTab: "import" } });
+    const requestedTab = tabFromSearch(window.location.search);
+    navigate(requestedTab ? `/?tab=${requestedTab}` : "/", {
+      replace: true,
+      state: { fromLogin: true, landingTab: requestedTab ?? "import" },
+    });
   };
 
   const pushDigit = (digit: string) => {
