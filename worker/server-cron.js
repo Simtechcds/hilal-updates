@@ -23,6 +23,7 @@ import { reportFound, reportPublished } from "./email-report.js";
 import { loadPublishedCatalogue, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { log, logWarn, logError } from "./worker-logger.js";
+import { recordAutoPublished } from "./auto-publish-review.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
@@ -354,6 +355,15 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
         publishedCount++;
         publishedItems.push(mailed);
         markProcessed(item, dedupeKey);
+        await recordAutoPublished({
+          metadata,
+          audioUrl,
+          source: sourceLabel(provider, item),
+          reviewItemId,
+          records,
+          publishDropbox,
+          publishCaptivate,
+        }).catch((err) => logError(`[Auto-Scan] Review card was not saved: ${err.message}`));
         log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
 
         logPublishRecordsToSheet(records, { metadata, audioUrl, source: "iHilal" })

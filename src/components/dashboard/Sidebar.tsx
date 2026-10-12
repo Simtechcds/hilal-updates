@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Clock, Settings, ScrollText, HelpCircle,
-  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, Bell, Inbox, LogOut, KeyRound,
+  ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, ClipboardCheck, Bell, Inbox, LogOut, KeyRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import masjidLogo from "@/assets/masjid-logo.webp";
@@ -27,6 +27,7 @@ interface SidebarProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   notificationCount?: number;
+  autoReviewCount?: number;
 }
 
 const isTabActive = (activeTab: string, tabId: string) => activeTab === tabId;
@@ -178,7 +179,7 @@ function FooterButton({ id, label, icon: Icon, isActive, onClick, collapsed }: {
 
 function SidebarContent({
   activeTab, onTabChange, counts, sourceBadges, collapsed,
-  onCollapsedChange, showCollapseButton = true, onClose, notificationCount = 0,
+  onCollapsedChange, showCollapseButton = true, onClose, notificationCount = 0, autoReviewCount = 0,
 }: {
   activeTab: string; onTabChange: (tab: string) => void;
   counts: SidebarProps["counts"];
@@ -187,6 +188,7 @@ function SidebarContent({
   onCollapsedChange?: (collapsed: boolean) => void;
   showCollapseButton?: boolean; onClose?: () => void;
   notificationCount?: number;
+  autoReviewCount?: number;
 }) {
   const navigate = useNavigate();
   const go = (tabId: string) => { onTabChange(tabId); onClose?.(); };
@@ -252,6 +254,9 @@ function SidebarContent({
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
         <NavItem id="automation" label="Rules & triggers" icon={Zap}
           isActive={isTabActive(activeTab, "automation")} onClick={() => go("automation")} collapsed={collapsed} />
+        <NavItem id="auto-review" label="Auto review" icon={ClipboardCheck}
+          isActive={activeTab === "auto-review"} onClick={() => go("auto-review")}
+          badge={autoReviewCount > 0 ? autoReviewCount : null} badgeVariant="amber" collapsed={collapsed} />
 
         {/* Pipeline */}
         {!collapsed && <SectionLabel>Pipeline</SectionLabel>}
@@ -332,6 +337,7 @@ export function Sidebar({
   collapsed,
   onCollapsedChange,
   notificationCount = 0,
+  autoReviewCount = 0,
 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -349,7 +355,7 @@ export function Sidebar({
             <SheetTitle className="sr-only">Navigation menu</SheetTitle>
             <div className="flex flex-col h-full">
               <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
-                collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} notificationCount={notificationCount} />
+                collapsed={false} showCollapseButton={false} onClose={() => setMobileOpen(false)} notificationCount={notificationCount} autoReviewCount={autoReviewCount} />
             </div>
           </SheetContent>
         </Sheet>
@@ -362,7 +368,7 @@ export function Sidebar({
         collapsed ? "w-[72px]" : "w-64",
       )}>
         <SidebarContent activeTab={activeTab} onTabChange={onTabChange} counts={counts} sourceBadges={sourceBadges}
-          collapsed={collapsed} onCollapsedChange={onCollapsedChange} showCollapseButton notificationCount={notificationCount} />
+          collapsed={collapsed} onCollapsedChange={onCollapsedChange} showCollapseButton notificationCount={notificationCount} autoReviewCount={autoReviewCount} />
       </aside>
     </TooltipProvider>
   );

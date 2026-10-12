@@ -16,6 +16,7 @@ export type TabId =
   | "help"
   | "settings"
   | "automation"
+  | "auto-review"
   | "logs";
 
 // Status types used across dashboard

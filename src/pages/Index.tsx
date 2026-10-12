@@ -55,6 +55,8 @@ import type { TabId } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 import type { PipelineAudioRef } from "@/components/dashboard/source-monitor/types";
 import { useLocation } from "react-router-dom";
+import { AutoPublishReview } from "@/components/dashboard/AutoPublishReview";
+import { useAutoPublishReview } from "@/hooks/use-auto-publish-review";
 
 const SettingsContent = lazy(() =>
   import("@/components/dashboard/SettingsContent").then((module) => ({
@@ -185,6 +187,14 @@ const Index = () => {
     persistPublishHistory,
     persistPublishDestinationSettings,
   } = useDashboardSettings();
+  const {
+    items: autoReviewItems,
+    loading: autoReviewLoading,
+    error: autoReviewError,
+    actingId: autoReviewActingId,
+    approve: approveAutoReview,
+    republish: republishAutoReview,
+  } = useAutoPublishReview();
 
   const backendStatus = useBackendStatus();
 
@@ -482,6 +492,7 @@ const Index = () => {
   const showReview = activeTab === "review";
   const showQueues = showProcess || showPending || showReview;
   const showAutomation = activeTab === "automation";
+  const showAutoReview = activeTab === "auto-review";
   const showMegaLogin = activeTab === "mega-login";
   const showLogs = activeTab === "logs";
   const showNotifications = activeTab === "notifications";
@@ -738,6 +749,7 @@ const Index = () => {
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
         notificationCount={unreadNotifications}
+        autoReviewCount={autoReviewItems.length}
       />
 
       {/* Main Content */}
@@ -841,6 +853,21 @@ const Index = () => {
                 onOpenLogs={() => handleTabChange("logs")}
                 isScanning={configuredScan.isScanning}
               />
+            </div>
+          )}
+
+          {showAutoReview && (
+            <div className="mb-6 md:mb-7">
+              <ErrorBoundary>
+                <AutoPublishReview
+                  items={autoReviewItems}
+                  loading={autoReviewLoading}
+                  error={autoReviewError}
+                  actingId={autoReviewActingId}
+                  onApprove={approveAutoReview}
+                  onRepublish={republishAutoReview}
+                />
+              </ErrorBoundary>
             </div>
           )}
 

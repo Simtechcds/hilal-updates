@@ -28,6 +28,7 @@ data/auto-scan.lock
 data/source-scan-cache.json
 data/rss-catalogue.json
 data/email-report-state.json
+data/auto-publish-review.json
 data/mega-manifest.json
 data/mega-session.json
 

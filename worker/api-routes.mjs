@@ -42,6 +42,11 @@ import {
 import { handleEmailReport } from "./email-report.js";
 
 import { handleTriggerAutoScan } from "./server-cron.js";
+import {
+  handleAutoPublishReview,
+  handleAutoPublishReviewApprove,
+  handleAutoPublishReviewRepublish,
+} from "./routes/auto-publish-review-routes.mjs";
 
 const API_ROUTES = [
   { path: "/api/health", handler: handleHealth },
@@ -71,6 +76,9 @@ const API_ROUTES = [
   { path: "/api/test-dropbox-credentials", handler: handleTestDropboxCredentials },
   { path: "/api/reset-workspace", handler: handleResetWorkspace },
   { path: "/api/trigger-auto-scan", handler: handleTriggerAutoScan },
+  { path: "/api/auto-publish-review", handler: handleAutoPublishReview },
+  { path: "/api/auto-publish-review/approve", handler: handleAutoPublishReviewApprove },
+  { path: "/api/auto-publish-review/republish", handler: handleAutoPublishReviewRepublish },
 ];
 
 export const handleApiRequest = async (req, res, ctx = {}) => {
