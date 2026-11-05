@@ -6,6 +6,7 @@ import { AUDIO_FETCH_TIMEOUT_MS, fetchWithTimeout, withRetry } from "../http.js"
 import { fetchRemoteAudioBuffer } from "../fetch-remote-audio.js";
 import { createProviderEpisodeId, getTimestamp, normalizeValue, CAPTIVATE_API_BASE_URL } from "./shared.js";
 import { buildOutputAudioFileName } from "../output-audio-filename.js";
+import { episodeIdOf, episodeTitleOf, pickEpisodeToReplace } from "../replace-episode.js";
 
 /**
  * Build a multipart/form-data body as a Buffer without using the native
@@ -323,6 +324,39 @@ const uploadCaptivateMedia = async ({ token, showId, filePath, fileName }) => {
   return mediaId;
 };
 
+const listShowEpisodes = async ({ token, showId }) => {
+  const response = await fetchWithTimeout(`${CAPTIVATE_API_BASE_URL}/shows/${showId}/episodes`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await assertCaptivateResponse(response, "Could not list Captivate episodes");
+  const episodes = data?.episodes ?? data?.data?.episodes ?? (Array.isArray(data) ? data : []);
+  return Array.isArray(episodes) ? episodes : [];
+};
+
+const updateCaptivateEpisodeMedia = async ({ token, episode, showId, mediaId }) => {
+  const title = episodeTitleOf(episode);
+  const { body, contentType } = buildMultipartBody([
+    { name: "shows_id", value: showId },
+    { name: "title", value: title },
+    { name: "itunes_title", value: title },
+    { name: "media_id", value: mediaId },
+    { name: "status", value: String(episode.status || "Published") },
+    ...(episode.date ? [{ name: "date", value: String(episode.date) }] : []),
+  ]);
+  const response = await fetchWithTimeout(
+    `${CAPTIVATE_API_BASE_URL}/episodes/${episodeIdOf(episode)}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": contentType,
+      },
+      body,
+    },
+  );
+  return assertCaptivateResponse(response, "Could not replace the Captivate audio");
+};
+
 const createCaptivateEpisode = async ({ token, payload, showId, mediaId, job }) => {
   const episodeStatus = job.publishing?.episodeStatus ?? "published";
   const statusValue = episodeStatus.charAt(0).toUpperCase() + episodeStatus.slice(1);
@@ -374,6 +408,36 @@ const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
       filePath,
       fileName: uploadFileName,
     });
+    if (job.publishing?.replaceExisting) {
+      const episodes = await listShowEpisodes({ token, showId });
+      const picked = pickEpisodeToReplace(episodes, {
+        title: payload.metadata.title,
+        recordedAt: job.metadata?.recordedAt || job.metadata?.title,
+      });
+      if (picked.ambiguous) {
+        throw new Error("More than one Captivate episode matches this lecture, so nothing was removed.");
+      }
+      if (!picked.episode) {
+        throw new Error("No Captivate episode matches this lecture, so the old audio was not removed and nothing new was published.");
+      }
+      console.log(`[Captivate] Replacing episode ${episodeIdOf(picked.episode)} with the new audio`);
+      const data = await updateCaptivateEpisodeMedia({
+        token,
+        episode: picked.episode,
+        showId,
+        mediaId,
+      });
+      return {
+        mode: "live",
+        request: payload,
+        response: {
+          providerEpisodeId: episodeIdOf(picked.episode),
+          publishedAt: data?.episode?.updated_at ?? data?.updated_at ?? getTimestamp(),
+          status: "replaced",
+          raw: data,
+        },
+      };
+    }
     const data = await createCaptivateEpisode({ token, payload, showId, mediaId, job });
 
     return {

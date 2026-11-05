@@ -40,7 +40,7 @@ const getDurationFromBuffer = async (buffer) => {
   }
 };
 
-const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, preparedAudioPath }) => ({
+const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, preparedAudioPath, replaceExisting = false }) => ({
   jobId,
   status: "queued",
   createdAt: getTimestamp(),
@@ -62,6 +62,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, prep
     genre: metadata.genre,
     notes: metadata.notes,
     thumbnail: metadata.thumbnail,
+    recordedAt: metadata.recordedAt || "",
   },
   publishing: {
     provider: "captivate",
@@ -69,6 +70,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, prep
     episodeStatus: "published",
     shouldTagAudioBeforeUpload: true,
     shouldEmbedArtwork: true,
+    replaceExisting: Boolean(replaceExisting),
   },
 });
 
@@ -268,11 +270,20 @@ const executeSinglePublish = async ({
   cloudDriveConfig,
   podcastFeedConfig,
   configPath,
+  replaceExisting = false,
 }) => {
   const records = [];
   let sharedPreparedAudioPath = null;
 
-  if (destinations.cloudDriveEnabled) {
+  if (replaceExisting && destinations.podcastEnabled) {
+    const captivateReady = await validateCaptivateRuntime(configPath);
+    if (!captivateReady.credentialsValidated) {
+      throw new Error("Captivate is not signed in, so the old audio cannot be removed.");
+    }
+  }
+
+  const publishCloud = async () => {
+    if (!destinations.cloudDriveEnabled) return;
     const cloudJobId = `${createJobId()}_cloud`;
     const cloudJob = createCloudJobPayload({
       jobId: cloudJobId,
@@ -343,6 +354,7 @@ const executeSinglePublish = async ({
             accessToken: accessToken,
             targetFolder: targetFolder,
             fileName: outputFileName,
+            mode: replaceExisting ? "overwrite" : "add",
           });
 
           // Add bitrate info to upload result
@@ -397,7 +409,9 @@ const executeSinglePublish = async ({
         },
       }),
     );
-  }
+  };
+
+  if (!replaceExisting) await publishCloud();
 
   if (destinations.podcastEnabled) {
     try {
@@ -409,6 +423,9 @@ const executeSinglePublish = async ({
       });
 
       const captivateRuntimeStatus = await validateCaptivateRuntime(configPath);
+      if (replaceExisting && !captivateRuntimeStatus.credentialsValidated) {
+        throw new Error("Captivate is not signed in, so the old audio cannot be removed.");
+      }
       const podcastJobId = `${createJobId()}_${sanitizeSlug(metadata.title)}`;
       const podcastJob = createPodcastJobPayload({
         jobId: podcastJobId,
@@ -416,6 +433,7 @@ const executeSinglePublish = async ({
         metadata,
         audioUrl,
         preparedAudioPath: podcastPreparedPath,
+        replaceExisting,
       });
       const podcastJobPath = resolveFromRoot("data", "publish-jobs", `${podcastJobId}.json`);
       await writeJson(podcastJobPath, podcastJob);
@@ -474,6 +492,9 @@ const executeSinglePublish = async ({
       });
     }
   }
+
+  const podcastFailed = records.some((record) => record.destination === "podcast" && record.status === "failed");
+  if (replaceExisting && !podcastFailed) await publishCloud();
 
   return records;
 };

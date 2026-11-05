@@ -195,11 +195,13 @@ const Index = () => {
   } = useDashboardSettings();
   const {
     items: autoReviewItems,
+    run: autoReviewRun,
     loading: autoReviewLoading,
     error: autoReviewError,
     actingId: autoReviewActingId,
     approve: approveAutoReview,
     republish: republishAutoReview,
+    replacePublished,
   } = useAutoPublishReview();
 
   const backendStatus = useBackendStatus();
@@ -815,6 +817,7 @@ const Index = () => {
                     isScanning={configuredScan.isScanning}
                     onRunScan={configuredScan.runScan}
                     onImport={handleSendToReviewFromSources}
+                    onOpenAutoReview={() => handleTabChange("auto-review")}
                     catalogueWarning={scanSnapshot.catalogueWarning}
                   />
                 </Suspense>
@@ -867,11 +870,14 @@ const Index = () => {
               <ErrorBoundary>
                 <AutoPublishReview
                   items={autoReviewItems}
+                  run={autoReviewRun}
+                  scanResults={scanSnapshot.scanResults}
                   loading={autoReviewLoading}
                   error={autoReviewError}
                   actingId={autoReviewActingId}
                   onApprove={approveAutoReview}
                   onRepublish={republishAutoReview}
+                  onReplace={replacePublished}
                 />
               </ErrorBoundary>
             </div>

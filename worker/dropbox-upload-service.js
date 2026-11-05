@@ -73,7 +73,7 @@ async function ensureDropboxFolder({ accessToken, targetFolder }) {
 /**
  * Upload a file to Dropbox
  */
-export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder, fileName }) {
+export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder, fileName, mode = "add" }) {
   try {
     console.log(`[Dropbox Upload] Starting upload: ${fileName}`);
 
@@ -98,8 +98,8 @@ export async function uploadToDropbox({ audioFilePath, accessToken, targetFolder
               'Authorization': `Bearer ${accessToken}`,
               'Dropbox-API-Arg': JSON.stringify({
                 path: dropboxPath,
-                mode: 'add',
-                autorename: true,
+                mode: mode === "overwrite" ? "overwrite" : "add",
+                autorename: mode !== "overwrite",
                 mute: false,
               }),
               'Content-Type': 'application/octet-stream',

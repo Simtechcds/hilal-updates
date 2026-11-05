@@ -19,6 +19,11 @@ import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-repo
 import { isMegaRefresher, refreshMegaManifest } from "./mega-manifest.js";
 import { clearMegaSession, readMegaSession, writeMegaSession } from "./mega-session.js";
 import { log, logError } from "./worker-logger.js";
+import { withDeadline } from "./run-deadline.js";
+
+/** Modal kills the container at 10 minutes. Leave time to send the email first. */
+const EMAIL_RESERVE_MS = 2 * 60 * 1000;
+const MODAL_LIMIT_MS = 10 * 60 * 1000;
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
@@ -271,11 +276,21 @@ const pullMegaSession = async () => {
 };
 
 /** Refresh the saved MEGA list when due, then give Railway the same copy. */
-const syncMegaManifest = async () => {
+const syncMegaManifest = async (deadlineAt) => {
   if (!isMegaRefresher()) return;
 
+  const left = Number.isFinite(deadlineAt) ? deadlineAt - Date.now() : 4 * 60 * 1000;
+  if (left < 15_000) {
+    log("[MEGA] Skipped the list refresh so the run can finish.");
+    return;
+  }
+
   await pullMegaSession();
-  const { refreshed, reason, manifest } = await refreshMegaManifest();
+  const { refreshed, reason, manifest } = await withDeadline(
+    () => refreshMegaManifest(),
+    Math.min(left - 10_000, 4 * 60 * 1000),
+    "MEGA refresh stopped so the run can finish",
+  );
   log(
     refreshed
       ? `[MEGA] Saved list refreshed: ${manifest.items.length} files.`
@@ -304,8 +319,9 @@ const syncMegaManifest = async () => {
 };
 
 const main = async () => {
+  const deadlineAt = Date.now() + MODAL_LIMIT_MS - EMAIL_RESERVE_MS;
   await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
-  await syncMegaManifest().catch((error) => logError(`[MEGA] ${describeRequestError(error)}`));
+  await syncMegaManifest(deadlineAt).catch((error) => logError(`[MEGA] ${describeRequestError(error)}`));
 
   let schedule;
   try {
@@ -365,7 +381,7 @@ const main = async () => {
         ? `[Auto-Scan] Scheduled run (${hours} SAST). Starting publish cycle.`
         : `[Auto-Scan] Scheduled run (${hours} SAST). Auto-Process is off, so this scans and mails only.`,
     );
-    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false, publish });
+    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false, publish, deadlineAt });
     await forwardEmailReport("found", cycle?.found);
     await forwardEmailReport("published", cycle?.published);
     if (runNow) {
@@ -379,7 +395,13 @@ const main = async () => {
   }
 };
 
-main().catch((error) => {
-  logError(`[Auto-Scan] ${error.message}`);
-  process.exitCode = 1;
-});
+main()
+  .catch((error) => {
+    logError(`[Auto-Scan] ${error.message}`);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    // A MEGA connection can stay open after the mail is sent. Leave anyway,
+    // or Modal still kills the run at 10 minutes and the email looks lost.
+    setTimeout(() => process.exit(process.exitCode || 0), 250);
+  });

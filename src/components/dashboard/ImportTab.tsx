@@ -38,6 +38,7 @@ interface ImportTabProps {
   isScanning: boolean;
   onRunScan: () => Promise<void>;
   onImport: (items: AudioItem[]) => Promise<void>;
+  onOpenAutoReview?: () => void;
   catalogueWarning?: string | null;
 }
 
@@ -356,11 +357,12 @@ function SourceItemRow({ title, subtitle, category, likelyType, importing, actio
 
 // ─── Panel: Cloud & Site (MEGA + Masjid Site) ─────────────────────────────
 
-function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }: {
+function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport, onReview }: {
   megaResult?: SourceScanSummary;
   masjidSiteResult?: SourceScanSummary;
   importing: string | null;
   onImport: (item: AudioItem) => void;
+  onReview?: () => void;
 }) {
   const sources = [
     { id: "mega" as const, label: "MEGA", provider: "mega-drive", result: megaResult, Icon: Cloud },
@@ -403,14 +405,25 @@ function CloudAndSitePanel({ megaResult, masjidSiteResult, importing, onImport }
 
   return (
     <div className={cn("glass-card p-5", GLASS_BORDER)}>
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white bg-blue-600">
-          <Cloud className="w-4 h-4" />
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+            <Cloud className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold">Cloud &amp; Site Sources</p>
+            <p className="text-[12px] text-muted-foreground">MEGA Drive · Masjid Site</p>
+          </div>
         </div>
-        <div>
-          <p className="font-semibold text-[15px]">Cloud &amp; Site Sources</p>
-          <p className="text-[12px] text-muted-foreground">MEGA Drive · Masjid Site</p>
-        </div>
+        {onReview && (
+          <button
+            type="button"
+            onClick={onReview}
+            className="h-8 shrink-0 rounded-full border border-primary/30 bg-primary/10 px-3 text-[12px] font-semibold text-primary transition-all hover:bg-primary/15"
+          >
+            Review
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -622,6 +635,7 @@ export function ImportTab({
   isScanning,
   onRunScan,
   onImport,
+  onOpenAutoReview,
   catalogueWarning = null,
 }: ImportTabProps) {
   const [inboxFiles, setInboxFiles] = useState<InboxFile[]>([]);
@@ -688,7 +702,7 @@ export function ImportTab({
 
       {/* Row 2: MEGA & Masjid Site  +  Live Masjid & Mixlr */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CloudAndSitePanel megaResult={megaResult} masjidSiteResult={masjidSiteResult} importing={importing} onImport={handleImportScanItem} />
+        <CloudAndSitePanel megaResult={megaResult} masjidSiteResult={masjidSiteResult} importing={importing} onImport={handleImportScanItem} onReview={onOpenAutoReview} />
         <LiveAndMixlrPanel liveMasjidResult={liveMasjidResult} mixlrResult={mixlrResult} isScanning={isScanning} onRunScan={onRunScan} importing={importing} onImport={handleImportScanItem} />
       </div>
     </div>

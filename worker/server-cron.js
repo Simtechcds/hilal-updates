@@ -23,7 +23,8 @@ import { reportFound, reportPublished } from "./email-report.js";
 import { loadPublishedCatalogue, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { log, logWarn, logError } from "./worker-logger.js";
-import { recordAutoPublished } from "./auto-publish-review.js";
+import { recordAutoPublished, recordAutoRun } from "./auto-publish-review.js";
+import { withDeadline } from "./run-deadline.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
@@ -141,7 +142,12 @@ const deduplicateItems = (allItems) => {
 };
 
 /** publish: false scans and collects found items without uploading anything. */
-export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = true, publish = true } = {}) => {
+export const runAutoScanCycle = async ({
+  forceEnabled = false,
+  reportEmail = true,
+  publish = true,
+  deadlineAt,
+} = {}) => {
   const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
 
@@ -154,7 +160,10 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
   }
 
   const startedAt = Date.now();
-  const cutoffReached = () => Date.now() - startedAt >= CYCLE_CUTOFF_MS;
+  const cutoffAt = Number.isFinite(deadlineAt) ? deadlineAt : startedAt + CYCLE_CUTOFF_MS;
+  const cutoffReached = () => Date.now() >= cutoffAt;
+  const withinDeadline = (work) =>
+    Number.isFinite(deadlineAt) ? withDeadline(work, cutoffAt - Date.now()) : work();
   log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
 
   const state = await readScanState();
@@ -175,7 +184,12 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
   let errorCount = 0;
   const foundItems = [];
   const publishedItems = [];
+  const updatedReview = [];
+  const notUpdatedReview = [];
   let stoppedForCutoff = false;
+  const noteNotUpdated = (title, source, reason) => {
+    notUpdatedReview.push({ title: title || "Untitled", source, reason });
+  };
 
   const persistProgress = async () => {
     const allTitles = [...new Set([...processedTitles, ...newProcessedTitles])].slice(-PROCESSED_LIMIT);
@@ -195,7 +209,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
     // 1. Masjid Site (priority source)
     try {
       const { scanMasjidSiteSource } = await import("../src/lib/audio-sources/masjid-site.js");
-      const masjidSummary = await scanMasjidSiteSource({ limit: 30 });
+      const masjidSummary = await withinDeadline(() => scanMasjidSiteSource({ limit: 30 }));
       const masjidItems = masjidSummary.items || [];
       log(`[Auto-Scan] Masjid Site: ${masjidItems.length} items`);
       for (const item of masjidItems) {
@@ -208,7 +222,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
     // 2. MEGA Drive
     try {
       const { scanMegaDriveSource } = await import("../src/lib/audio-sources/mega-drive.js");
-      const megaSummary = await scanMegaDriveSource({ limit: 30 });
+      const megaSummary = await withinDeadline(() => scanMegaDriveSource({ limit: 30 }));
       const megaItems = megaSummary.items || [];
       log(`[Auto-Scan] MEGA Drive: ${megaItems.length} items`);
       for (const item of megaItems) {
@@ -221,7 +235,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
     // 3. Mixlr — mail only. Publishing stays on Masjid Site and MEGA.
     try {
       const { scanMixlrSource } = await import("../src/lib/audio-sources/mixlr.js");
-      const mixlrSummary = await scanMixlrSource();
+      const mixlrSummary = await withinDeadline(() => scanMixlrSource());
       const mixlrItems = mixlrSummary.items || [];
       log(`[Auto-Scan] Mixlr: ${mixlrItems.length} items`);
       for (const item of mixlrItems) {
@@ -238,7 +252,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       logError(`[Auto-Scan] Title parser unavailable: ${err.message}`);
     }
 
-    const catalogue = await loadPublishedCatalogue().catch((err) => {
+    const catalogue = await withinDeadline(() => loadPublishedCatalogue()).catch((err) => {
       logError(`[Auto-Scan] Captivate catalogue check failed: ${err.message}`);
       return { keys: new Set(), titles: new Set(), failed: new Set(["morning", "jumuah", "special", "nikah", "taraweeh", "after asr", "after maghrib", "hayatus sahaba", "saturday morning", "jalsa"]) };
     });
@@ -297,6 +311,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
       if (step === "skip-already") {
         log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
+        noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), "Already on Captivate");
         markProcessed(item, dedupeKey);
         skippedCount++;
         await persistProgress();
@@ -304,12 +319,14 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       }
       if (step === "skip-unchecked") {
         log(`[Auto-Scan] Skipped (Captivate feed not checked): ${item.title}`);
+        noteNotUpdated(item.title, sourceLabel(provider, item), "Captivate feed was not checked");
         skippedCount++;
         continue;
       }
 
       if (!isMetadataComplete(metadata)) {
         log(`[Auto-Scan] Skipped (incomplete metadata): ${item.title}`);
+        noteNotUpdated(item.title, sourceLabel(provider, item), "Speaker or category is missing");
         skippedCount++;
         continue;
       }
@@ -321,7 +338,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
       log(`[Auto-Scan] Publishing: ${metadata.title} (from ${provider})`);
 
       try {
-        const records = await executeLocalPublish({
+        const records = await withinDeadline(() => executeLocalPublish({
           reviewItemId,
           metadata,
           audioUrl,
@@ -336,7 +353,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
             shareUrl: "",
           },
           podcastFeedConfig: { provider: "Captivate" },
-        });
+        }));
 
         const mailed = mailablePublishedItem({
           records,
@@ -348,12 +365,17 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
           errorCount++;
           const captivateRecord = records.find((record) => record.destination === "podcast");
           const reason = captivateRecord?.errorMessage || "Captivate did not publish";
+          noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), reason);
           logError(`[Auto-Scan] Not published: ${metadata.title} — ${reason}`);
           continue;
         }
 
         publishedCount++;
         publishedItems.push(mailed);
+        updatedReview.push({
+          title: metadata.title || item.title,
+          source: sourceLabel(provider, item),
+        });
         markProcessed(item, dedupeKey);
         await recordAutoPublished({
           metadata,
@@ -370,6 +392,7 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
           .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));
       } catch (err) {
         errorCount++;
+        noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), err.message);
         logError(`[Auto-Scan] Failed: ${metadata.title} — ${err.message}`);
       }
 
@@ -389,6 +412,11 @@ export const runAutoScanCycle = async ({ forceEnabled = false, reportEmail = tru
   }
 
   await persistProgress();
+  await recordAutoRun({
+    updated: updatedReview,
+    notUpdated: notUpdatedReview,
+    stoppedForCutoff,
+  }).catch((err) => logError(`[Auto-Scan] Review summary was not saved: ${err.message}`));
 
   log(
     `[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors${

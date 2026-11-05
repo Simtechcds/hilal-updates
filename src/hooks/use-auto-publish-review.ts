@@ -23,14 +23,39 @@ export type AutoPublishReviewCard = {
   destinations?: AutoPublishDestination[];
 };
 
+export type AutoRunRow = {
+  title: string;
+  source?: string;
+  reason?: string;
+  audioUrl?: string;
+  section?: string;
+  recordedAt?: string;
+};
+
+export type ReplacePublishedInput = {
+  title: string;
+  audioUrl: string;
+  section?: string;
+  recordedAt?: string;
+};
+
+export type AutoRunReview = {
+  at: string;
+  stoppedForCutoff?: boolean;
+  updated: AutoRunRow[];
+  notUpdated: AutoRunRow[];
+};
+
 type ReviewResponse = {
   ok: boolean;
   items?: AutoPublishReviewCard[];
+  run?: AutoRunReview | null;
   error?: string;
 };
 
 export const useAutoPublishReview = () => {
   const [items, setItems] = useState<AutoPublishReviewCard[]>([]);
+  const [run, setRun] = useState<AutoRunReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -42,6 +67,7 @@ export const useAutoPublishReview = () => {
       throw new Error(payload.error || "Could not load auto-published lectures.");
     }
     setItems(payload.items ?? []);
+    setRun(payload.run ?? null);
     setError(null);
   }, []);
 
@@ -101,5 +127,22 @@ export const useAutoPublishReview = () => {
     }
   }, []);
 
-  return { items, loading, error, actingId, approve, republish, reload };
+  const replacePublished = useCallback(async (input: ReplacePublishedInput) => {
+    setActingId(input.title);
+    try {
+      const response = await apiFetch("/api/replace-published", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const payload = await readApiJson<ReviewResponse>(response);
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || "Could not replace this lecture.");
+      }
+    } finally {
+      setActingId(null);
+    }
+  }, []);
+
+  return { items, run, loading, error, actingId, approve, republish, replacePublished, reload };
 };

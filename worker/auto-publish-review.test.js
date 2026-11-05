@@ -9,6 +9,7 @@ import {
   pendingAutoPublishCards,
   readAutoPublishReview,
   recordAutoPublished,
+  recordAutoRun,
   searchAutoPublishCards,
 } from "./auto-publish-review.js";
 
@@ -72,4 +73,25 @@ test("re-publish keeps the card pending with the new destination result", async 
   assert.equal(updated.status, "pending");
   assert.ok(updated.republishedAt);
   assert.equal(updated.destinations[0].errorMessage, "Captivate timed out");
+});
+
+test("the latest run keeps what was updated and what was left", async () => {
+  const filePath = await tempFile();
+  await recordAutoPublished(sample("02 October 2026 - Morning"), filePath);
+  const run = await recordAutoRun(
+    {
+      updated: [{ title: "02 October 2026 - Morning", source: "MEGA · Morning" }],
+      notUpdated: [{ title: "02 October 2026 - After Asr", source: "MEGA · Shubguzari", reason: "Already on Captivate" }],
+    },
+    filePath,
+  );
+
+  assert.equal(run.updated.length, 1);
+  assert.equal(run.notUpdated[0].reason, "Already on Captivate");
+  const stored = await readAutoPublishReview(filePath);
+  assert.equal(stored.items.length, 1);
+  assert.equal(stored.run.notUpdated.length, 1);
+
+  await approveAutoPublishCard(stored.items[0].id, filePath);
+  assert.equal((await readAutoPublishReview(filePath)).run.updated[0].title, "02 October 2026 - Morning");
 });

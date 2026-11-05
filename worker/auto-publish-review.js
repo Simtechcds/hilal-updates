@@ -9,17 +9,33 @@ import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 export const AUTO_PUBLISH_REVIEW_PATH = resolveFromRoot("data", "auto-publish-review.json");
 const REVIEW_LIMIT = 200;
 
+const RUN_ROW_LIMIT = 80;
+
 const readState = async (filePath) => {
   try {
     const data = await readJson(filePath);
-    return { items: Array.isArray(data?.items) ? data.items : [] };
+    return {
+      items: Array.isArray(data?.items) ? data.items : [],
+      run: data?.run && typeof data.run === "object" ? data.run : null,
+    };
   } catch {
-    return { items: [] };
+    return { items: [], run: null };
   }
 };
 
 const writeState = async (filePath, items) => {
-  await writeJson(filePath, { items: items.slice(0, REVIEW_LIMIT) });
+  const current = await readState(filePath);
+  await writeJson(filePath, { items: items.slice(0, REVIEW_LIMIT), run: current.run });
+};
+
+const cleanRunRow = (row) => {
+  const title = String(row?.title || "").trim().slice(0, 180);
+  if (!title) return null;
+  return {
+    title,
+    source: String(row?.source || "").trim().slice(0, 80),
+    reason: String(row?.reason || "").trim().slice(0, 180),
+  };
 };
 
 export const summarizeDestinations = (records) =>
@@ -73,6 +89,22 @@ export const searchAutoPublishCards = (items, query) => {
 };
 
 export const readAutoPublishReview = async (filePath = AUTO_PUBLISH_REVIEW_PATH) => readState(filePath);
+
+/** Latest automatic run: what was published, and what was left with a reason. */
+export const recordAutoRun = async (
+  { updated = [], notUpdated = [], stoppedForCutoff = false } = {},
+  filePath = AUTO_PUBLISH_REVIEW_PATH,
+) => {
+  const state = await readState(filePath);
+  const run = {
+    at: new Date().toISOString(),
+    stoppedForCutoff: Boolean(stoppedForCutoff),
+    updated: updated.map(cleanRunRow).filter(Boolean).slice(0, RUN_ROW_LIMIT),
+    notUpdated: notUpdated.map(cleanRunRow).filter(Boolean).slice(0, RUN_ROW_LIMIT),
+  };
+  await writeJson(filePath, { items: state.items.slice(0, REVIEW_LIMIT), run });
+  return run;
+};
 
 export const recordAutoPublished = async (input, filePath = AUTO_PUBLISH_REVIEW_PATH) => {
   const card = createAutoPublishCard(input);

@@ -7,8 +7,9 @@ import {
   searchAutoPublishCards,
 } from "../auto-publish-review.js";
 
-const hilalPublishInput = (card) => ({
+const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
   reviewItemId: `auto-republish-${Date.now()}`,
+  replaceExisting,
   metadata: {
     title: card.title,
     speaker: card.speaker,
@@ -17,6 +18,7 @@ const hilalPublishInput = (card) => ({
     year: card.year,
     genre: card.genre || "Lecture",
     thumbnail: "",
+    recordedAt: card.recordedAt || "",
   },
   audioUrl: card.audioUrl,
   preparedAudioKey: null,
@@ -37,9 +39,14 @@ export const handleAutoPublishReview = async (req, res) => {
 
   try {
     const query = getRequestUrl(req).searchParams.get("q") || "";
-    const { items } = await readAutoPublishReview();
+    const { items, run } = await readAutoPublishReview();
     const visible = searchAutoPublishCards(items, query);
-    sendJson(res, 200, { ok: true, items: visible, pendingCount: visible.filter((item) => item.status !== "approved").length });
+    sendJson(res, 200, {
+      ok: true,
+      items: visible,
+      run,
+      pendingCount: visible.filter((item) => item.status !== "approved").length,
+    });
   } catch (error) {
     sendError(res, error, 500, "auto-publish review read failed");
   }
@@ -84,7 +91,7 @@ export const handleAutoPublishReviewRepublish = async (req, res) => {
       return true;
     }
 
-    const records = await executeLocalPublish(hilalPublishInput(card));
+    const records = await executeLocalPublish(hilalPublishInput(card, { replaceExisting: true }));
     const item = await noteRepublish(id, records);
     const failed = (Array.isArray(records) ? records : []).filter((record) => record?.status === "failed");
     sendJson(res, 200, {
@@ -94,6 +101,63 @@ export const handleAutoPublishReviewRepublish = async (req, res) => {
     });
   } catch (error) {
     sendError(res, error, 500, "auto-publish review republish failed");
+  }
+  return true;
+};
+
+const metadataForReplacement = async ({ title, section, recordedAt }) => {
+  const { parseAudioTitle } = await import("../../src/lib/audio-utils.ts");
+  const { programmeCategory } = await import("../publish-guard.js");
+  const rawTitle = section && !String(title).includes("•") ? `${section} • ${title}` : title;
+  const parsed = parseAudioTitle(rawTitle);
+  const category = programmeCategory(parsed.category, { title, section, recordedAt });
+  const cleanTitle = String(parsed.cleanTitle || title).replace(/\.mp3$/i, "").trim();
+  const yearMatch = cleanTitle.match(/\b(20\d{2})\b/);
+  return {
+    title: cleanTitle,
+    speaker: String(parsed.speaker || "").trim(),
+    category,
+    album: category,
+    year: parsed.year || (yearMatch ? yearMatch[1] : String(new Date().getFullYear())),
+    genre: "Lecture",
+    thumbnail: "",
+    recordedAt: recordedAt || "",
+  };
+};
+
+export const handleReplacePublished = async (req, res) => {
+  if (req.method !== "POST") return false;
+
+  try {
+    const body = await readRequestBody(req);
+    const title = String(body?.title || "").trim();
+    const audioUrl = String(body?.audioUrl || "").trim();
+    const section = String(body?.section || "").trim();
+    const recordedAt = String(body?.recordedAt || "").trim();
+    if (!title) throw new Error("Choose the published lecture to replace.");
+    if (!audioUrl) throw new Error("Choose the audio that should replace it.");
+
+    const metadata = await metadataForReplacement({ title, section, recordedAt });
+    if (!metadata.category || metadata.category === "Shubguzari") {
+      sendJson(res, 400, {
+        ok: false,
+        error: "This lecture is not in a specific category, such as After Asr, so the old audio was not removed.",
+      });
+      return true;
+    }
+
+    const records = await executeLocalPublish({
+      ...hilalPublishInput({ ...metadata, audioUrl }, { replaceExisting: true }),
+      reviewItemId: `replace-published-${Date.now()}`,
+    });
+    const failed = (Array.isArray(records) ? records : []).filter((record) => record?.status === "failed");
+    if (failed.length > 0) {
+      sendJson(res, 200, { ok: false, error: failed[0]?.errorMessage || "The old audio could not be replaced." });
+      return true;
+    }
+    sendJson(res, 200, { ok: true });
+  } catch (error) {
+    sendError(res, error, 500, "replace published audio failed");
   }
   return true;
 };

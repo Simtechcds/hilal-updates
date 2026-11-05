@@ -46,6 +46,7 @@ import {
   handleAutoPublishReview,
   handleAutoPublishReviewApprove,
   handleAutoPublishReviewRepublish,
+  handleReplacePublished,
 } from "./routes/auto-publish-review-routes.mjs";
 
 const API_ROUTES = [
@@ -79,6 +80,7 @@ const API_ROUTES = [
   { path: "/api/auto-publish-review", handler: handleAutoPublishReview },
   { path: "/api/auto-publish-review/approve", handler: handleAutoPublishReviewApprove },
   { path: "/api/auto-publish-review/republish", handler: handleAutoPublishReviewRepublish },
+  { path: "/api/replace-published", handler: handleReplacePublished },
 ];
 
 export const handleApiRequest = async (req, res, ctx = {}) => {
