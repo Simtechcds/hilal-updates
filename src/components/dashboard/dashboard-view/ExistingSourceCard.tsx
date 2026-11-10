@@ -1,11 +1,11 @@
-import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { SourceCardFrame, sourceStatusBadgeClass } from "./SourceCardFrame";
+import { SourceCardFrame, SourceStatusBadge, sourceBadgeTone, type SourceCardTone } from "./SourceCardFrame";
 
 interface ExistingSourceCardProps {
   icon: React.ElementType;
   iconBg: string;
   iconColor: string;
+  tone: SourceCardTone;
   label: string;
   subtitle: string;
   typeBadge: string;
@@ -22,6 +22,7 @@ export function ExistingSourceCard({
   icon,
   iconBg,
   iconColor,
+  tone,
   label,
   subtitle,
   typeBadge,
@@ -49,16 +50,13 @@ export function ExistingSourceCard({
             newCount={newCount}
             existingCount={existingCount}
             footer={footer}
+            tone={tone}
             onClick={() => onTabChange("sources-existing")}
             badges={
               <>
-                <span className={cn(sourceStatusBadgeClass, "border-green-700/25 bg-green-700/10 text-green-800")}>
-                  Active
-                </span>
-                <span className={cn(sourceStatusBadgeClass, typeBadgeClass)}>{typeBadge}</span>
-                <span className={cn(sourceStatusBadgeClass, "border-green-700/25 bg-green-700/10 text-green-800")}>
-                  Scan ready
-                </span>
+                <SourceStatusBadge tone={sourceBadgeTone.active}>Active</SourceStatusBadge>
+                <SourceStatusBadge tone={typeBadgeClass}>{typeBadge}</SourceStatusBadge>
+                <SourceStatusBadge tone={sourceBadgeTone.active}>Scan ready</SourceStatusBadge>
               </>
             }
           />

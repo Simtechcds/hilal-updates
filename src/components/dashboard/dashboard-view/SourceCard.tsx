@@ -1,10 +1,9 @@
 import { AlertCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SourceScanSummary } from "@/lib/audio-sources/index";
 import { countFilteredItemStates, getSourceDisplayContext } from "@/lib/source-display-filters";
 import type { SourceDisplayFilterPrefs } from "@/lib/source-display-filters";
-import { SourceCardFrame, sourceStatusBadgeClass } from "./SourceCardFrame";
+import { SourceCardFrame, SourceStatusBadge, sourceBadgeTone, type SourceCardTone } from "./SourceCardFrame";
 
 interface SourceCardConfig {
   provider: string;
@@ -12,6 +11,7 @@ interface SourceCardConfig {
   icon: React.ElementType;
   iconBg: string;
   iconColor: string;
+  tone: SourceCardTone;
   tab: string;
   getUrl: (r: SourceScanSummary) => string;
 }
@@ -49,42 +49,26 @@ export function SourceCard({ config, result, filterPrefs, lastScanLabel, onTabCh
             newCount={newCount}
             existingCount={existingCount}
             footer={footer}
+            tone={config.tone}
+            alert={isError}
             onClick={() => onTabChange(config.tab)}
             badges={
               <>
-                <span className={cn(sourceStatusBadgeClass, "border-green-700/25 bg-green-700/10 text-green-800")}>
-                  Active
-                </span>
-                {isLive && (
-                  <span className={cn(sourceStatusBadgeClass, "border-blue-700/25 bg-blue-700/10 text-blue-800")}>
-                    Live
-                  </span>
-                )}
-                {isSnapshot && (
-                  <span className={cn(sourceStatusBadgeClass, "border-violet-500/25 bg-violet-500/10 text-violet-700")}>
-                    Snapshot
-                  </span>
-                )}
-                {isReady && (
-                  <span className={cn(sourceStatusBadgeClass, "border-green-700/25 bg-green-700/10 text-green-800")}>
-                    Scan ready
-                  </span>
-                )}
+                <SourceStatusBadge tone={sourceBadgeTone.active}>Active</SourceStatusBadge>
+                {isLive && <SourceStatusBadge tone={sourceBadgeTone.live}>Live</SourceStatusBadge>}
+                {isSnapshot && <SourceStatusBadge tone={sourceBadgeTone.snapshot}>Snapshot</SourceStatusBadge>}
+                {isReady && <SourceStatusBadge tone={sourceBadgeTone.active}>Scan ready</SourceStatusBadge>}
                 {isError && (
-                  <span className={cn(sourceStatusBadgeClass, "border-red-600/25 bg-red-600/10 text-red-700")}>
+                  <SourceStatusBadge tone={sourceBadgeTone.error}>
                     <AlertCircle className="h-2.5 w-2.5" />
                     Scan error
-                  </span>
+                  </SourceStatusBadge>
                 )}
                 {!isReady && !isError && !result && (
-                  <span className={cn(sourceStatusBadgeClass, "border-slate-300/70 bg-slate-100/80 text-slate-500")}>
-                    Not scanned
-                  </span>
+                  <SourceStatusBadge tone={sourceBadgeTone.idle}>Not scanned</SourceStatusBadge>
                 )}
                 {result?.status === "empty" && (
-                  <span className={cn(sourceStatusBadgeClass, "border-amber-600/25 bg-amber-600/10 text-amber-800")}>
-                    No new audio
-                  </span>
+                  <SourceStatusBadge tone={sourceBadgeTone.empty}>No new audio</SourceStatusBadge>
                 )}
               </>
             }

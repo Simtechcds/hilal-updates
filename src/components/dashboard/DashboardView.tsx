@@ -36,6 +36,8 @@ interface DashboardViewProps {
 
 // ─── Source card config ───────────────────────────────────────────────────────
 
+const scanHost = (result: SourceScanSummary) => result.scanUrl.replace(/^https?:\/\//, "");
+
 const SOURCE_CONFIGS = [
   {
     provider: "masjid-site",
@@ -43,8 +45,9 @@ const SOURCE_CONFIGS = [
     icon: Globe,
     iconBg: "bg-green-700/15",
     iconColor: "text-green-800",
+    tone: "green",
     tab: "import",
-    getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
+    getUrl: scanHost,
   },
   {
     provider: "mega-drive",
@@ -52,8 +55,9 @@ const SOURCE_CONFIGS = [
     icon: Cloud,
     iconBg: "bg-blue-700/15",
     iconColor: "text-blue-800",
+    tone: "blue",
     tab: "import",
-    getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
+    getUrl: scanHost,
   },
   {
     provider: "mixlr",
@@ -61,8 +65,9 @@ const SOURCE_CONFIGS = [
     icon: Radio,
     iconBg: "bg-orange-600/15",
     iconColor: "text-orange-700",
+    tone: "orange",
     tab: "import",
-    getUrl: (r: SourceScanSummary) => r.scanUrl.replace(/^https?:\/\//, ""),
+    getUrl: scanHost,
   },
   {
     provider: "livemasjid",
@@ -70,6 +75,7 @@ const SOURCE_CONFIGS = [
     icon: Wifi,
     iconBg: "bg-violet-600/15",
     iconColor: "text-violet-700",
+    tone: "violet",
     tab: "import",
     getUrl: () => "Timestamp → CDN mp3",
   },
@@ -137,6 +143,7 @@ export const DashboardView = ({
               icon={Globe}
               iconBg="bg-teal-600/15"
               iconColor="text-teal-700"
+              tone="teal"
               label="Sheets (CSV)"
               subtitle="Published Google Sheet"
               typeBadge="CSV"
@@ -154,6 +161,7 @@ export const DashboardView = ({
               icon={Radio}
               iconBg="bg-violet-600/15"
               iconColor="text-violet-700"
+              tone="violet"
               label="Podcast (RSS)"
               subtitle={`${enabledRssFeedCount} enabled feed${enabledRssFeedCount === 1 ? "" : "s"}`}
               typeBadge="RSS"
