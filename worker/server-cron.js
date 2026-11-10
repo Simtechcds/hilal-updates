@@ -24,6 +24,7 @@ import { loadPublishedCatalogue, publishedCatalogueStatus } from "./published-ca
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 import { recordAutoPublished, recordAutoRun } from "./auto-publish-review.js";
+import { containersForCounts, itemInContainer, publishGroupOf } from "./publish-plan.js";
 import { withDeadline } from "./run-deadline.js";
 
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
@@ -142,11 +143,24 @@ const deduplicateItems = (allItems) => {
 };
 
 /** publish: false scans and collects found items without uploading anything. */
+const readStateFile = async (file) => {
+  try {
+    return await readJson(file);
+  } catch {
+    return { processedTitles: [], processedUrls: [], lastScanAt: null };
+  }
+};
+
 export const runAutoScanCycle = async ({
   forceEnabled = false,
   reportEmail = true,
   publish = true,
   deadlineAt,
+  assessOnly = false,
+  publishContainer = "all",
+  reviewPath,
+  statePath,
+  appendRun = false,
 } = {}) => {
   const enabled = forceEnabled || process.env.AUTO_SCAN_ENABLED === "1";
   if (!enabled) return;
@@ -166,10 +180,12 @@ export const runAutoScanCycle = async ({
     Number.isFinite(deadlineAt) ? withDeadline(work, cutoffAt - Date.now()) : work();
   log(`[Auto-Scan] Starting scan cycle at ${new Date().toISOString()}`);
 
-  const state = await readScanState();
-  const processedTitles = new Set(state.processedTitles || []);
+  const stateFile = statePath || SCAN_STATE_PATH;
+  const mainState = await readStateFile(SCAN_STATE_PATH);
+  const ownState = stateFile === SCAN_STATE_PATH ? mainState : await readStateFile(stateFile);
+  const processedTitles = new Set([...(mainState.processedTitles || []), ...(ownState.processedTitles || [])]);
   // Also keep legacy processedUrls for backwards compatibility
-  const processedUrls = new Set(state.processedUrls || []);
+  const processedUrls = new Set([...(mainState.processedUrls || []), ...(ownState.processedUrls || [])]);
   const newProcessedTitles = [];
   const newProcessedUrls = [];
   const isProcessed = (item, dedupeKey) =>
@@ -187,6 +203,8 @@ export const runAutoScanCycle = async ({
   const updatedReview = [];
   const notUpdatedReview = [];
   let stoppedForCutoff = false;
+  let waitingCount = 0;
+  const groupCounts = { morning: 0, shubguzari: 0, jumuah: 0, other: 0 };
   const noteNotUpdated = (title, source, reason) => {
     notUpdatedReview.push({ title: title || "Untitled", source, reason });
   };
@@ -194,7 +212,7 @@ export const runAutoScanCycle = async ({
   const persistProgress = async () => {
     const allTitles = [...new Set([...processedTitles, ...newProcessedTitles])].slice(-PROCESSED_LIMIT);
     const allUrls = [...new Set([...processedUrls, ...newProcessedUrls])].slice(-PROCESSED_LIMIT);
-    await writeScanState({
+    await writeJson(stateFile, {
       processedTitles: allTitles,
       processedUrls: allUrls,
       lastScanAt: new Date().toISOString(),
@@ -288,10 +306,29 @@ export const runAutoScanCycle = async ({
     });
     log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
 
-    for (const { item, provider } of publish ? uniqueItems : []) {
-      if (cutoffReached()) {
+    const queue = publish || assessOnly ? uniqueItems : [];
+    const noteWaiting = (fromIndex) => {
+      for (const rest of queue.slice(fromIndex)) {
+        if (!PUBLISH_PROVIDERS.has(rest.provider) || !rest.item?.audioUrl) continue;
+        const restMeta = buildMetadataFromItem(rest.item, parseAudioTitle);
+        if (!itemInContainer(publishGroupOf(rest.item, restMeta), publishContainer)) continue;
+        const key = normalizeDedupeKey(rest.item.title);
+        if (isProcessed(rest.item, key)) continue;
+        waitingCount += 1;
+        noteNotUpdated(
+          restMeta.title || rest.item.title,
+          sourceLabel(rest.provider, rest.item),
+          "Still waiting. The next container will publish it.",
+        );
+      }
+    };
+
+    for (let index = 0; index < queue.length; index += 1) {
+      const { item, provider } = queue[index];
+      if (!assessOnly && cutoffReached()) {
         stoppedForCutoff = true;
         log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");
+        noteWaiting(index);
         break;
       }
 
@@ -300,14 +337,23 @@ export const runAutoScanCycle = async ({
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
 
-      // Check if already processed (by normalized title OR URL)
+      const metadata = buildMetadataFromItem(item, parseAudioTitle);
+      const group = publishGroupOf(item, metadata);
+      if (!itemInContainer(group, publishContainer)) continue;
+
       const dedupeKey = normalizeDedupeKey(item.title);
+      if (assessOnly) {
+        if (isProcessed(item, dedupeKey)) continue;
+        const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
+        if (step === "publish" && isMetadataComplete(metadata)) groupCounts[group] += 1;
+        continue;
+      }
+
+      // Check if already processed (by normalized title OR URL)
       if (isProcessed(item, dedupeKey)) {
         skippedCount++;
         continue;
       }
-
-      const metadata = buildMetadataFromItem(item, parseAudioTitle);
       const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
       if (step === "skip-already") {
         log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
@@ -385,7 +431,7 @@ export const runAutoScanCycle = async ({
           records,
           publishDropbox,
           publishCaptivate,
-        }).catch((err) => logError(`[Auto-Scan] Review card was not saved: ${err.message}`));
+        }, reviewPath).catch((err) => logError(`[Auto-Scan] Review card was not saved: ${err.message}`));
         log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
 
         logPublishRecordsToSheet(records, { metadata, audioUrl, source: "iHilal" })
@@ -401,6 +447,7 @@ export const runAutoScanCycle = async ({
       if (cutoffReached()) {
         stoppedForCutoff = true;
         log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");
+        noteWaiting(index + 1);
         break;
       }
 
@@ -411,17 +458,23 @@ export const runAutoScanCycle = async ({
     logError(`[Auto-Scan] Scan cycle failed:`, err.message);
   }
 
-  await persistProgress();
-  await recordAutoRun({
-    updated: updatedReview,
-    notUpdated: notUpdatedReview,
-    stoppedForCutoff,
-  }).catch((err) => logError(`[Auto-Scan] Review summary was not saved: ${err.message}`));
+  const containers = assessOnly ? containersForCounts(groupCounts) : [];
+  if (!assessOnly) {
+    await persistProgress();
+    await recordAutoRun({
+      updated: updatedReview,
+      notUpdated: notUpdatedReview,
+      stoppedForCutoff,
+      append: appendRun,
+    }, reviewPath).catch((err) => logError(`[Auto-Scan] Review summary was not saved: ${err.message}`));
+  }
 
   log(
-    `[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors${
-      stoppedForCutoff ? " (cutoff)" : ""
-    }`,
+    assessOnly
+      ? `[Auto-Scan] Plan: ${containers.join(", ") || "nothing to publish"} (${JSON.stringify(groupCounts)})`
+      : `[Auto-Scan] Cycle complete: ${publishedCount} published, ${skippedCount} skipped, ${errorCount} errors${
+          stoppedForCutoff ? " (cutoff)" : ""
+        }${waitingCount ? `, ${waitingCount} still waiting` : ""}`,
   );
 
   if (reportEmail) {
@@ -429,7 +482,14 @@ export const runAutoScanCycle = async ({
     await reportPublished(publishedItems).catch((error) => logError(`[Email] Publish note failed: ${error.message}`));
   }
 
-  return { found: foundItems, published: publishedItems };
+  return {
+    found: foundItems,
+    published: publishedItems,
+    stoppedForCutoff,
+    waiting: waitingCount,
+    containers,
+    counts: groupCounts,
+  };
 };
 
 export const startServerCron = () => {

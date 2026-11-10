@@ -17,15 +17,20 @@ const readState = async (filePath) => {
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       run: data?.run && typeof data.run === "object" ? data.run : null,
+      report: data?.report && typeof data.report === "object" ? data.report : null,
     };
   } catch {
-    return { items: [], run: null };
+    return { items: [], run: null, report: null };
   }
 };
 
 const writeState = async (filePath, items) => {
   const current = await readState(filePath);
-  await writeJson(filePath, { items: items.slice(0, REVIEW_LIMIT), run: current.run });
+  await writeJson(filePath, {
+    items: items.slice(0, REVIEW_LIMIT),
+    run: current.run,
+    report: current.report,
+  });
 };
 
 const cleanRunRow = (row) => {
@@ -92,18 +97,91 @@ export const readAutoPublishReview = async (filePath = AUTO_PUBLISH_REVIEW_PATH)
 
 /** Latest automatic run: what was published, and what was left with a reason. */
 export const recordAutoRun = async (
-  { updated = [], notUpdated = [], stoppedForCutoff = false } = {},
+  { updated = [], notUpdated = [], stoppedForCutoff = false, append = false } = {},
   filePath = AUTO_PUBLISH_REVIEW_PATH,
 ) => {
   const state = await readState(filePath);
+  const incomingUpdated = updated.map(cleanRunRow).filter(Boolean);
+  const kept = append && state.run ? [...(state.run.updated || [])] : [];
+  const seen = new Set(kept.map((row) => row.title));
+  for (const row of incomingUpdated) {
+    if (seen.has(row.title)) continue;
+    seen.add(row.title);
+    kept.push(row);
+  }
   const run = {
     at: new Date().toISOString(),
     stoppedForCutoff: Boolean(stoppedForCutoff),
-    updated: updated.map(cleanRunRow).filter(Boolean).slice(0, RUN_ROW_LIMIT),
+    updated: kept.slice(-RUN_ROW_LIMIT),
     notUpdated: notUpdated.map(cleanRunRow).filter(Boolean).slice(0, RUN_ROW_LIMIT),
   };
-  await writeJson(filePath, { items: state.items.slice(0, REVIEW_LIMIT), run });
+  await writeJson(filePath, {
+    items: state.items.slice(0, REVIEW_LIMIT),
+    run,
+    report: state.report,
+  });
   return run;
+};
+
+/**
+ * Modal containers publish in parallel and each sends its own result.
+ * This folds them into one file. The email goes out once, when every container has finished.
+ */
+export const mergePublishedReport = async (
+  { planId, groups, group, done = false, items = [], updated = [], notUpdated = [], pass = 1 } = {},
+  filePath = AUTO_PUBLISH_REVIEW_PATH,
+) => {
+  const state = await readState(filePath);
+  const samePlan = Boolean(planId) && state.report?.planId === planId;
+  const report = samePlan
+    ? { ...state.report, done: { ...(state.report.done || {}) } }
+    : { planId: planId || "", groups: [], done: {}, emailed: false };
+  if (Array.isArray(groups) && groups.length) report.groups = groups.map((name) => String(name));
+  if (group) report.done[group] = { done: Boolean(done), pass: Number(pass) || 1 };
+
+  const byId = new Map((state.items || []).map((item) => [item.id, item]));
+  for (const item of items) {
+    if (item?.id) byId.set(item.id, item);
+  }
+
+  const updatedRows = samePlan ? [...(state.run?.updated || [])] : [];
+  const seen = new Set(updatedRows.map((row) => row.title));
+  const incomingUpdated = updated.map(cleanRunRow).filter(Boolean);
+  for (const row of incomingUpdated) {
+    if (seen.has(row.title)) continue;
+    seen.add(row.title);
+    updatedRows.push(row);
+  }
+
+  const incomingLeft = notUpdated.map(cleanRunRow).filter(Boolean);
+  const left = [];
+  const leftSeen = new Set();
+  const previousLeft = samePlan ? state.run?.notUpdated || [] : [];
+  for (const row of [...previousLeft, ...incomingLeft]) {
+    if (!row?.title || seen.has(row.title) || leftSeen.has(row.title)) continue;
+    leftSeen.add(row.title);
+    left.push(row);
+  }
+
+  const run = {
+    at: new Date().toISOString(),
+    stoppedForCutoff: left.some((row) => /still waiting/i.test(row.reason || "")),
+    updated: updatedRows.slice(-RUN_ROW_LIMIT),
+    notUpdated: left.slice(0, RUN_ROW_LIMIT),
+    pass: Number(pass) || 1,
+  };
+
+  const planned = report.groups || [];
+  const allDone = planned.length > 0 && planned.every((name) => report.done[name]?.done);
+  const mailed = allDone && !report.emailed;
+  if (mailed) report.emailed = true;
+
+  const storedItems = [...byId.values()].slice(0, REVIEW_LIMIT);
+  await writeJson(filePath, { items: storedItems, run, report });
+  return {
+    mailed,
+    published: run.updated.map((row) => ({ title: row.title, key: row.title })),
+  };
 };
 
 export const recordAutoPublished = async (input, filePath = AUTO_PUBLISH_REVIEW_PATH) => {
@@ -125,7 +203,7 @@ export const approveAutoPublishCard = async (id, filePath = AUTO_PUBLISH_REVIEW_
   return item;
 };
 
-export const noteRepublish = async (id, records, filePath = AUTO_PUBLISH_REVIEW_PATH) => {
+export const noteRepublish = async (id, records, filePath = AUTO_PUBLISH_REVIEW_PATH, edits = {}) => {
   const state = await readState(filePath);
   const item = state.items.find((entry) => entry.id === id);
   if (!item) return null;
@@ -133,6 +211,14 @@ export const noteRepublish = async (id, records, filePath = AUTO_PUBLISH_REVIEW_
   item.status = "pending";
   item.publishedAt = now;
   item.republishedAt = now;
+  if (edits.title) item.title = String(edits.title).trim();
+  if (edits.speaker) item.speaker = String(edits.speaker).trim();
+  if (edits.category) {
+    item.category = String(edits.category).trim();
+    item.album = item.category;
+  }
+  if (edits.year) item.year = String(edits.year).trim();
+  if (edits.audioUrl) item.audioUrl = String(edits.audioUrl).trim();
   item.destinations = summarizeDestinations(records);
   await writeState(filePath, state.items);
   return item;

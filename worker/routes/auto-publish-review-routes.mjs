@@ -2,10 +2,12 @@ import { readRequestBody, sendError, sendJson, getRequestUrl } from "../api-util
 import { executeLocalPublish } from "../local-publish-service.js";
 import {
   approveAutoPublishCard,
+  mergePublishedReport,
   noteRepublish,
   readAutoPublishReview,
   searchAutoPublishCards,
 } from "../auto-publish-review.js";
+import { reportPublished } from "../email-report.js";
 
 const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
   reviewItemId: `auto-republish-${Date.now()}`,
@@ -19,6 +21,7 @@ const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
     genre: card.genre || "Lecture",
     thumbnail: "",
     recordedAt: card.recordedAt || "",
+    replaceMatchTitle: card.replaceMatchTitle || "",
   },
   audioUrl: card.audioUrl,
   preparedAudioKey: null,
@@ -35,6 +38,31 @@ const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
 });
 
 export const handleAutoPublishReview = async (req, res) => {
+  if (req.method === "POST") {
+    try {
+      const body = await readRequestBody(req);
+      const result = await mergePublishedReport({
+        planId: String(body?.planId || "").trim(),
+        groups: Array.isArray(body?.groups) ? body.groups : [],
+        group: String(body?.group || "").trim(),
+        done: Boolean(body?.done),
+        items: Array.isArray(body?.items) ? body.items : [],
+        updated: Array.isArray(body?.updated) ? body.updated : [],
+        notUpdated: Array.isArray(body?.notUpdated) ? body.notUpdated : [],
+        pass: Number(body?.pass) || 1,
+      });
+      if (result.mailed) {
+        await reportPublished(result.published).catch((error) => {
+          console.error(`[Email] Publish note failed: ${error.message}`);
+        });
+      }
+      sendJson(res, 200, { ok: true, mailed: result.mailed });
+    } catch (error) {
+      sendError(res, error, 500, "auto-publish report failed");
+    }
+    return true;
+  }
+
   if (req.method !== "GET") return false;
 
   try {
@@ -91,8 +119,30 @@ export const handleAutoPublishReviewRepublish = async (req, res) => {
       return true;
     }
 
-    const records = await executeLocalPublish(hilalPublishInput(card, { replaceExisting: true }));
-    const item = await noteRepublish(id, records);
+    const edits = {
+      title: String(body?.title || "").trim(),
+      speaker: String(body?.speaker || "").trim(),
+      category: String(body?.category || "").trim(),
+      year: String(body?.year || "").trim(),
+      audioUrl: String(body?.audioUrl || "").trim(),
+    };
+    const records = await executeLocalPublish(hilalPublishInput({
+      ...card,
+      title: edits.title || card.title,
+      speaker: edits.speaker || card.speaker,
+      category: edits.category || card.category,
+      album: edits.category || card.album || card.category,
+      year: edits.year || card.year,
+      audioUrl: edits.audioUrl || card.audioUrl,
+      replaceMatchTitle: card.title,
+    }, { replaceExisting: true }));
+    const item = await noteRepublish(id, records, undefined, {
+      title: edits.title,
+      speaker: edits.speaker,
+      category: edits.category,
+      year: edits.year,
+      audioUrl: edits.audioUrl,
+    });
     const failed = (Array.isArray(records) ? records : []).filter((record) => record?.status === "failed");
     sendJson(res, 200, {
       ok: failed.length === 0,

@@ -13,7 +13,7 @@ export const PAGE_TITLES: Record<Exclude<TabId, "all">, string> = {
   review: "Approve",
   published: "Published",
   automation: "Automation",
-  "auto-review": "Auto review",
+  "auto-review": "Auto publish",
   logs: "Logs",
   notifications: "Notifications",
   help: "Help",

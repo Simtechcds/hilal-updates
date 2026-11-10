@@ -70,6 +70,22 @@ async function ensureDropboxFolder({ accessToken, targetFolder }) {
   }
 }
 
+export async function deleteDropboxFile({ accessToken, targetFolder, fileName }) {
+  const normalizedFolder = normalizeDropboxFolderPath(targetFolder);
+  const dropboxPath = `${normalizedFolder}/${String(fileName).trim()}`.replace(/\/+/g, "/");
+  const response = await fetchWithTimeout("https://api.dropboxapi.com/2/files/delete_v2", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ path: dropboxPath }),
+  });
+  if (!response.ok) {
+    console.warn(`[Dropbox] Old file was left in place (${response.status}).`);
+  }
+}
+
 /**
  * Upload a file to Dropbox
  */

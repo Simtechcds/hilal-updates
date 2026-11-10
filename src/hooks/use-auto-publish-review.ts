@@ -106,13 +106,16 @@ export const useAutoPublishReview = () => {
     }
   }, []);
 
-  const republish = useCallback(async (id: string) => {
+  const republish = useCallback(async (
+    id: string,
+    edits?: { title?: string; speaker?: string; category?: string },
+  ) => {
     setActingId(id);
     try {
       const response = await apiFetch("/api/auto-publish-review/republish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, ...edits }),
       });
       const payload = await readApiJson<ReviewResponse & { item?: AutoPublishReviewCard }>(response);
       if (!response.ok || !payload.item) {

@@ -18,7 +18,7 @@ type AutoPublishReviewProps = {
   error: string | null;
   actingId: string | null;
   onApprove: (id: string) => Promise<void>;
-  onRepublish: (id: string) => Promise<void>;
+  onRepublish: (id: string, edits?: { title?: string; speaker?: string; category?: string }) => Promise<void>;
   onReplace: (input: ReplacePublishedInput) => Promise<void>;
 };
 
@@ -152,6 +152,8 @@ export const AutoPublishReview = ({
 }: AutoPublishReviewProps) => {
   const [replacingTitle, setReplacingTitle] = useState<string | null>(null);
   const [replacementQuery, setReplacementQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ title: "", speaker: "", category: "" });
   const scanned = useMemo(() => publishedReviewSplit(scanResults), [scanResults]);
   const hasScan = scanned.updated.length > 0 || scanned.notUpdated.length > 0;
   const updated = hasScan ? scanned.updated : (run?.updated ?? []);
@@ -167,12 +169,13 @@ export const AutoPublishReview = ({
     }
   };
 
-  const republish = async (item: AutoPublishReviewCard) => {
+  const republish = async (item: AutoPublishReviewCard, edits?: { title?: string; speaker?: string; category?: string }) => {
     try {
-      await onRepublish(item.id);
+      await onRepublish(item.id, edits);
       toast.success("Audio replaced", {
-        description: `${item.title}: the old audio was removed and this file was published in its place.`,
+        description: `${edits?.title || item.title}: the old audio was removed and this version was published in its place.`,
       });
+      setEditingId(null);
     } catch (err) {
       toast.error("Replace did not finish", {
         description: err instanceof Error ? err.message : "The lecture is still in this list.",
@@ -210,11 +213,10 @@ export const AutoPublishReview = ({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Auto-published lectures</h2>
+        <h2 className="text-lg font-semibold text-foreground">Auto publish</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Published lectures from the latest MEGA and Masjid Site scan are listed below.
-          Replace removes the old audio in that category and publishes the file you choose.
-          Approve only confirms an automatic upload was correct. It does not hold the upload.
+          Lectures the automatic run published are saved here. Change the title, speaker, or category if something is wrong, then re-publish.
+          Re-publish removes the old audio and publishes this version in its place.
         </p>
       </div>
 
@@ -276,7 +278,7 @@ export const AutoPublishReview = ({
           <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-700" />
           <p className="mt-2 text-sm font-medium text-foreground">Nothing waiting</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Published lectures are in the list above. A new automatic upload appears here for a listen.
+            A lecture appears here after the next automatic publish. The scan lists above are from MEGA and the Masjid Site.
           </p>
         </div>
       )}
@@ -337,6 +339,29 @@ export const AutoPublishReview = ({
                 <audio controls preload="none" src={audioSrc} className="mt-3 h-9 w-full" />
               )}
 
+              {editingId === item.id && (
+                <div className="mt-3 grid gap-2">
+                  <input
+                    value={draft.title}
+                    onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+                    aria-label="Title"
+                    className="h-8 w-full rounded-lg border border-border/60 bg-white px-2 text-sm outline-none"
+                  />
+                  <input
+                    value={draft.speaker}
+                    onChange={(event) => setDraft((current) => ({ ...current, speaker: event.target.value }))}
+                    aria-label="Speaker"
+                    className="h-8 w-full rounded-lg border border-border/60 bg-white px-2 text-sm outline-none"
+                  />
+                  <input
+                    value={draft.category}
+                    onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
+                    aria-label="Category"
+                    className="h-8 w-full rounded-lg border border-border/60 bg-white px-2 text-sm outline-none"
+                  />
+                </div>
+              )}
+
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -352,12 +377,29 @@ export const AutoPublishReview = ({
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="rounded-lg"
+                  disabled={busy}
+                  onClick={() => {
+                    if (editingId === item.id) {
+                      setEditingId(null);
+                      return;
+                    }
+                    setEditingId(item.id);
+                    setDraft({ title: item.title, speaker: item.speaker, category: item.category });
+                  }}
+                >
+                  {editingId === item.id ? "Cancel changes" : "Change"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
                   className="rounded-lg border-amber-600/30 bg-amber-600/10 text-amber-900 hover:bg-amber-600/15"
                   disabled={busy || !item.audioUrl}
-                  onClick={() => void republish(item)}
+                  onClick={() => void republish(item, editingId === item.id ? draft : undefined)}
                 >
                   <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", busy && "animate-spin")} />
-                  Replace audio
+                  {editingId === item.id ? "Re-publish changes" : "Replace audio"}
                 </Button>
               </div>
             </article>

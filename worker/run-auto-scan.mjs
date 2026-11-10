@@ -27,6 +27,10 @@ const MODAL_LIMIT_MS = 10 * 60 * 1000;
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
+const PLAN_PATH = resolveFromRoot("data", "publish-plan.json");
+const GROUP_NAMES = ["all", "main", "morning", "shubguzari", "jumuah"];
+const groupStatePath = (group) => resolveFromRoot("data", `auto-scan-state-${group}.json`);
+const groupReviewPath = (group) => resolveFromRoot("data", `auto-publish-review-${group}.json`);
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
 const LOCK_STALE_MS = 9 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
@@ -318,6 +322,44 @@ const syncMegaManifest = async (deadlineAt) => {
   log(`[MEGA] Railway copy updated (${manifest.items.length} files).`);
 };
 
+const mergeGroupProgress = async () => {
+  let main = { processedTitles: [], processedUrls: [], lastScanAt: null };
+  try {
+    main = await readJson(STATE_PATH);
+  } catch {
+    // The first night has no saved progress.
+  }
+  const titles = new Set(main.processedTitles || []);
+  const urls = new Set(main.processedUrls || []);
+  for (const name of GROUP_NAMES) {
+    try {
+      const extra = await readJson(groupStatePath(name));
+      for (const title of extra.processedTitles || []) titles.add(title);
+      for (const url of extra.processedUrls || []) urls.add(url);
+    } catch {
+      // That container has not published yet.
+    }
+  }
+  await writeJson(STATE_PATH, {
+    ...main,
+    processedTitles: [...titles].slice(-5000),
+    processedUrls: [...urls].slice(-5000),
+  });
+};
+
+const postPublishReport = async (body) => {
+  const base = apiBase();
+  if (!base) return;
+  const response = await requestJsonWithRetry(`${base}/api/auto-publish-review`, {
+    method: "POST",
+    headers: apiHeaders(true),
+    body: JSON.stringify(body),
+  });
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Railway did not store the publish report (${response.status})`);
+  }
+};
+
 const main = async () => {
   const deadlineAt = Date.now() + MODAL_LIMIT_MS - EMAIL_RESERVE_MS;
   await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
@@ -369,29 +411,113 @@ const main = async () => {
     return;
   }
 
-  const locked = await acquireLock();
-  if (!locked) {
-    log("[Auto-Scan] Another run is still in progress. Skipping.");
-    return;
+  const assess = process.env.HILAL_MODE === "assess";
+  const publishGroup = String(process.env.HILAL_PUBLISH_GROUP || "").trim();
+  const pass = Number(process.env.HILAL_PASS) || 1;
+  const grouped = Boolean(publishGroup);
+
+  if (!grouped) {
+    const locked = await acquireLock();
+    if (!locked) {
+      log("[Auto-Scan] Another run is still in progress. Skipping.");
+      return;
+    }
   }
 
   try {
+    if (assess) {
+      await mergeGroupProgress();
+      log(
+        publish
+          ? `[Auto-Scan] Scheduled run (${hours} SAST). Counting what still needs publishing.`
+          : `[Auto-Scan] Scheduled run (${hours} SAST). Auto-Process is off, so this scans and mails only.`,
+      );
+      const cycle = publish
+        ? await runAutoScanCycle({
+            forceEnabled: true,
+            reportEmail: false,
+            publish: true,
+            assessOnly: true,
+            deadlineAt,
+          })
+        : await runAutoScanCycle({
+            forceEnabled: true,
+            reportEmail: false,
+            publish: false,
+            deadlineAt,
+          });
+      if (publish) {
+        const containers = cycle?.containers || [];
+        await writeJson(PLAN_PATH, {
+          planId: String(process.env.HILAL_PLAN_ID || "").trim(),
+          containers,
+          counts: cycle?.counts || {},
+          at: new Date().toISOString(),
+        });
+        if (process.env.HILAL_PLAN_ID) {
+          await postPublishReport({
+            planId: String(process.env.HILAL_PLAN_ID).trim(),
+            groups: containers,
+          }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+        }
+        log(
+          `[Auto-Scan] ${containers.length} upload container${containers.length === 1 ? "" : "s"} needed${
+            containers.length ? `: ${containers.join(", ")}` : ""
+          }.`,
+        );
+      }
+      await forwardEmailReport("found", cycle?.found);
+      if (!runNow) await rememberLastRun(new Date().toISOString());
+      return;
+    }
+
     log(
       publish
-        ? `[Auto-Scan] Scheduled run (${hours} SAST). Starting publish cycle.`
+        ? `[Auto-Scan] Upload container${publishGroup ? ` (${publishGroup})` : ""} pass ${pass}.`
         : `[Auto-Scan] Scheduled run (${hours} SAST). Auto-Process is off, so this scans and mails only.`,
     );
-    const cycle = await runAutoScanCycle({ forceEnabled: true, reportEmail: false, publish, deadlineAt });
-    await forwardEmailReport("found", cycle?.found);
-    await forwardEmailReport("published", cycle?.published);
-    if (runNow) {
+    const cycle = await runAutoScanCycle({
+      forceEnabled: true,
+      reportEmail: false,
+      publish,
+      deadlineAt,
+      publishContainer: publishGroup || "all",
+      reviewPath: grouped ? groupReviewPath(publishGroup) : undefined,
+      statePath: grouped ? groupStatePath(publishGroup) : undefined,
+      appendRun: pass > 1,
+    });
+    if (grouped) {
+      let plan = {};
+      try {
+        plan = await readJson(PLAN_PATH);
+      } catch {
+        plan = {};
+      }
+      const waiting = Number(cycle?.waiting) || 0;
+      const finished = waiting === 0 || pass >= 3;
+      await postPublishReport({
+        planId: plan.planId,
+        groups: plan.containers,
+        group: publishGroup,
+        done: finished,
+        pass,
+      }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+      if (!finished) {
+        log(`[Auto-Scan] ${waiting} file${waiting === 1 ? "" : "s"} still waiting. Starting another container.`);
+        process.exitCode = 75;
+      }
+    } else {
+      await forwardEmailReport("found", cycle?.found);
+      await forwardEmailReport("published", cycle?.published);
+    }
+    if (runNow && !grouped) {
       const state = await readJson(STATE_PATH);
       await writeJson(STATE_PATH, { ...state, lastScanAt: previousScanAt });
-    } else {
+    } else if (!runNow) {
       await rememberLastRun(new Date().toISOString());
     }
   } finally {
-    await releaseLock();
+    if (!grouped) await releaseLock();
   }
 };
 

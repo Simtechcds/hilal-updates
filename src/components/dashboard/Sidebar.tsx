@@ -254,7 +254,7 @@ function SidebarContent({
         {collapsed && <div className="my-1.5 border-t border-border/20" />}
         <NavItem id="automation" label="Rules & triggers" icon={Zap}
           isActive={isTabActive(activeTab, "automation")} onClick={() => go("automation")} collapsed={collapsed} />
-        <NavItem id="auto-review" label="Auto review" icon={ClipboardCheck}
+        <NavItem id="auto-review" label="Auto publish" icon={ClipboardCheck}
           isActive={activeTab === "auto-review"} onClick={() => go("auto-review")}
           badge={autoReviewCount > 0 ? autoReviewCount : null} badgeVariant="amber" collapsed={collapsed} />
 

@@ -8,6 +8,7 @@ import {
   noteRepublish,
   pendingAutoPublishCards,
   readAutoPublishReview,
+  mergePublishedReport,
   recordAutoPublished,
   recordAutoRun,
   searchAutoPublishCards,
@@ -94,4 +95,59 @@ test("the latest run keeps what was updated and what was left", async () => {
 
   await approveAutoPublishCard(stored.items[0].id, filePath);
   assert.equal((await readAutoPublishReview(filePath)).run.updated[0].title, "02 October 2026 - Morning");
+});
+
+test("a follow-up container adds what it published and the email waits until every container is done", async () => {
+  const filePath = await tempFile();
+  await recordAutoRun(
+    { updated: [{ title: "09 November 2026 - Morning", source: "Masjid Site" }], notUpdated: [], stoppedForCutoff: true },
+    filePath,
+  );
+  const appended = await recordAutoRun(
+    {
+      updated: [{ title: "06 November 2026 - After Asr", source: "MEGA" }],
+      notUpdated: [],
+      stoppedForCutoff: false,
+      append: true,
+    },
+    filePath,
+  );
+  assert.deepEqual(appended.updated.map((row) => row.title), [
+    "09 November 2026 - Morning",
+    "06 November 2026 - After Asr",
+  ]);
+
+  const planId = "plan-1";
+  const first = await mergePublishedReport(
+    {
+      planId,
+      groups: ["main", "shubguzari"],
+      group: "main",
+      done: true,
+      items: [{ id: "card-1", title: "09 November 2026 - Morning", status: "pending" }],
+      updated: [{ title: "09 November 2026 - Morning", source: "Masjid Site" }],
+    },
+    filePath,
+  );
+  assert.equal(first.mailed, false);
+
+  const second = await mergePublishedReport(
+    {
+      planId,
+      groups: ["main", "shubguzari"],
+      group: "shubguzari",
+      done: true,
+      items: [{ id: "card-2", title: "06 November 2026 - After Asr", status: "pending" }],
+      updated: [{ title: "06 November 2026 - After Asr", source: "MEGA" }],
+    },
+    filePath,
+  );
+  assert.equal(second.mailed, true);
+  assert.equal((await readAutoPublishReview(filePath)).items.length, 2);
+
+  const repeat = await mergePublishedReport(
+    { planId, groups: ["main", "shubguzari"], group: "shubguzari", done: true },
+    filePath,
+  );
+  assert.equal(repeat.mailed, false);
 });

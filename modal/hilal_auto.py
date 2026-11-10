@@ -10,8 +10,10 @@ This container refreshes the saved MEGA list at most every 6 hours
 It uses the saved MEGA session from the volume. It does not receive or
 store the MEGA email or password. Set MEGA_SESSION_PULL_SECRET to the same
 value on Railway so this container can copy that session.
-A due publish run stops itself after 6 minutes. Modal kills the container
-at 10 minutes so a backlog cannot keep the CPU for an hour.
+A due publish run counts what is still unpublished, then starts one or more
+upload containers. Each upload container stops itself with time left to
+report, and starts another container when files are still waiting.
+Modal kills a container at 10 minutes.
 
 Deploy from the repo root, with Modal_C tokens in .env:
 
@@ -20,8 +22,10 @@ Deploy from the repo root, with Modal_C tokens in .env:
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 import modal
@@ -147,6 +151,41 @@ _publish_worker_secret()
 worker_secret = modal.Secret.from_name(SECRET_NAME)
 
 
+def _run_worker(env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        ["npx", "tsx", "--tsconfig", "tsconfig.worker.json", "worker/run-auto-scan.mjs"],
+        cwd="/app",
+        check=False,
+        env=env,
+    )
+
+
+@app.function(
+    image=image,
+    timeout=10 * 60,
+    cpu=1.0,
+    memory=2048,
+    secrets=[worker_secret],
+    volumes={"/app/data": data_volume},
+    max_containers=3,
+)
+def publish_batch(group: str = "all", pass_number: int = 1):
+    """Publish one programme group. Start another pass when files are still waiting."""
+    completed = _run_worker({
+        **os.environ,
+        "HILAL_RUN_NOW": "1",
+        "HILAL_PUBLISH_GROUP": group,
+        "HILAL_PASS": str(pass_number),
+        "MEGA_REFRESHER": "0",
+    })
+    data_volume.commit()
+    if completed.returncode == 75 and pass_number < 3:
+        publish_batch.spawn(group=group, pass_number=pass_number + 1)
+        return
+    if completed.returncode not in (0, 75):
+        raise SystemExit(completed.returncode)
+
+
 @app.function(
     image=image,
     schedule=modal.Cron("0 11,23 * * *", timezone="Africa/Johannesburg"),
@@ -158,20 +197,25 @@ worker_secret = modal.Secret.from_name(SECRET_NAME)
     max_containers=1,
 )
 def auto_process(run_now: bool = False):
-    """Check the dashboard timer and publish when that interval has elapsed.
+    """Count unpublished lectures, then start the upload containers.
 
     `modal run modal/hilal_auto.py::auto_process --run-now` skips the timer once.
     Pause and Auto-Process in the dashboard still apply.
     """
-    env = {**os.environ, "MEGA_REFRESHER": "1"}
+    plan_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    env = {**os.environ, "MEGA_REFRESHER": "1", "HILAL_MODE": "assess", "HILAL_PLAN_ID": plan_id}
     if run_now:
         env["HILAL_RUN_NOW"] = "1"
-    completed = subprocess.run(
-        ["npx", "tsx", "--tsconfig", "tsconfig.worker.json", "worker/run-auto-scan.mjs"],
-        cwd="/app",
-        check=False,
-        env=env,
-    )
+    completed = _run_worker(env)
     data_volume.commit()
     if completed.returncode != 0:
         raise SystemExit(completed.returncode)
+
+    plan_path = Path("/app/data/publish-plan.json")
+    if not plan_path.exists():
+        return
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    if plan.get("planId") != plan_id:
+        return
+    for group in plan.get("containers") or []:
+        publish_batch.spawn(group=str(group), pass_number=1)

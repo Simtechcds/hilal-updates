@@ -333,12 +333,12 @@ const listShowEpisodes = async ({ token, showId }) => {
   return Array.isArray(episodes) ? episodes : [];
 };
 
-const updateCaptivateEpisodeMedia = async ({ token, episode, showId, mediaId }) => {
-  const title = episodeTitleOf(episode);
+const updateCaptivateEpisodeMedia = async ({ token, episode, showId, mediaId, title }) => {
+  const nextTitle = title || episodeTitleOf(episode);
   const { body, contentType } = buildMultipartBody([
     { name: "shows_id", value: showId },
-    { name: "title", value: title },
-    { name: "itunes_title", value: title },
+    { name: "title", value: nextTitle },
+    { name: "itunes_title", value: nextTitle },
     { name: "media_id", value: mediaId },
     { name: "status", value: String(episode.status || "Published") },
     ...(episode.date ? [{ name: "date", value: String(episode.date) }] : []),
@@ -411,8 +411,8 @@ const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
     if (job.publishing?.replaceExisting) {
       const episodes = await listShowEpisodes({ token, showId });
       const picked = pickEpisodeToReplace(episodes, {
-        title: payload.metadata.title,
-        recordedAt: job.metadata?.recordedAt || job.metadata?.title,
+        title: job.metadata?.replaceMatchTitle || payload.metadata.title,
+        recordedAt: job.metadata?.recordedAt || job.metadata?.replaceMatchTitle || job.metadata?.title,
       });
       if (picked.ambiguous) {
         throw new Error("More than one Captivate episode matches this lecture, so nothing was removed.");
@@ -426,6 +426,7 @@ const publishLive = async ({ job, config, route, credentials, showIdMap }) => {
         episode: picked.episode,
         showId,
         mediaId,
+        title: payload.metadata.title,
       });
       return {
         mode: "live",

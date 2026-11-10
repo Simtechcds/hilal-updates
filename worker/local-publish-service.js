@@ -4,7 +4,7 @@ import { parseBuffer } from "music-metadata";
 import { runPublishJob } from "./captivate/run.js";
 import { validateCaptivateRuntime } from "./captivate/runtime.js";
 import { getTimestamp, resolveFromRoot, writeJson, readJson } from "./captivate/shared.js";
-import { uploadToDropbox, normalizeDropboxFolderPath } from "./dropbox-upload-service.js";
+import { deleteDropboxFile, uploadToDropbox, normalizeDropboxFolderPath } from "./dropbox-upload-service.js";
 import { prepareAudioForOutput } from "./prepare-audio-for-output.js";
 import { getDropboxRuntimeConfig, resolveDropboxAccessToken } from "./dropbox-runtime.js";
 import { loadArtworkBuffer } from "./load-artwork-buffer.js";
@@ -63,6 +63,7 @@ const createPodcastJobPayload = ({ jobId, reviewItemId, metadata, audioUrl, prep
     notes: metadata.notes,
     thumbnail: metadata.thumbnail,
     recordedAt: metadata.recordedAt || "",
+    replaceMatchTitle: metadata.replaceMatchTitle || "",
   },
   publishing: {
     provider: "captivate",
@@ -344,10 +345,20 @@ const executeSinglePublish = async ({
         const tempDir = resolveFromRoot("data", "temp");
         await fs.mkdir(tempDir, { recursive: true });
         const outputFileName = buildOutputAudioFileName(metadata.title);
+        const previousFileName = metadata.replaceMatchTitle
+          ? buildOutputAudioFileName(metadata.replaceMatchTitle)
+          : "";
         const tempFilePath = path.join(tempDir, outputFileName);
         await fs.writeFile(tempFilePath, taggedAudioBuffer);
 
         try {
+          if (replaceExisting && previousFileName && previousFileName !== outputFileName) {
+            await deleteDropboxFile({
+              accessToken,
+              targetFolder,
+              fileName: previousFileName,
+            });
+          }
           // Upload to Dropbox
           uploadResult = await uploadToDropbox({
             audioFilePath: tempFilePath,
