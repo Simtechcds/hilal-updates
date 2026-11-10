@@ -7,7 +7,7 @@ import { getProxiedAudioUrl } from "@/lib/api-client";
 import { formatSastDateTime } from "@/lib/automation-ui";
 import type { AutoPublishReviewCard, AutoRunReview, AutoRunRow, ReplacePublishedInput } from "@/hooks/use-auto-publish-review";
 import type { SourceScanSummary } from "@/lib/audio-sources/types";
-import { publishedReviewSplit } from "@/lib/published-review-split";
+import { publishedReviewSplit, reviewWindow } from "@/lib/published-review-split";
 import { cn } from "@/lib/utils";
 
 type AutoPublishReviewProps = {
@@ -139,6 +139,17 @@ const PublishedList = ({
 const destinationLabel = (destination: string) =>
   destination === "podcast" ? "Captivate" : destination === "cloudDrive" ? "Dropbox" : destination;
 
+const windowCount = (windowed: { visible: unknown[]; older: number }) =>
+  windowed.older > 0 ? `${windowed.visible.length} of ${windowed.visible.length + windowed.older}` : windowed.visible.length;
+
+const LoadEarlier = ({ count, onClick }: { count: number; onClick: () => void }) => (
+  <div className="border-t border-border/40 px-3 py-2">
+    <Button type="button" size="sm" variant="outline" className="h-8 w-full rounded-lg text-xs" onClick={onClick}>
+      Load earlier lectures ({count})
+    </Button>
+  </div>
+);
+
 export const AutoPublishReview = ({
   items,
   run,
@@ -154,10 +165,14 @@ export const AutoPublishReview = ({
   const [replacementQuery, setReplacementQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ title: "", speaker: "", category: "" });
+  const [publishedMonths, setPublishedMonths] = useState(1);
+  const [waitingMonths, setWaitingMonths] = useState(1);
   const scanned = useMemo(() => publishedReviewSplit(scanResults), [scanResults]);
   const hasScan = scanned.updated.length > 0 || scanned.notUpdated.length > 0;
   const updated = hasScan ? scanned.updated : (run?.updated ?? []);
   const notUpdated = hasScan ? scanned.notUpdated : (run?.notUpdated ?? []);
+  const publishedWindow = useMemo(() => reviewWindow(updated, publishedMonths), [updated, publishedMonths]);
+  const waitingWindow = useMemo(() => reviewWindow(notUpdated, waitingMonths), [notUpdated, waitingMonths]);
   const approve = async (item: AutoPublishReviewCard) => {
     try {
       await onApprove(item.id);
@@ -215,8 +230,8 @@ export const AutoPublishReview = ({
       <div>
         <h2 className="text-lg font-semibold text-foreground">Auto publish</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Lectures the automatic run published are saved here. Change the title, speaker, or category if something is wrong, then re-publish.
-          Re-publish removes the old audio and publishes this version in its place.
+          Lectures the automatic run published are saved here. The lists show about the last month. Load earlier lectures when you need an older file.
+          Change the title, speaker, or category if something is wrong, then re-publish. Re-publish removes the old audio and publishes this version in its place.
         </p>
       </div>
 
@@ -224,11 +239,11 @@ export const AutoPublishReview = ({
         <section className="overflow-hidden rounded-2xl border border-emerald-700/20 bg-white/80">
           <div className="flex items-center justify-between gap-2 border-b border-emerald-700/10 px-3 py-2.5">
             <h3 className="text-sm font-semibold text-emerald-900">Published</h3>
-            <span className="text-xs font-semibold text-emerald-800">{updated.length}</span>
+            <span className="text-xs font-semibold text-emerald-800">{windowCount(publishedWindow)}</span>
           </div>
           <PublishedList
-            rows={updated}
-            empty="No published lectures are in the latest scan."
+            rows={publishedWindow.visible}
+            empty={publishedWindow.older > 0 ? "Nothing from the last month." : "No published lectures are in the latest scan."}
             replacingTitle={replacingTitle}
             query={replacementQuery}
             choices={replacementChoices}
@@ -244,13 +259,22 @@ export const AutoPublishReview = ({
             }}
             onUse={replaceWith}
           />
+          {publishedWindow.older > 0 && (
+            <LoadEarlier count={publishedWindow.older} onClick={() => setPublishedMonths((months) => months + 1)} />
+          )}
         </section>
         <section className="overflow-hidden rounded-2xl border border-amber-700/20 bg-white/80">
           <div className="flex items-center justify-between gap-2 border-b border-amber-700/10 px-3 py-2.5">
             <h3 className="text-sm font-semibold text-amber-950">Not published</h3>
-            <span className="text-xs font-semibold text-amber-900">{notUpdated.length}</span>
+            <span className="text-xs font-semibold text-amber-900">{windowCount(waitingWindow)}</span>
           </div>
-          <RunList rows={notUpdated} empty="Nothing in the latest scan is still unpublished." />
+          <RunList
+            rows={waitingWindow.visible}
+            empty={waitingWindow.older > 0 ? "Nothing from the last month is still unpublished." : "Nothing in the latest scan is still unpublished."}
+          />
+          {waitingWindow.older > 0 && (
+            <LoadEarlier count={waitingWindow.older} onClick={() => setWaitingMonths((months) => months + 1)} />
+          )}
         </section>
       </div>
       {run?.at && !hasScan && (

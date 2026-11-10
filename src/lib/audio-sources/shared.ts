@@ -10,7 +10,7 @@ const MONTH_INDEX: Record<string, number> = {
 };
 
 /** Lecture day from a filename or title. Publish timestamps are ignored. */
-const lectureDateMs = (value?: string) => {
+export const lectureDateMs = (value?: string) => {
   if (!value) {
     return Number.NaN;
   }

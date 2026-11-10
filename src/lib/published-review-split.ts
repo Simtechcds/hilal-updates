@@ -1,4 +1,4 @@
-import { sortSourceScanItemsByNewest } from "@/lib/audio-sources/shared";
+import { lectureDateMs, sortSourceScanItemsByNewest } from "@/lib/audio-sources/shared";
 import type { SourceScanItem, SourceScanSummary } from "@/lib/audio-sources/types";
 import type { AutoRunRow } from "@/hooks/use-auto-publish-review";
 
@@ -45,4 +45,28 @@ export const publishedReviewSplit = (results: SourceScanSummary[]) => {
   }
 
   return { updated, notUpdated };
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** About a month of lectures. Each Load more step adds another one. */
+export const REVIEW_MONTH_DAYS = 31;
+
+const reviewRowMs = (row: { recordedAt?: string; title?: string }) => {
+  const recorded = lectureDateMs(row.recordedAt);
+  if (Number.isFinite(recorded)) return recorded;
+  return lectureDateMs(row.title);
+};
+
+/** Keep the latest months. Lectures with no date stay in the first window. */
+export const reviewWindow = (rows: AutoRunRow[], months: number, now = new Date()) => {
+  const days = Math.max(1, months) * REVIEW_MONTH_DAYS;
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - (days - 1) * DAY_MS;
+  const visible: AutoRunRow[] = [];
+  let older = 0;
+  for (const row of rows) {
+    const ms = reviewRowMs(row);
+    if (!Number.isFinite(ms) || ms >= start) visible.push(row);
+    else older += 1;
+  }
+  return { visible, older };
 };
