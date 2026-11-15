@@ -1,6 +1,6 @@
 /**
  * Decides how many upload containers a night needs.
- * One container finishes about four lectures before it must stop for the email.
+ * One container finishes about three lectures before it must stop for the email.
  * A bigger list is split so Morning, Shubguzari, and Jumuah can upload together.
  */
 
@@ -19,7 +19,7 @@ export const containersForCounts = (counts = {}) => {
   const other = Number(counts.other) || 0;
   const total = morning + shubguzari + jumuah + other;
   if (total <= 0) return [];
-  if (total <= 4) return ["all"];
+  if (total <= 3) return ["all"];
   if (total <= 10) return ["main", "shubguzari"];
   return ["morning", "shubguzari", "jumuah"];
 };

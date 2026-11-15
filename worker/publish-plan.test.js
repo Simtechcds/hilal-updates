@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { containersForCounts, itemInContainer, publishGroupOf } from "./publish-plan.js";
 
-test("a short list stays in one container", () => {
-  assert.deepEqual(containersForCounts({ morning: 2, shubguzari: 1, jumuah: 1, other: 0 }), ["all"]);
+test("three files stay in one container", () => {
+  assert.deepEqual(containersForCounts({ morning: 2, shubguzari: 1, jumuah: 0, other: 0 }), ["all"]);
 });
 
-test("more than four files splits Shubguzari from the rest", () => {
+test("more than three files splits Shubguzari from the rest", () => {
+  assert.deepEqual(containersForCounts({ morning: 2, shubguzari: 1, jumuah: 1, other: 0 }), ["main", "shubguzari"]);
   assert.deepEqual(containersForCounts({ morning: 3, shubguzari: 2, jumuah: 1, other: 0 }), ["main", "shubguzari"]);
 });
 
