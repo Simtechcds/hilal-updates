@@ -13,6 +13,8 @@ value on Railway so this container can copy that session.
 A due publish run counts what is still unpublished, then starts one or more
 upload containers. Each upload container stops itself with time left to
 report, and starts another container when files are still waiting.
+At 23:30 SAST a short check sends the published email if it never went out,
+and starts again only a container that stopped with lectures still waiting.
 Modal kills a container at 10 minutes.
 
 Deploy from the repo root, with Modal_C tokens in .env:
@@ -219,3 +221,39 @@ def auto_process(run_now: bool = False):
         return
     for group in plan.get("containers") or []:
         publish_batch.spawn(group=str(group), pass_number=1)
+
+
+@app.function(
+    image=image,
+    schedule=modal.Cron("30 23 * * *", timezone="Africa/Johannesburg"),
+    timeout=10 * 60,
+    cpu=1.0,
+    memory=2048,
+    secrets=[worker_secret],
+    volumes={"/app/data": data_volume},
+    max_containers=1,
+)
+def confirm_publish():
+    """23:30 SAST. Confirm the 23:00 publish, then start any container that did not finish."""
+    confirm_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    completed = _run_worker({
+        **os.environ,
+        "HILAL_MODE": "confirm",
+        "HILAL_CONFIRM_ID": confirm_id,
+        "MEGA_REFRESHER": "0",
+    })
+    data_volume.commit()
+    if completed.returncode != 0:
+        raise SystemExit(completed.returncode)
+
+    confirm_path = Path("/app/data/publish-confirm.json")
+    if not confirm_path.exists():
+        return
+    decision = json.loads(confirm_path.read_text(encoding="utf-8"))
+    if decision.get("confirmId") != confirm_id:
+        return
+    for item in decision.get("retry") or []:
+        group = str(item.get("group") or "").strip()
+        if not group:
+            continue
+        publish_batch.spawn(group=group, pass_number=int(item.get("pass") or 1))

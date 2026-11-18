@@ -95,6 +95,13 @@ export const searchAutoPublishCards = (items, query) => {
 
 export const readAutoPublishReview = async (filePath = AUTO_PUBLISH_REVIEW_PATH) => readState(filePath);
 
+/** What one upload container sends to the site: the saved cards and the run list. */
+export const publishReportFields = (saved) => ({
+  items: Array.isArray(saved?.items) ? saved.items : [],
+  updated: Array.isArray(saved?.run?.updated) ? saved.run.updated : [],
+  notUpdated: Array.isArray(saved?.run?.notUpdated) ? saved.run.notUpdated : [],
+});
+
 /** Latest automatic run: what was published, and what was left with a reason. */
 export const recordAutoRun = async (
   { updated = [], notUpdated = [], stoppedForCutoff = false, append = false } = {},

@@ -9,6 +9,7 @@ import {
   pendingAutoPublishCards,
   readAutoPublishReview,
   mergePublishedReport,
+  publishReportFields,
   recordAutoPublished,
   recordAutoRun,
   searchAutoPublishCards,
@@ -95,6 +96,19 @@ test("the latest run keeps what was updated and what was left", async () => {
 
   await approveAutoPublishCard(stored.items[0].id, filePath);
   assert.equal((await readAutoPublishReview(filePath)).run.updated[0].title, "02 October 2026 - Morning");
+});
+
+test("the site report includes the saved lectures so the published email is not empty", async () => {
+  const filePath = await tempFile();
+  await recordAutoPublished(sample("17 November 2026 - Morning"), filePath);
+  await recordAutoRun(
+    { updated: [{ title: "17 November 2026 - Morning", source: "Masjid Site" }], notUpdated: [] },
+    filePath,
+  );
+  const fields = publishReportFields(await readAutoPublishReview(filePath));
+  assert.equal(fields.items[0].title, "17 November 2026 - Morning");
+  assert.equal(fields.updated[0].title, "17 November 2026 - Morning");
+  assert.deepEqual(fields.notUpdated, []);
 });
 
 test("a follow-up container adds what it published and the email waits until every container is done", async () => {

@@ -13,6 +13,8 @@ import https from "node:https";
 import { URL } from "node:url";
 import "./load-env.js";
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
+import { publishReportFields } from "./auto-publish-review.js";
+import { confirmPlanGroups } from "./publish-confirm.js";
 import { isModalRunDue, normalizeSchedule, parseIntervalMinutes, RUN_HOURS_BY_INTERVAL } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
@@ -28,9 +30,11 @@ const MODAL_LIMIT_MS = 10 * 60 * 1000;
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 const PLAN_PATH = resolveFromRoot("data", "publish-plan.json");
+const CONFIRM_PATH = resolveFromRoot("data", "publish-confirm.json");
 const GROUP_NAMES = ["all", "main", "morning", "shubguzari", "jumuah"];
 const groupStatePath = (group) => resolveFromRoot("data", `auto-scan-state-${group}.json`);
 const groupReviewPath = (group) => resolveFromRoot("data", `auto-publish-review-${group}.json`);
+const containerStatusPath = (group) => resolveFromRoot("data", `publish-container-${group}.json`);
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
 const LOCK_STALE_MS = 9 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
@@ -358,12 +362,83 @@ const postPublishReport = async (body) => {
   if (response.status < 200 || response.status >= 300) {
     throw new Error(`Railway did not store the publish report (${response.status})`);
   }
+  let mailed = false;
+  try {
+    mailed = JSON.parse(response.text || "{}").mailed === true;
+  } catch {
+    mailed = false;
+  }
+  log(`[Auto-Scan] Publish report stored${mailed ? ". Published email sent." : "."}`);
+};
+
+const writeContainerStatus = async (group, patch) => {
+  const file = containerStatusPath(group);
+  let current = {};
+  try {
+    current = await readJson(file);
+  } catch {
+    current = {};
+  }
+  await writeJson(file, { ...current, ...patch, group });
+};
+
+/** 23:30 SAST. Send the published email if it is missing, and name containers that must start again. */
+const runPublishConfirm = async () => {
+  const confirmId = String(process.env.HILAL_CONFIRM_ID || "").trim();
+  let plan = {};
+  try {
+    plan = await readJson(PLAN_PATH);
+  } catch {
+    plan = {};
+  }
+  const statuses = {};
+  const reviews = {};
+  for (const group of Array.isArray(plan.containers) ? plan.containers : []) {
+    try {
+      statuses[group] = await readJson(containerStatusPath(group));
+    } catch {
+      statuses[group] = null;
+    }
+    try {
+      reviews[group] = await readJson(groupReviewPath(group));
+    } catch {
+      reviews[group] = null;
+    }
+  }
+  const decision = confirmPlanGroups({ plan, now: Date.now(), statuses, reviews });
+  await writeJson(CONFIRM_PATH, { confirmId, ...decision, at: new Date().toISOString() });
+
+  for (const group of decision.resend) {
+    const saved = reviews[group] || {};
+    await postPublishReport({
+      planId: plan.planId,
+      groups: plan.containers,
+      group,
+      done: true,
+      pass: Number(statuses[group]?.pass) || 1,
+      ...publishReportFields(saved),
+    }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+  }
+
+  if (decision.running.length) {
+    log(`[Auto-Scan] 23:30 check. Still publishing: ${decision.running.join(", ")}.`);
+  }
+  if (decision.retry.length) {
+    log(`[Auto-Scan] 23:30 check. Starting ${decision.retry.map((item) => item.group).join(", ")} again.`);
+  } else if (decision.resend.length && decision.running.length === 0) {
+    log("[Auto-Scan] 23:30 check. Every container finished. The published email is confirmed.");
+  } else if (decision.running.length === 0) {
+    log("[Auto-Scan] 23:30 check. Nothing to publish again.");
+  }
 };
 
 const main = async () => {
+  const confirmMode = process.env.HILAL_MODE === "confirm";
   const deadlineAt = Date.now() + MODAL_LIMIT_MS - EMAIL_RESERVE_MS;
-  await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
-  await syncMegaManifest(deadlineAt).catch((error) => logError(`[MEGA] ${describeRequestError(error)}`));
+  if (!confirmMode) {
+    await forwardEmailReport("daily").catch((error) => logError(`[Email] ${error.message}`));
+    await syncMegaManifest(deadlineAt).catch((error) => logError(`[MEGA] ${describeRequestError(error)}`));
+  }
 
   let schedule;
   try {
@@ -399,6 +474,16 @@ const main = async () => {
     return;
   }
   const publish = schedule.autoApprove;
+
+  if (confirmMode) {
+    if (!publish) {
+      log("[Auto-Scan] 23:30 check skipped. Auto publish is off.");
+      await writeJson(CONFIRM_PATH, { confirmId: String(process.env.HILAL_CONFIRM_ID || "").trim(), retry: [], resend: [] });
+      return;
+    }
+    await runPublishConfirm();
+    return;
+  }
 
   const previousScanAt = await readLastScanAt();
   const lastRunMs = latestTimestamp(schedule.lastRunAt, previousScanAt);
@@ -476,6 +561,22 @@ const main = async () => {
         ? `[Auto-Scan] Upload container${publishGroup ? ` (${publishGroup})` : ""} pass ${pass}.`
         : `[Auto-Scan] Scheduled run (${hours} SAST). Auto-Process is off, so this scans and mails only.`,
     );
+    let planForStatus = {};
+    if (grouped) {
+      try {
+        planForStatus = await readJson(PLAN_PATH);
+      } catch {
+        planForStatus = {};
+      }
+      await writeContainerStatus(publishGroup, {
+        planId: planForStatus.planId || "",
+        pass,
+        startedAt: new Date().toISOString(),
+        finishedAt: null,
+        done: false,
+        waiting: null,
+      });
+    }
     const cycle = await runAutoScanCycle({
       forceEnabled: true,
       reportEmail: false,
@@ -487,20 +588,30 @@ const main = async () => {
       appendRun: pass > 1,
     });
     if (grouped) {
-      let plan = {};
-      try {
-        plan = await readJson(PLAN_PATH);
-      } catch {
-        plan = {};
-      }
+      const plan = planForStatus;
       const waiting = Number(cycle?.waiting) || 0;
       const finished = waiting === 0 || pass >= 3;
+      await writeContainerStatus(publishGroup, {
+        planId: plan.planId || "",
+        pass,
+        finishedAt: new Date().toISOString(),
+        done: finished,
+        waiting,
+      });
+      const reviewFile = groupReviewPath(publishGroup);
+      let savedReview = {};
+      try {
+        savedReview = await readJson(reviewFile);
+      } catch {
+        savedReview = {};
+      }
       await postPublishReport({
         planId: plan.planId,
         groups: plan.containers,
         group: publishGroup,
         done: finished,
         pass,
+        ...publishReportFields(savedReview),
       }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
       if (!finished) {
         log(`[Auto-Scan] ${waiting} file${waiting === 1 ? "" : "s"} still waiting. Starting another container.`);
