@@ -20,8 +20,9 @@ import { resolveFromRoot, readJson, writeJson } from "./captivate/shared.js";
 import { executeLocalPublish } from "./local-publish-service.js";
 import { logPublishRecordsToSheet } from "./google-sheets-logger.js";
 import { reportFound, reportPublished } from "./email-report.js";
-import { loadPublishedCatalogue, publishedCatalogueStatus } from "./published-catalogue.js";
+import { loadKhataniCatalogue, loadPublishedCatalogue, khataniCatalogueStatus, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
+import { buildKhataniMetadata, needsKhataniDual } from "./khatani-dual.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 import { recordAutoPublished, recordAutoRun } from "./auto-publish-review.js";
 import { containersForCounts, itemInContainer, publishGroupOf } from "./publish-plan.js";
@@ -274,6 +275,27 @@ export const runAutoScanCycle = async ({
       logError(`[Auto-Scan] Captivate catalogue check failed: ${err.message}`);
       return { keys: new Set(), titles: new Set(), failed: new Set(["morning", "jumuah", "special", "nikah", "taraweeh", "after asr", "after maghrib", "hayatus sahaba", "saturday morning", "jalsa"]) };
     });
+    const khataniCatalogue = await withinDeadline(() => loadKhataniCatalogue()).catch((err) => {
+      logError(`[Auto-Scan] Khatani catalogue check failed: ${err.message}`);
+      return { keys: new Set(), titles: new Set(), failed: new Set(["jumuah", "fajr advices", "ramadaan", "special", "ijtima", "exclusive"]) };
+    });
+
+    const publishNeeds = (item, metadata) => {
+      const dual = needsKhataniDual(metadata.speaker, metadata.title, item?.title, item?.audioUrl);
+      const khataniMeta = dual ? buildKhataniMetadata(metadata) : null;
+      const hilalStep = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
+      const khataniStep = dual
+        ? autoPublishStep(khataniCatalogueStatus(khataniCatalogue, item, khataniMeta))
+        : "skip-already";
+      return {
+        dual,
+        khataniMeta,
+        hilalStep,
+        khataniStep,
+        doHilal: hilalStep === "publish",
+        doKhatani: dual && khataniStep === "publish",
+      };
+    };
 
     const catalogueState = (item) =>
       publishedCatalogueStatus(catalogue, item, buildMetadataFromItem(item, parseAudioTitle));
@@ -313,7 +335,9 @@ export const runAutoScanCycle = async ({
         const restMeta = buildMetadataFromItem(rest.item, parseAudioTitle);
         if (!itemInContainer(publishGroupOf(rest.item, restMeta), publishContainer)) continue;
         const key = normalizeDedupeKey(rest.item.title);
-        if (isProcessed(rest.item, key)) continue;
+        const waitingNeeds = publishNeeds(rest.item, restMeta);
+        if (!waitingNeeds.doHilal && !waitingNeeds.doKhatani) continue;
+        if (isProcessed(rest.item, key) && !waitingNeeds.doKhatani) continue;
         waitingCount += 1;
         noteNotUpdated(
           restMeta.title || rest.item.title,
@@ -342,30 +366,39 @@ export const runAutoScanCycle = async ({
       if (!itemInContainer(group, publishContainer)) continue;
 
       const dedupeKey = normalizeDedupeKey(item.title);
+      const needs = publishNeeds(item, metadata);
       if (assessOnly) {
-        if (isProcessed(item, dedupeKey)) continue;
-        const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
-        if (step === "publish" && isMetadataComplete(metadata)) groupCounts[group] += 1;
+        if (isProcessed(item, dedupeKey) && !needs.doKhatani) continue;
+        if ((needs.doHilal || needs.doKhatani) && isMetadataComplete(metadata)) groupCounts[group] += 1;
         continue;
       }
 
-      // Check if already processed (by normalized title OR URL)
-      if (isProcessed(item, dedupeKey)) {
+      if (isProcessed(item, dedupeKey) && !needs.doKhatani) {
         skippedCount++;
         continue;
       }
-      const step = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
-      if (step === "skip-already") {
-        log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
-        noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), "Already on Captivate");
-        markProcessed(item, dedupeKey);
+      if (!needs.doHilal && !needs.doKhatani) {
+        if (needs.hilalStep === "skip-already") {
+          log(`[Auto-Scan] Already on Captivate: ${metadata.title || item.title}`);
+          noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), "Already on Captivate");
+          markProcessed(item, dedupeKey);
+          await persistProgress();
+        } else if (needs.hilalStep === "skip-unchecked" || needs.khataniStep === "skip-unchecked") {
+          log(`[Auto-Scan] Skipped (Captivate feed not checked): ${item.title}`);
+          noteNotUpdated(item.title, sourceLabel(provider, item), "Captivate feed was not checked");
+        }
         skippedCount++;
-        await persistProgress();
         continue;
       }
-      if (step === "skip-unchecked") {
+      if (needs.doHilal && needs.hilalStep === "skip-unchecked") {
         log(`[Auto-Scan] Skipped (Captivate feed not checked): ${item.title}`);
         noteNotUpdated(item.title, sourceLabel(provider, item), "Captivate feed was not checked");
+        skippedCount++;
+        continue;
+      }
+      if (needs.doKhatani && needs.khataniStep === "skip-unchecked" && !needs.doHilal) {
+        log(`[Auto-Scan] Skipped (Khatani feed not checked): ${item.title}`);
+        noteNotUpdated(item.title, sourceLabel(provider, item), "Khatani Captivate feed was not checked");
         skippedCount++;
         continue;
       }
@@ -377,42 +410,103 @@ export const runAutoScanCycle = async ({
         continue;
       }
 
-      // Hilal sources publish to the Hilal shows. A Khatani speaker still belongs
-      // on Morning / Jumuah there. The Khatani show stays a manual publish.
       const reviewItemId = `auto-${Date.now()}`;
+      const destinations = {
+        cloudDriveEnabled: publishDropbox,
+        podcastEnabled: publishCaptivate,
+      };
+      const podcastFeedConfig = { provider: "Captivate" };
+      const dualLabel = needs.doHilal && needs.doKhatani
+        ? "Hilal + Khatani"
+        : needs.doKhatani
+          ? "Khatani"
+          : "Hilal";
 
-      log(`[Auto-Scan] Publishing: ${metadata.title} (from ${provider})`);
+      log(`[Auto-Scan] Publishing: ${metadata.title} (${dualLabel}, from ${provider})`);
 
       try {
-        const records = await withinDeadline(() => executeLocalPublish({
-          reviewItemId,
-          metadata,
-          audioUrl,
-          preparedAudioKey: null,
-          destinations: {
-            cloudDriveEnabled: publishDropbox,
-            podcastEnabled: publishCaptivate,
-          },
-          cloudDriveConfig: {
-            provider: "Dropbox",
-            archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal",
-            shareUrl: "",
-          },
-          podcastFeedConfig: { provider: "Captivate" },
-        }));
+        let hilalRecords = [];
+        let khataniRecords = [];
 
+        if (needs.doHilal) {
+          hilalRecords = await withinDeadline(() => executeLocalPublish({
+            reviewItemId,
+            metadata,
+            audioUrl,
+            preparedAudioKey: null,
+            destinations,
+            cloudDriveConfig: {
+              provider: "Dropbox",
+              archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal",
+              shareUrl: "",
+            },
+            podcastFeedConfig,
+          }));
+          const hilalOk = mailablePublishedItem({
+            records: hilalRecords,
+            publishCaptivate,
+            title: metadata.title,
+            key: audioUrl || dedupeKey,
+          });
+          if (!hilalOk) {
+            errorCount++;
+            const captivateRecord = hilalRecords.find((record) => record.destination === "podcast");
+            const reason = captivateRecord?.errorMessage || "Captivate did not publish";
+            noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), reason);
+            logError(`[Auto-Scan] Not published (Hilal): ${metadata.title} — ${reason}`);
+            continue;
+          }
+          logPublishRecordsToSheet(hilalRecords, { metadata, audioUrl, source: "iHilal" })
+            .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));
+        }
+
+        if (needs.doKhatani) {
+          if (needs.doHilal) {
+            await new Promise((resolve) => setTimeout(resolve, PUBLISH_DELAY_MS));
+          }
+          khataniRecords = await withinDeadline(() => executeLocalPublish({
+            reviewItemId: `${reviewItemId}-khatani`,
+            metadata: needs.khataniMeta,
+            audioUrl,
+            preparedAudioKey: null,
+            destinations,
+            cloudDriveConfig: {
+              provider: "Dropbox",
+              archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani",
+              shareUrl: "",
+            },
+            podcastFeedConfig,
+          }));
+          const khataniOk = mailablePublishedItem({
+            records: khataniRecords,
+            publishCaptivate,
+            title: metadata.title,
+            key: `${audioUrl || dedupeKey}-khatani`,
+          });
+          if (!khataniOk) {
+            errorCount++;
+            const captivateRecord = khataniRecords.find((record) => record.destination === "podcast");
+            const reason = captivateRecord?.errorMessage || "Khatani Captivate did not publish";
+            noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), reason);
+            logError(`[Auto-Scan] Not published (Khatani): ${metadata.title} — ${reason}`);
+            if (!needs.doHilal) continue;
+          } else {
+            logPublishRecordsToSheet(khataniRecords, {
+              metadata: needs.khataniMeta,
+              audioUrl,
+              source: "Khatani",
+            }).catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));
+          }
+        }
+
+        const records = [...hilalRecords, ...khataniRecords];
         const mailed = mailablePublishedItem({
-          records,
+          records: needs.doHilal ? hilalRecords : khataniRecords,
           publishCaptivate,
           title: metadata.title,
           key: audioUrl || dedupeKey,
         });
         if (!mailed) {
-          errorCount++;
-          const captivateRecord = records.find((record) => record.destination === "podcast");
-          const reason = captivateRecord?.errorMessage || "Captivate did not publish";
-          noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), reason);
-          logError(`[Auto-Scan] Not published: ${metadata.title} — ${reason}`);
           continue;
         }
 
@@ -420,22 +514,19 @@ export const runAutoScanCycle = async ({
         publishedItems.push(mailed);
         updatedReview.push({
           title: metadata.title || item.title,
-          source: sourceLabel(provider, item),
+          source: `${sourceLabel(provider, item)}${needs.doKhatani ? " · Khatani" : ""}`,
         });
         markProcessed(item, dedupeKey);
         await recordAutoPublished({
           metadata,
           audioUrl,
-          source: sourceLabel(provider, item),
+          source: `${sourceLabel(provider, item)}${needs.doKhatani ? " · Khatani" : ""}`,
           reviewItemId,
           records,
           publishDropbox,
           publishCaptivate,
         }, reviewPath).catch((err) => logError(`[Auto-Scan] Review card was not saved: ${err.message}`));
         log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
-
-        logPublishRecordsToSheet(records, { metadata, audioUrl, source: "iHilal" })
-          .catch((err) => logError(`[Auto-Scan] Sheets log failed: ${err.message}`));
       } catch (err) {
         errorCount++;
         noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), err.message);

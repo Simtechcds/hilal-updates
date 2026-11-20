@@ -135,7 +135,17 @@ export const recordAutoRun = async (
  * This folds them into one file. The email goes out once, when every container has finished.
  */
 export const mergePublishedReport = async (
-  { planId, groups, group, done = false, items = [], updated = [], notUpdated = [], pass = 1 } = {},
+  {
+    planId,
+    groups,
+    group,
+    done = false,
+    items = [],
+    updated = [],
+    notUpdated = [],
+    pass = 1,
+    emailSent = false,
+  } = {},
   filePath = AUTO_PUBLISH_REVIEW_PATH,
 ) => {
   const state = await readState(filePath);
@@ -145,6 +155,8 @@ export const mergePublishedReport = async (
     : { planId: planId || "", groups: [], done: {}, emailed: false };
   if (Array.isArray(groups) && groups.length) report.groups = groups.map((name) => String(name));
   if (group) report.done[group] = { done: Boolean(done), pass: Number(pass) || 1 };
+  // Only after Resend actually accepts the mail. A failed send must stay open for a retry.
+  if (emailSent && planId && report.planId === planId) report.emailed = true;
 
   const byId = new Map((state.items || []).map((item) => [item.id, item]));
   for (const item of items) {
@@ -181,13 +193,12 @@ export const mergePublishedReport = async (
   const planned = report.groups || [];
   const allDone = planned.length > 0 && planned.every((name) => report.done[name]?.done);
   const mailed = allDone && !report.emailed;
-  if (mailed) report.emailed = true;
 
   const storedItems = [...byId.values()].slice(0, REVIEW_LIMIT);
   await writeJson(filePath, { items: storedItems, run, report });
   return {
     mailed,
-    published: run.updated.map((row) => ({ title: row.title, key: row.title })),
+    published: run.updated.map((row) => ({ title: row.title, key: row.title, source: row.source || "" })),
   };
 };
 

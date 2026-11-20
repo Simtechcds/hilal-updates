@@ -158,6 +158,16 @@ test("a follow-up container adds what it published and the email waits until eve
   );
   assert.equal(second.mailed, true);
   assert.equal((await readAutoPublishReview(filePath)).items.length, 2);
+  assert.equal((await readAutoPublishReview(filePath)).report.emailed, false);
+
+  const stillOpen = await mergePublishedReport(
+    { planId, groups: ["main", "shubguzari"], group: "shubguzari", done: true },
+    filePath,
+  );
+  assert.equal(stillOpen.mailed, true);
+
+  await mergePublishedReport({ planId, emailSent: true }, filePath);
+  assert.equal((await readAutoPublishReview(filePath)).report.emailed, true);
 
   const repeat = await mergePublishedReport(
     { planId, groups: ["main", "shubguzari"], group: "shubguzari", done: true },

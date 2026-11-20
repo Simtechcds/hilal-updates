@@ -19,6 +19,78 @@ const FEEDS = [
   ["jalsa", "https://feeds.captivate.fm/h-jalsa-collection/"],
 ];
 
+/**
+ * Khatani shows often have no public RSS URL. Catalogue checks use the show id map
+ * and the Captivate episodes API. Slugs must match CAPTIVATE_SHOW_ID_MAP keys.
+ */
+const KHATANI_SHOWS = [
+  ["jumuah", "khatani-jumuah"],
+  ["fajr advices", "khatani-fajr-advices"],
+  ["ramadaan", "khatani-ramadaan"],
+  ["special", "khatani-special"],
+  ["ijtima", "khatani-ijtima"],
+  ["exclusive", "khatani-exclusive"],
+];
+
+const loadFeedCatalogue = async (feeds, label) => {
+  const keys = new Set();
+  const titles = new Set();
+  const failed = new Set();
+
+  await Promise.all(
+    feeds.map(async ([category, url]) => {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+        if (!response.ok) throw new Error(`status ${response.status}`);
+        const xml = await response.text();
+        for (const key of catalogueKeysFromFeed(xml, category)) keys.add(key);
+        for (const key of catalogueTitlesFromFeed(xml)) titles.add(key);
+      } catch (error) {
+        failed.add(category);
+        logError(`[Auto-Scan] Captivate ${label}${category} feed check failed: ${error.message}`);
+      }
+    }),
+  );
+
+  return { keys, titles, failed };
+};
+
+const readShowIdMap = () => {
+  try {
+    const raw = String(process.env.CAPTIVATE_SHOW_ID_MAP || "").trim();
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const resolveMappedShowId = (map, slug) => {
+  const direct = map?.[slug];
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
+  const withSlash = map?.[`https://feeds.captivate.fm/${slug}/`];
+  if (typeof withSlash === "string" && withSlash.trim()) return withSlash.trim();
+  const bare = map?.[`https://feeds.captivate.fm/${slug}`];
+  if (typeof bare === "string" && bare.trim()) return bare.trim();
+  return "";
+};
+
+const authenticateCaptivate = async () => {
+  const userId = String(process.env.CAPTIVATE_USER_ID || "").trim();
+  const apiKey = String(process.env.CAPTIVATE_API_KEY || "").trim();
+  if (!userId || !apiKey) throw new Error("Captivate credentials missing");
+  const response = await fetch("https://api.captivate.fm/authenticate/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ username: userId, token: apiKey }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!response.ok) throw new Error(`auth ${response.status}`);
+  const data = await response.json();
+  const token = data?.user?.token;
+  if (!token) throw new Error("auth token missing");
+  return token;
+};
+
 const MONTHS = {
   january: 1,
   jan: 1,
@@ -109,22 +181,48 @@ export const catalogueTitlesFromFeed = (xml) => {
   return titles;
 };
 
-export const loadPublishedCatalogue = async () => {
+export const loadPublishedCatalogue = async () => loadFeedCatalogue(FEEDS, "");
+
+/** Khatani catalogue from the Captivate API (these shows do not expose a public RSS feed). */
+export const loadKhataniCatalogue = async () => {
   const keys = new Set();
   const titles = new Set();
   const failed = new Set();
+  const map = readShowIdMap();
+  let token;
+  try {
+    token = await authenticateCaptivate();
+  } catch (error) {
+    for (const [category] of KHATANI_SHOWS) failed.add(category);
+    logError(`[Auto-Scan] Captivate Khatani auth failed: ${error.message}`);
+    return { keys, titles, failed };
+  }
 
   await Promise.all(
-    FEEDS.map(async ([category, url]) => {
+    KHATANI_SHOWS.map(async ([category, slug]) => {
       try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+        const showId = resolveMappedShowId(map, slug);
+        if (!showId) throw new Error(`show id missing for ${slug}`);
+        const response = await fetch(`https://api.captivate.fm/shows/${showId}/episodes`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(25_000),
+        });
         if (!response.ok) throw new Error(`status ${response.status}`);
-        const xml = await response.text();
-        for (const key of catalogueKeysFromFeed(xml, category)) keys.add(key);
-        for (const key of catalogueTitlesFromFeed(xml)) titles.add(key);
+        const data = await response.json();
+        const episodes = data?.episodes ?? data?.data?.episodes ?? [];
+        for (const episode of Array.isArray(episodes) ? episodes : []) {
+          const title = String(episode?.title || episode?.itunes_title || "").trim();
+          const key = titleKey(title);
+          if (key) titles.add(key);
+          const date =
+            lectureDateFromText(title) ||
+            lectureDateFromText(episode?.date) ||
+            lectureDateFromText(episode?.published_at);
+          if (date) keys.add(`${date}|${category}`);
+        }
       } catch (error) {
         failed.add(category);
-        logError(`[Auto-Scan] Captivate ${category} feed check failed: ${error.message}`);
+        logError(`[Auto-Scan] Captivate Khatani ${category} check failed: ${error.message}`);
       }
     }),
   );
@@ -149,6 +247,36 @@ export const publishedCatalogueStatus = (catalogue, item, metadata) => {
   const date =
     lectureDateFromText(item?.recordedAt) ||
     lectureDateFromText(item?.title) ||
+    lectureDateFromText(item?.audioUrl);
+
+  if (!category || !date) return "unknown";
+  if (catalogue?.failed?.has(category)) return "unchecked";
+  return catalogue?.keys?.has(`${date}|${category}`) ? "published" : "absent";
+};
+
+/**
+ * Khatani shows use their own programme names (e.g. Fajr Advices for Morning).
+ * Title match still works when the feed keeps the full Hilal-style title.
+ */
+export const khataniCatalogueStatus = (catalogue, item, khataniMetadata) => {
+  const titles = catalogue?.titles;
+  if (titles?.size) {
+    const candidates = [item?.title, item?.audioUrl, khataniMetadata?.title].map(titleKey).filter(Boolean);
+    if (candidates.some((key) => titles.has(key))) return "published";
+    // Khatani Morning often drops the speaker: "19 November 2026 - Morning Discourses"
+    const shortTitle = String(khataniMetadata?.title || "")
+      .replace(/\s*[-–]\s*(Mufti|Moulana|ML|Sheikh|Hazrat|Hajee)\b.+$/i, "")
+      .trim();
+    if (shortTitle && titles.has(titleKey(shortTitle))) return "published";
+  }
+
+  const category = String(khataniMetadata?.category || "")
+    .trim()
+    .toLowerCase();
+  const date =
+    lectureDateFromText(item?.recordedAt) ||
+    lectureDateFromText(item?.title) ||
+    lectureDateFromText(khataniMetadata?.title) ||
     lectureDateFromText(item?.audioUrl);
 
   if (!category || !date) return "unknown";

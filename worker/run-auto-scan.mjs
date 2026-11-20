@@ -362,13 +362,49 @@ const postPublishReport = async (body) => {
   if (response.status < 200 || response.status >= 300) {
     throw new Error(`Railway did not store the publish report (${response.status})`);
   }
-  let mailed = false;
+  let result = {};
   try {
-    mailed = JSON.parse(response.text || "{}").mailed === true;
+    result = JSON.parse(response.text || "{}");
   } catch {
-    mailed = false;
+    result = {};
   }
-  log(`[Auto-Scan] Publish report stored${mailed ? ". Published email sent." : "."}`);
+  const mailed = result.mailed === true;
+  let sent = result.sent === true;
+  const published = Array.isArray(result.published)
+    ? result.published
+    : (Array.isArray(body.updated) ? body.updated : []).map((row) => ({
+        title: row.title,
+        key: row.title || row.key,
+        source: row.source || "",
+      }));
+  // Same as the scan mail: if the site could not send, this container sends.
+  if (mailed && !sent && published.length) {
+    try {
+      const remote = await postEmailReport("published", published);
+      if (remote?.sent || remote?.fresh === 0) sent = true;
+    } catch (error) {
+      logError(`[Email] Railway report failed: ${describeRequestError(error)}`);
+    }
+    if (!sent) {
+      const local = await reportPublished(published).catch((error) => {
+        logError(`[Email] ${error.message}`);
+        return { sent: false };
+      });
+      sent = local?.sent === true || local?.fresh === 0;
+    }
+    if (sent) {
+      await requestJsonWithRetry(`${base}/api/auto-publish-review`, {
+        method: "POST",
+        headers: apiHeaders(true),
+        body: JSON.stringify({ planId: body.planId, groups: body.groups, emailSent: true }),
+      }).catch((error) => logError(`[Auto-Scan] ${describeRequestError(error)}`));
+    }
+  }
+  log(
+    `[Auto-Scan] Publish report stored${
+      mailed && sent ? ". Published email sent." : mailed ? ". Published email still needed." : "."
+    }`,
+  );
 };
 
 const writeContainerStatus = async (group, patch) => {

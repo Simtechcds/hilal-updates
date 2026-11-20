@@ -219,8 +219,15 @@ def auto_process(run_now: bool = False):
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     if plan.get("planId") != plan_id:
         return
-    for group in plan.get("containers") or []:
+    handles = [
         publish_batch.spawn(group=str(group), pass_number=1)
+        for group in plan.get("containers") or []
+    ]
+    # A hand run tears the app down when this function returns, so wait for uploads.
+    # The 23:00 cron leaves the containers running on the deployed app.
+    if run_now:
+        for handle in handles:
+            handle.get()
 
 
 @app.function(

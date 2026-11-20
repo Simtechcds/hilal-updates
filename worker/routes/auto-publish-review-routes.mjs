@@ -8,9 +8,10 @@ import {
   searchAutoPublishCards,
 } from "../auto-publish-review.js";
 import { reportPublished } from "../email-report.js";
+import { buildKhataniMetadata, needsKhataniDual } from "../khatani-dual.js";
 
-const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
-  reviewItemId: `auto-republish-${Date.now()}`,
+const hilalPublishInput = (card, { replaceExisting = false, khatani = false } = {}) => ({
+  reviewItemId: `auto-republish-${Date.now()}${khatani ? "-khatani" : ""}`,
   replaceExisting,
   metadata: {
     title: card.title,
@@ -19,7 +20,7 @@ const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
     category: card.category,
     year: card.year,
     genre: card.genre || "Lecture",
-    thumbnail: "",
+    thumbnail: card.thumbnail || "",
     recordedAt: card.recordedAt || "",
     replaceMatchTitle: card.replaceMatchTitle || "",
   },
@@ -31,7 +32,9 @@ const hilalPublishInput = (card, { replaceExisting = false } = {}) => ({
   },
   cloudDriveConfig: {
     provider: "Dropbox",
-    archiveFolder: process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal",
+    archiveFolder: khatani
+      ? process.env.DROPBOX_UPLOAD_FOLDER_KHATANI || "/Khatani"
+      : process.env.DROPBOX_UPLOAD_FOLDER_HILAL || "/iHilal",
     shareUrl: "",
   },
   podcastFeedConfig: { provider: "Captivate" },
@@ -41,8 +44,9 @@ export const handleAutoPublishReview = async (req, res) => {
   if (req.method === "POST") {
     try {
       const body = await readRequestBody(req);
+      const planId = String(body?.planId || "").trim();
       const result = await mergePublishedReport({
-        planId: String(body?.planId || "").trim(),
+        planId,
         groups: Array.isArray(body?.groups) ? body.groups : [],
         group: String(body?.group || "").trim(),
         done: Boolean(body?.done),
@@ -50,13 +54,25 @@ export const handleAutoPublishReview = async (req, res) => {
         updated: Array.isArray(body?.updated) ? body.updated : [],
         notUpdated: Array.isArray(body?.notUpdated) ? body.notUpdated : [],
         pass: Number(body?.pass) || 1,
+        emailSent: Boolean(body?.emailSent),
       });
-      if (result.mailed) {
-        await reportPublished(result.published).catch((error) => {
+      let sent = Boolean(body?.emailSent);
+      if (result.mailed && !sent) {
+        const mail = await reportPublished(result.published).catch((error) => {
           console.error(`[Email] Publish note failed: ${error.message}`);
+          return { sent: false };
         });
+        sent = mail?.sent === true;
+        if (sent) {
+          await mergePublishedReport({ planId, emailSent: true });
+        }
       }
-      sendJson(res, 200, { ok: true, mailed: result.mailed });
+      sendJson(res, 200, {
+        ok: true,
+        mailed: result.mailed,
+        sent,
+        published: result.published,
+      });
     } catch (error) {
       sendError(res, error, 500, "auto-publish report failed");
     }
@@ -126,7 +142,7 @@ export const handleAutoPublishReviewRepublish = async (req, res) => {
       year: String(body?.year || "").trim(),
       audioUrl: String(body?.audioUrl || "").trim(),
     };
-    const records = await executeLocalPublish(hilalPublishInput({
+    const nextCard = {
       ...card,
       title: edits.title || card.title,
       speaker: edits.speaker || card.speaker,
@@ -135,7 +151,19 @@ export const handleAutoPublishReviewRepublish = async (req, res) => {
       year: edits.year || card.year,
       audioUrl: edits.audioUrl || card.audioUrl,
       replaceMatchTitle: card.title,
-    }, { replaceExisting: true }));
+    };
+    const hilalRecords = await executeLocalPublish(hilalPublishInput(nextCard, { replaceExisting: true }));
+    let records = [...hilalRecords];
+    if (needsKhataniDual(nextCard.speaker, nextCard.title, nextCard.audioUrl)) {
+      const khataniMeta = buildKhataniMetadata(nextCard);
+      const khataniRecords = await executeLocalPublish(
+        hilalPublishInput(
+          { ...nextCard, ...khataniMeta, replaceMatchTitle: card.title },
+          { replaceExisting: true, khatani: true },
+        ),
+      );
+      records = [...records, ...khataniRecords];
+    }
     const item = await noteRepublish(id, records, undefined, {
       title: edits.title,
       speaker: edits.speaker,
