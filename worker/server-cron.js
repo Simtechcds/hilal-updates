@@ -4,10 +4,11 @@
  *
  * Logic:
  * 1. Scans Masjid Site, MEGA, and Mixlr. The new-audio mail lists all three.
- * 2. Deduplicates: if same title appears in both, prefers masjid site
- * 3. Only processes NEW items (tracks processed titles to avoid re-publishing)
- * 4. Extracts metadata (speaker, category) from title
- * 5. Routes to correct Dropbox folder + Captivate show based on speaker
+ * 2. Keeps only lectures from about the last 31 days (no backdated backlog).
+ * 3. Deduplicates: if same title appears in both, prefers masjid site
+ * 4. Only processes NEW items (tracks processed titles to avoid re-publishing)
+ * 5. Khatani in the name also publishes to the Khatani Dropbox folder and shows
+ * 6. Extracts metadata (speaker, category) from title
  *
  * Enable via env:
  *   AUTO_SCAN_ENABLED=1
@@ -23,6 +24,7 @@ import { reportFound, reportPublished } from "./email-report.js";
 import { loadKhataniCatalogue, loadPublishedCatalogue, khataniCatalogueStatus, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { buildKhataniMetadata, needsKhataniDual } from "./khatani-dual.js";
+import { AUTO_PUBLISH_WINDOW_DAYS, lectureStampMs, withinAutoPublishWindow } from "./publish-window.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 import { recordAutoPublished, recordAutoRun } from "./auto-publish-review.js";
 import { containersForCounts, itemInContainer, publishGroupOf } from "./publish-plan.js";
@@ -110,7 +112,9 @@ const sourceLabel = (provider, item) => {
   return section ? `${base} · ${section}` : base;
 };
 
-const recordedMs = (item) => {
+const recordedMs = (item, metadata = {}) => {
+  const fromLecture = lectureStampMs(item, metadata);
+  if (fromLecture) return fromLecture;
   const raw = item?.recordedAt;
   if (raw) {
     const parsed = Date.parse(String(raw).includes("T") ? raw : String(raw).replace(" ", "T"));
@@ -281,6 +285,17 @@ export const runAutoScanCycle = async ({
     });
 
     const publishNeeds = (item, metadata) => {
+      if (!withinAutoPublishWindow(item, metadata)) {
+        return {
+          dual: false,
+          khataniMeta: null,
+          hilalStep: "skip-already",
+          khataniStep: "skip-already",
+          doHilal: false,
+          doKhatani: false,
+          recent: false,
+        };
+      }
       const dual = needsKhataniDual(metadata.speaker, metadata.title, item?.title, item?.audioUrl);
       const khataniMeta = dual ? buildKhataniMetadata(metadata) : null;
       const hilalStep = autoPublishStep(publishedCatalogueStatus(catalogue, item, metadata));
@@ -294,45 +309,46 @@ export const runAutoScanCycle = async ({
         khataniStep,
         doHilal: hilalStep === "publish",
         doKhatani: dual && khataniStep === "publish",
+        recent: true,
       };
     };
-
-    const catalogueState = (item) =>
-      publishedCatalogueStatus(catalogue, item, buildMetadataFromItem(item, parseAudioTitle));
 
     for (const { item, provider } of allItems) {
       if (!EMAIL_PROVIDERS.has(provider)) continue;
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
+      const metadata = buildMetadataFromItem(item, parseAudioTitle);
+      if (!withinAutoPublishWindow(item, metadata)) continue;
       const dedupeKey = normalizeDedupeKey(item.title);
       if (isProcessed(item, dedupeKey)) continue;
-      if (!mentionInFoundMail(catalogueState(item))) continue;
+      if (!mentionInFoundMail(publishedCatalogueStatus(catalogue, item, metadata))) continue;
       foundItems.push({
         title: item.title,
         source: sourceLabel(provider, item),
         key: audioUrl,
-        recordedMs: recordedMs(item),
+        recordedMs: recordedMs(item, metadata),
       });
     }
     foundItems.sort((left, right) => (right.recordedMs || 0) - (left.recordedMs || 0));
 
-    // Deduplicate — prefer masjid site over MEGA
-    const uniqueItems = deduplicateItems(allItems).sort((left, right) => {
-      const stamp = (entry) => {
-        const raw = entry.item?.recordedAt;
-        if (!raw) return 0;
-        const parsed = Date.parse(String(raw).includes("T") ? raw : String(raw).replace(" ", "T"));
-        return Number.isFinite(parsed) ? parsed : 0;
-      };
-      return stamp(right) - stamp(left);
-    });
-    log(`[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total)`);
+    // Deduplicate — prefer masjid site over MEGA. Only recent lectures enter the publish queue.
+    const uniqueItems = deduplicateItems(allItems);
+    const recentItems = uniqueItems
+      .map((entry) => ({
+        ...entry,
+        metadata: buildMetadataFromItem(entry.item, parseAudioTitle),
+      }))
+      .filter((entry) => withinAutoPublishWindow(entry.item, entry.metadata))
+      .sort((left, right) => recordedMs(right.item, right.metadata) - recordedMs(left.item, left.metadata));
+    log(
+      `[Auto-Scan] After dedup: ${uniqueItems.length} unique items (from ${allItems.length} total); ${recentItems.length} in the last ${AUTO_PUBLISH_WINDOW_DAYS} days.`,
+    );
 
-    const queue = publish || assessOnly ? uniqueItems : [];
+    const queue = publish || assessOnly ? recentItems : [];
     const noteWaiting = (fromIndex) => {
       for (const rest of queue.slice(fromIndex)) {
         if (!PUBLISH_PROVIDERS.has(rest.provider) || !rest.item?.audioUrl) continue;
-        const restMeta = buildMetadataFromItem(rest.item, parseAudioTitle);
+        const restMeta = rest.metadata || buildMetadataFromItem(rest.item, parseAudioTitle);
         if (!itemInContainer(publishGroupOf(rest.item, restMeta), publishContainer)) continue;
         const key = normalizeDedupeKey(rest.item.title);
         const waitingNeeds = publishNeeds(rest.item, restMeta);
@@ -348,7 +364,7 @@ export const runAutoScanCycle = async ({
     };
 
     for (let index = 0; index < queue.length; index += 1) {
-      const { item, provider } = queue[index];
+      const { item, provider, metadata: queuedMeta } = queue[index];
       if (!assessOnly && cutoffReached()) {
         stoppedForCutoff = true;
         log("[Auto-Scan] Cutoff reached. Saving progress and stopping.");
@@ -361,12 +377,16 @@ export const runAutoScanCycle = async ({
       const audioUrl = item.audioUrl;
       if (!audioUrl) continue;
 
-      const metadata = buildMetadataFromItem(item, parseAudioTitle);
+      const metadata = queuedMeta || buildMetadataFromItem(item, parseAudioTitle);
       const group = publishGroupOf(item, metadata);
       if (!itemInContainer(group, publishContainer)) continue;
 
       const dedupeKey = normalizeDedupeKey(item.title);
       const needs = publishNeeds(item, metadata);
+      if (!needs.recent) {
+        skippedCount++;
+        continue;
+      }
       if (assessOnly) {
         if (isProcessed(item, dedupeKey) && !needs.doKhatani) continue;
         if ((needs.doHilal || needs.doKhatani) && isMetadataComplete(metadata)) groupCounts[group] += 1;

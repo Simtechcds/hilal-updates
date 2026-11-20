@@ -20,8 +20,17 @@ export const containersForCounts = (counts = {}) => {
   const total = morning + shubguzari + jumuah + other;
   if (total <= 0) return [];
   if (total <= 3) return ["all"];
-  if (total <= 10) return ["main", "shubguzari"];
-  return ["morning", "shubguzari", "jumuah"];
+  if (total <= 10) {
+    const split = [];
+    if (morning + jumuah + other > 0) split.push("main");
+    if (shubguzari > 0) split.push("shubguzari");
+    return split.length ? split : ["all"];
+  }
+  const split = [];
+  if (morning + other > 0) split.push("morning");
+  if (shubguzari > 0) split.push("shubguzari");
+  if (jumuah > 0) split.push("jumuah");
+  return split.length ? split : ["all"];
 };
 
 export const itemInContainer = (group, container) => {

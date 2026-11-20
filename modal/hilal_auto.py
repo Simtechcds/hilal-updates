@@ -10,9 +10,10 @@ This container refreshes the saved MEGA list at most every 6 hours
 It uses the saved MEGA session from the volume. It does not receive or
 store the MEGA email or password. Set MEGA_SESSION_PULL_SECRET to the same
 value on Railway so this container can copy that session.
-A due publish run counts what is still unpublished, then starts one or more
-upload containers. Each upload container stops itself with time left to
-report, and starts another container when files are still waiting.
+A due publish run counts unpublished lectures from about the last 31 days
+only (no backdated backlog), then starts one or more upload containers.
+Each upload container stops itself with time left to report, and starts
+another container when recent files are still waiting (at most three passes).
 At 23:30 SAST a short check sends the published email if it never went out,
 and starts again only a container that stopped with lectures still waiting.
 Modal kills a container at 10 minutes.

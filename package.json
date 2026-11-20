@@ -10,7 +10,7 @@
     "build:dev": "vite build --mode development",
     "start": "tsx worker/server.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js worker/mega-session.test.js worker/automation-schedule.test.js worker/auto-publish-review.test.js worker/run-deadline.test.js worker/replace-episode.test.js worker/publish-plan.test.js worker/publish-confirm.test.js worker/khatani-dual.test.js src/lib/published-review-split.test.ts",
+    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js worker/mega-session.test.js worker/automation-schedule.test.js worker/auto-publish-review.test.js worker/run-deadline.test.js worker/replace-episode.test.js worker/publish-plan.test.js worker/publish-confirm.test.js worker/khatani-dual.test.js worker/publish-window.test.js src/lib/published-review-split.test.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "publish:captivate": "node ./worker/captivate/run.js",

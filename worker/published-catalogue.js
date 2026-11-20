@@ -157,6 +157,9 @@ export const titleKey = (value) =>
     .replace(/^[^•]*•\s*/, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    // Filenames say Jummuah; Captivate titles may say Jumuah after a clean parse.
+    .replace(/\bjummuah\b/g, "jumuah")
+    .replace(/\bjummah\b/g, "jumuah")
     .trim();
 
 const feedItems = (xml) =>

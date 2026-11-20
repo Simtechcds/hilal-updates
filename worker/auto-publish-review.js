@@ -191,8 +191,10 @@ export const mergePublishedReport = async (
   };
 
   const planned = report.groups || [];
-  const allDone = planned.length > 0 && planned.every((name) => report.done[name]?.done);
-  const mailed = allDone && !report.emailed;
+  // Mail as soon as every planned container has checked in once.
+  // Do not wait for follow-up passes that finish leftover files.
+  const allReported = planned.length > 0 && planned.every((name) => Boolean(report.done[name]));
+  const mailed = allReported && !report.emailed;
 
   const storedItems = [...byId.values()].slice(0, REVIEW_LIMIT);
   await writeJson(filePath, { items: storedItems, run, report });

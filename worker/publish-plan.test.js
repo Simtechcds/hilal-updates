@@ -11,11 +11,12 @@ test("more than three files splits Shubguzari from the rest", () => {
   assert.deepEqual(containersForCounts({ morning: 3, shubguzari: 2, jumuah: 1, other: 0 }), ["main", "shubguzari"]);
 });
 
-test("more than ten files gives Morning, Shubguzari, and Jumuah their own container", () => {
+test("more than ten files gives only the programmes that have work their own container", () => {
   assert.deepEqual(
     containersForCounts({ morning: 6, shubguzari: 4, jumuah: 1, other: 1 }),
     ["morning", "shubguzari", "jumuah"],
   );
+  assert.deepEqual(containersForCounts({ morning: 0, shubguzari: 0, jumuah: 11, other: 0 }), ["jumuah"]);
 });
 
 test("an empty night starts nothing", () => {
