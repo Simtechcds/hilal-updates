@@ -58,7 +58,8 @@ export const handleAutoPublishReview = async (req, res) => {
       });
       let sent = Boolean(body?.emailSent);
       if (result.mailed && !sent) {
-        const mail = await reportPublished(result.published).catch((error) => {
+        // Full night list — not the “unseen only” filter used for one-off publishes.
+        const mail = await reportPublished(result.published, { fullList: true }).catch((error) => {
           console.error(`[Email] Publish note failed: ${error.message}`);
           return { sent: false };
         });

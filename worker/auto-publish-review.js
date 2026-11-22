@@ -132,7 +132,8 @@ export const recordAutoRun = async (
 
 /**
  * Modal containers publish in parallel and each sends its own result.
- * This folds them into one file. The email goes out once, when every container has finished.
+ * This folds them into one file. The published email waits until every
+ * container is finished, so follow-up passes are included in one full list.
  */
 export const mergePublishedReport = async (
   {
@@ -152,11 +153,9 @@ export const mergePublishedReport = async (
   const samePlan = Boolean(planId) && state.report?.planId === planId;
   const report = samePlan
     ? { ...state.report, done: { ...(state.report.done || {}) } }
-    : { planId: planId || "", groups: [], done: {}, emailed: false };
+    : { planId: planId || "", groups: [], done: {}, emailed: false, emailedCount: 0 };
   if (Array.isArray(groups) && groups.length) report.groups = groups.map((name) => String(name));
   if (group) report.done[group] = { done: Boolean(done), pass: Number(pass) || 1 };
-  // Only after Resend actually accepts the mail. A failed send must stay open for a retry.
-  if (emailSent && planId && report.planId === planId) report.emailed = true;
 
   const byId = new Map((state.items || []).map((item) => [item.id, item]));
   for (const item of items) {
@@ -182,6 +181,12 @@ export const mergePublishedReport = async (
     left.push(row);
   }
 
+  // Only after Resend actually accepts the mail. A failed send must stay open for a retry.
+  if (emailSent && planId && report.planId === planId) {
+    report.emailed = true;
+    report.emailedCount = updatedRows.length;
+  }
+
   const run = {
     at: new Date().toISOString(),
     stoppedForCutoff: left.some((row) => /still waiting/i.test(row.reason || "")),
@@ -191,10 +196,12 @@ export const mergePublishedReport = async (
   };
 
   const planned = report.groups || [];
-  // Mail as soon as every planned container has checked in once.
-  // Do not wait for follow-up passes that finish leftover files.
-  const allReported = planned.length > 0 && planned.every((name) => Boolean(report.done[name]));
-  const mailed = allReported && !report.emailed;
+  // Wait until every container finished (including follow-up passes), then mail the full list.
+  // If more lectures land after an early mail, mail again with the complete night list.
+  const allDone = planned.length > 0 && planned.every((name) => report.done[name]?.done === true);
+  const emailedCount = Number(report.emailedCount) || 0;
+  const mailed =
+    allDone && updatedRows.length > 0 && (!report.emailed || updatedRows.length > emailedCount);
 
   const storedItems = [...byId.values()].slice(0, REVIEW_LIMIT);
   await writeJson(filePath, { items: storedItems, run, report });

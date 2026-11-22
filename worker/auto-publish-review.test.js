@@ -111,7 +111,7 @@ test("the site report includes the saved lectures so the published email is not 
   assert.deepEqual(fields.notUpdated, []);
 });
 
-test("a follow-up container adds what it published and the email goes out once every container has checked in", async () => {
+test("the published email waits until every container finished so follow-up lectures are included", async () => {
   const filePath = await tempFile();
   await recordAutoRun(
     { updated: [{ title: "09 November 2026 - Morning", source: "Masjid Site" }], notUpdated: [], stoppedForCutoff: true },
@@ -145,7 +145,7 @@ test("a follow-up container adds what it published and the email goes out once e
   );
   assert.equal(first.mailed, false);
 
-  // A container that still has leftovers has reported; do not wait for its follow-up.
+  // Still publishing leftovers — do not mail yet.
   const second = await mergePublishedReport(
     {
       planId,
@@ -157,22 +157,47 @@ test("a follow-up container adds what it published and the email goes out once e
     },
     filePath,
   );
-  assert.equal(second.mailed, true);
+  assert.equal(second.mailed, false);
+  assert.equal(second.published.length, 2);
   assert.equal((await readAutoPublishReview(filePath)).items.length, 2);
-  assert.equal((await readAutoPublishReview(filePath)).report.emailed, false);
 
-  const stillOpen = await mergePublishedReport(
-    { planId, groups: ["main", "shubguzari"], group: "shubguzari", done: false },
+  // Follow-up finished — one email with the full night list.
+  const finished = await mergePublishedReport(
+    {
+      planId,
+      groups: ["main", "shubguzari"],
+      group: "shubguzari",
+      done: true,
+      updated: [{ title: "05 November 2026 - After Maghrib", source: "MEGA" }],
+    },
     filePath,
   );
-  assert.equal(stillOpen.mailed, true);
+  assert.equal(finished.mailed, true);
+  assert.equal(finished.published.length, 3);
+  assert.equal((await readAutoPublishReview(filePath)).report.emailed, false);
 
   await mergePublishedReport({ planId, emailSent: true }, filePath);
-  assert.equal((await readAutoPublishReview(filePath)).report.emailed, true);
+  const afterSend = await readAutoPublishReview(filePath);
+  assert.equal(afterSend.report.emailed, true);
+  assert.equal(afterSend.report.emailedCount, 3);
 
   const repeat = await mergePublishedReport(
     { planId, groups: ["main", "shubguzari"], group: "shubguzari", done: true },
     filePath,
   );
   assert.equal(repeat.mailed, false);
+
+  // More lectures after the first mail → send the complete list again.
+  const more = await mergePublishedReport(
+    {
+      planId,
+      groups: ["main", "shubguzari"],
+      group: "shubguzari",
+      done: true,
+      updated: [{ title: "04 November 2026 - Hayatus Sahaba", source: "MEGA" }],
+    },
+    filePath,
+  );
+  assert.equal(more.mailed, true);
+  assert.equal(more.published.length, 4);
 });

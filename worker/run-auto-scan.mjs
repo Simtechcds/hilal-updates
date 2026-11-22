@@ -221,13 +221,13 @@ const rememberLastRun = async (lastRunAt) => {
   }
 };
 
-const postEmailReport = async (kind, items) => {
+const postEmailReport = async (kind, items, { fullList = false } = {}) => {
   const base = apiBase();
   if (!base) return null;
   const response = await requestJsonWithRetry(`${base}/api/email-report`, {
     method: "POST",
     headers: apiHeaders(true),
-    body: JSON.stringify({ kind, items }),
+    body: JSON.stringify({ kind, items, fullList: Boolean(fullList) }),
   });
   if (response.status !== 200) return null;
   try {
@@ -380,13 +380,13 @@ const postPublishReport = async (body) => {
   // Same as the scan mail: if the site could not send, this container sends.
   if (mailed && !sent && published.length) {
     try {
-      const remote = await postEmailReport("published", published);
+      const remote = await postEmailReport("published", published, { fullList: true });
       if (remote?.sent || remote?.fresh === 0) sent = true;
     } catch (error) {
       logError(`[Email] Railway report failed: ${describeRequestError(error)}`);
     }
     if (!sent) {
-      const local = await reportPublished(published).catch((error) => {
+      const local = await reportPublished(published, { fullList: true }).catch((error) => {
         logError(`[Email] ${error.message}`);
         return { sent: false };
       });

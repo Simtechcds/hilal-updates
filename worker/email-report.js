@@ -308,24 +308,30 @@ export const reportFound = (items) =>
     return { fresh: fresh.length, sent: true };
   });
 
-export const reportPublished = (items) =>
+/**
+ * @param {object[]} items
+ * @param {{ fullList?: boolean }} [options] fullList: auto-publish night summary — mail every
+ *   lecture in this list (not only unseen), so the email matches what was published.
+ */
+export const reportPublished = (items, { fullList = false } = {}) =>
   withState(async () => {
     const incoming = uniqueItems(items);
     if (!incoming.length) return { fresh: 0, sent: false };
     const state = await readState();
     const seen = new Set(state.seenPublished || []);
     const fresh = incoming.filter((item) => !seen.has(item.key));
-    if (!fresh.length) return { fresh: 0, sent: false };
+    const toMail = fullList ? incoming : fresh;
+    if (!toMail.length) return { fresh: 0, sent: false };
     const sent = await sendMail({
       kind: "publish",
-      subject: `Hilal · ${fresh.length} published`,
-      published: fresh,
+      subject: `Hilal · ${toMail.length} published`,
+      published: toMail,
     });
-    if (!sent) return { fresh: fresh.length, sent: false };
-    state.seenPublished = remember(state.seenPublished || [], fresh.map((item) => item.key));
-    state.pendingPublished = uniqueItems([...(state.pendingPublished || []), ...fresh]).slice(-MAX_SEEN);
+    if (!sent) return { fresh: toMail.length, sent: false };
+    state.seenPublished = remember(state.seenPublished || [], toMail.map((item) => item.key));
+    state.pendingPublished = uniqueItems([...(state.pendingPublished || []), ...toMail]).slice(-MAX_SEEN);
     await writeJson(STATE_PATH, state);
-    return { fresh: fresh.length, sent: true };
+    return { fresh: toMail.length, sent: true };
   });
 
 export const sendDailyReportIfDue = (now = new Date()) =>
@@ -374,7 +380,7 @@ export const handleEmailReport = async (req, res) => {
     if (kind === "found") {
       result = await reportFound(body.items);
     } else if (kind === "published") {
-      result = await reportPublished(body.items);
+      result = await reportPublished(body.items, { fullList: Boolean(body?.fullList) });
     } else if (kind === "daily") {
       result = await sendDailyReportIfDue();
     } else {
