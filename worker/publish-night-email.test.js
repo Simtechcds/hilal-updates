@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  allPlanContainersDone,
+  nightPublishedFromReviews,
+  shouldSendNightPublished,
+} from "./publish-night-email.js";
+
+test("the night list merges every container without duplicating titles", () => {
+  const published = nightPublishedFromReviews({
+    main: {
+      run: {
+        updated: [
+          { title: "21 November 2026 - Morning", source: "Masjid Site" },
+          { title: "21 November 2026 - Morning", source: "MEGA" },
+        ],
+      },
+    },
+    shubguzari: {
+      run: {
+        updated: [
+          { title: "20 November 2026 - After Asr", source: "MEGA · Shubguzari" },
+          { title: "20 November 2026 - After Maghrib", source: "MEGA · Shubguzari" },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(
+    published.map((row) => row.title),
+    [
+      "21 November 2026 - Morning",
+      "20 November 2026 - After Asr",
+      "20 November 2026 - After Maghrib",
+    ],
+  );
+});
+
+test("the night email waits until every planned container finished", () => {
+  const plan = { planId: "tonight", containers: ["main", "shubguzari"] };
+  assert.equal(
+    allPlanContainersDone({
+      plan,
+      statuses: {
+        main: { planId: "tonight", done: true, finishedAt: "2026-11-21T21:10:00.000Z" },
+        shubguzari: { planId: "tonight", done: false, finishedAt: "2026-11-21T21:08:00.000Z" },
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    allPlanContainersDone({
+      plan,
+      statuses: {
+        main: { planId: "tonight", done: true, finishedAt: "2026-11-21T21:10:00.000Z" },
+        shubguzari: { planId: "tonight", done: true, finishedAt: "2026-11-21T21:20:00.000Z" },
+      },
+    }),
+    true,
+  );
+});
+
+test("a longer night list is mailed again after a partial send", () => {
+  assert.equal(shouldSendNightPublished({ published: [{ title: "a" }, { title: "b" }], mailedCount: 2 }), false);
+  assert.equal(shouldSendNightPublished({ published: [{ title: "a" }, { title: "b" }, { title: "c" }], mailedCount: 2 }), true);
+  assert.equal(shouldSendNightPublished({ published: [], mailedCount: 0 }), false);
+});

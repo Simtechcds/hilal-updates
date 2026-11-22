@@ -15,6 +15,11 @@ import "./load-env.js";
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 import { publishReportFields } from "./auto-publish-review.js";
 import { confirmPlanGroups } from "./publish-confirm.js";
+import {
+  allPlanContainersDone,
+  nightPublishedFromReviews,
+  shouldSendNightPublished,
+} from "./publish-night-email.js";
 import { isModalRunDue, normalizeSchedule, parseIntervalMinutes, RUN_HOURS_BY_INTERVAL } from "./automation-schedule.js";
 import { runAutoScanCycle } from "./server-cron.js";
 import { reportFound, reportPublished, sendDailyReportIfDue } from "./email-report.js";
@@ -31,6 +36,7 @@ const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 const PLAN_PATH = resolveFromRoot("data", "publish-plan.json");
 const CONFIRM_PATH = resolveFromRoot("data", "publish-confirm.json");
+const NIGHT_EMAIL_PATH = resolveFromRoot("data", "publish-night-email.json");
 const GROUP_NAMES = ["all", "main", "morning", "shubguzari", "jumuah"];
 const groupStatePath = (group) => resolveFromRoot("data", `auto-scan-state-${group}.json`);
 const groupReviewPath = (group) => resolveFromRoot("data", `auto-publish-review-${group}.json`);
@@ -418,18 +424,10 @@ const writeContainerStatus = async (group, patch) => {
   await writeJson(file, { ...current, ...patch, group });
 };
 
-/** 23:30 SAST. Send the published email if it is missing, and name containers that must start again. */
-const runPublishConfirm = async () => {
-  const confirmId = String(process.env.HILAL_CONFIRM_ID || "").trim();
-  let plan = {};
-  try {
-    plan = await readJson(PLAN_PATH);
-  } catch {
-    plan = {};
-  }
+const readPlanContainers = async (plan) => {
   const statuses = {};
   const reviews = {};
-  for (const group of Array.isArray(plan.containers) ? plan.containers : []) {
+  for (const group of Array.isArray(plan?.containers) ? plan.containers : []) {
     try {
       statuses[group] = await readJson(containerStatusPath(group));
     } catch {
@@ -441,6 +439,75 @@ const runPublishConfirm = async () => {
       reviews[group] = null;
     }
   }
+  return { statuses, reviews };
+};
+
+/**
+ * Send one email with every lecture published tonight.
+ * Runs on Modal from the volume files so a site lag cannot drop follow-up uploads.
+ */
+const sendFullNightPublishedEmail = async (plan) => {
+  const planId = String(plan?.planId || "").trim();
+  if (!planId) return { sent: false, count: 0 };
+  const { statuses, reviews } = await readPlanContainers(plan);
+  if (!allPlanContainersDone({ plan, statuses })) return { sent: false, count: 0 };
+
+  const published = nightPublishedFromReviews(reviews);
+  let prior = {};
+  try {
+    prior = await readJson(NIGHT_EMAIL_PATH);
+  } catch {
+    prior = {};
+  }
+  const mailedCount = prior.planId === planId ? Number(prior.count) || 0 : 0;
+  if (!shouldSendNightPublished({ published, mailedCount })) {
+    return { sent: false, count: published.length };
+  }
+
+  let sent = false;
+  try {
+    const remote = await postEmailReport("published", published, { fullList: true });
+    sent = remote?.sent === true || remote?.fresh === published.length;
+  } catch (error) {
+    logError(`[Email] Railway night summary failed: ${describeRequestError(error)}`);
+  }
+  if (!sent) {
+    const local = await reportPublished(published, { fullList: true }).catch((error) => {
+      logError(`[Email] ${error.message}`);
+      return { sent: false };
+    });
+    sent = local?.sent === true;
+  }
+  if (sent) {
+    await writeJson(NIGHT_EMAIL_PATH, {
+      planId,
+      count: published.length,
+      at: new Date().toISOString(),
+      titles: published.map((row) => row.title),
+    });
+    const base = apiBase();
+    if (base) {
+      await requestJsonWithRetry(`${base}/api/auto-publish-review`, {
+        method: "POST",
+        headers: apiHeaders(true),
+        body: JSON.stringify({ planId, groups: plan.containers, emailSent: true }),
+      }).catch((error) => logError(`[Auto-Scan] ${describeRequestError(error)}`));
+    }
+    log(`[Auto-Scan] Published email sent with ${published.length} lecture${published.length === 1 ? "" : "s"}.`);
+  }
+  return { sent, count: published.length };
+};
+
+/** 23:30 SAST. Send the published email if it is missing, and name containers that must start again. */
+const runPublishConfirm = async () => {
+  const confirmId = String(process.env.HILAL_CONFIRM_ID || "").trim();
+  let plan = {};
+  try {
+    plan = await readJson(PLAN_PATH);
+  } catch {
+    plan = {};
+  }
+  const { statuses, reviews } = await readPlanContainers(plan);
   const decision = confirmPlanGroups({ plan, now: Date.now(), statuses, reviews });
   await writeJson(CONFIRM_PATH, { confirmId, ...decision, at: new Date().toISOString() });
 
@@ -456,11 +523,18 @@ const runPublishConfirm = async () => {
     }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
   }
 
+  const nightMail = await sendFullNightPublishedEmail(plan).catch((error) => {
+    logError(`[Auto-Scan] ${error.message}`);
+    return { sent: false, count: 0 };
+  });
+
   if (decision.running.length) {
     log(`[Auto-Scan] 23:30 check. Still publishing: ${decision.running.join(", ")}.`);
   }
   if (decision.retry.length) {
     log(`[Auto-Scan] 23:30 check. Starting ${decision.retry.map((item) => item.group).join(", ")} again.`);
+  } else if (nightMail.sent) {
+    log(`[Auto-Scan] 23:30 check. Published email sent with ${nightMail.count} lecture${nightMail.count === 1 ? "" : "s"}.`);
   } else if (decision.resend.length && decision.running.length === 0) {
     log("[Auto-Scan] 23:30 check. Every container finished. The published email is confirmed.");
   } else if (decision.running.length === 0) {
@@ -649,6 +723,9 @@ const main = async () => {
         pass,
         ...publishReportFields(savedReview),
       }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+      if (finished) {
+        await sendFullNightPublishedEmail(plan).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+      }
       if (!finished) {
         log(`[Auto-Scan] ${waiting} file${waiting === 1 ? "" : "s"} still waiting. Starting another container.`);
         process.exitCode = 75;
