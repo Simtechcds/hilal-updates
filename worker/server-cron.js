@@ -33,8 +33,8 @@ import { withDeadline } from "./run-deadline.js";
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
 const PUBLISH_DELAY_MS = 8_000;
-/** Stop publishing and save progress. Modal's hard stop is 15 minutes. */
-const CYCLE_CUTOFF_MS = 11 * 60 * 1000;
+/** Stop publishing and save progress. Modal's hard stop is 20 minutes. */
+const CYCLE_CUTOFF_MS = 16 * 60 * 1000;
 
 const readScanState = async () => {
   try {

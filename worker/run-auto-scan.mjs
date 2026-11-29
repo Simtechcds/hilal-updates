@@ -28,9 +28,9 @@ import { clearMegaSession, readMegaSession, writeMegaSession } from "./mega-sess
 import { log, logError } from "./worker-logger.js";
 import { withDeadline } from "./run-deadline.js";
 
-/** Modal kills the container at 15 minutes. Leave time to send the email first. */
+/** Modal kills the container at 20 minutes. Leave time to send the email first. */
 const EMAIL_RESERVE_MS = 2 * 60 * 1000;
-const MODAL_LIMIT_MS = 15 * 60 * 1000;
+const MODAL_LIMIT_MS = 20 * 60 * 1000;
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
@@ -42,7 +42,7 @@ const groupStatePath = (group) => resolveFromRoot("data", `auto-scan-state-${gro
 const groupReviewPath = (group) => resolveFromRoot("data", `auto-publish-review-${group}.json`);
 const containerStatusPath = (group) => resolveFromRoot("data", `publish-container-${group}.json`);
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
-const LOCK_STALE_MS = 14 * 60 * 1000;
+const LOCK_STALE_MS = 19 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -752,6 +752,6 @@ main()
   })
   .finally(() => {
     // A MEGA connection can stay open after the mail is sent. Leave anyway,
-    // or Modal still kills the run at 15 minutes and the email looks lost.
+    // or Modal still kills the run at 20 minutes and the email looks lost.
     setTimeout(() => process.exit(process.exitCode || 0), 250);
   });

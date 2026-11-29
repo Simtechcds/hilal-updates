@@ -16,7 +16,7 @@ That container publishes, sends the published email, and exits — no parallel
 containers and no follow-up spawn after the email.
 At 23:30 SAST a short check sends the published email if it never went out,
 and may start the single container once more if lectures are still waiting.
-Modal kills a container at 15 minutes.
+Modal kills a container at 20 minutes.
 
 Deploy from the repo root, with Modal_C tokens in .env:
 
@@ -165,7 +165,7 @@ def _run_worker(env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
 
 @app.function(
     image=image,
-    timeout=15 * 60,
+    timeout=20 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],
@@ -190,7 +190,7 @@ def publish_batch(group: str = "all", pass_number: int = 1):
 @app.function(
     image=image,
     schedule=modal.Cron("0 11,23 * * *", timezone="Africa/Johannesburg"),
-    timeout=15 * 60,
+    timeout=20 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],
@@ -232,7 +232,7 @@ def auto_process(run_now: bool = False):
 @app.function(
     image=image,
     schedule=modal.Cron("30 23 * * *", timezone="Africa/Johannesburg"),
-    timeout=15 * 60,
+    timeout=20 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],

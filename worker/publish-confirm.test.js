@@ -9,7 +9,7 @@ const plan = {
   containers: ["all"],
 };
 
-test("a container still inside its 15 minutes is left alone", () => {
+test("a container still inside its 20 minutes is left alone", () => {
   const decision = confirmPlanGroups({
     plan,
     now,

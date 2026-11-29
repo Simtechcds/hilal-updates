@@ -1,12 +1,12 @@
 /**
  * 23:30 SAST look at the 23:00 plan.
- * A container that is still inside its 15 minutes is left alone.
+ * A container that is still inside its 20 minutes is left alone.
  * A container that finished sends its lectures again so the published email can go out.
  * A container that never finished is started once more.
  */
 
 export const PLAN_FRESH_MS = 90 * 60 * 1000;
-export const STILL_RUNNING_MS = 18 * 60 * 1000;
+export const STILL_RUNNING_MS = 23 * 60 * 1000;
 
 /** Leftovers that must start another pass: cutoff wait list, or a publish stopped for the email. */
 export const isLeftoverPublishReason = (reason) =>
