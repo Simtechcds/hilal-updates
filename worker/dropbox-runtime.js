@@ -8,9 +8,15 @@ import { resolveDropboxAccessToken as resolveAccessToken } from "./dropbox-auth.
 import { normalizeDropboxFolderPath } from "./dropbox-upload-service.js";
 
 const readDropboxEnv = () => {
-  const appKey = process.env.DROPBOX_APP_KEY || process.env.DROPBOX_API_KEY || "";
-  const appSecret = process.env.DROPBOX_APP_SECRET || "";
-  const refreshToken = process.env.DROPBOX_REFRESH_TOKEN || "";
+  // Prefer Dropbox NE (DNEXUS). Fall back to DROPBOX_* for older deploys.
+  const appKey =
+    process.env.DROPBOX_DNEXUS_APP_KEY ||
+    process.env.DROPBOX_APP_KEY ||
+    process.env.DROPBOX_API_KEY ||
+    "";
+  const appSecret = process.env.DROPBOX_DNEXUS_APP_SECRET || process.env.DROPBOX_APP_SECRET || "";
+  const refreshToken =
+    process.env.DROPBOX_DNEXUS_REFRESH_TOKEN || process.env.DROPBOX_REFRESH_TOKEN || "";
   const legacyAccessToken = process.env.DROPBOX_ACCESS_TOKEN || "";
 
   return {
