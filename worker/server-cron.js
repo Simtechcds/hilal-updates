@@ -33,8 +33,8 @@ import { withDeadline } from "./run-deadline.js";
 const SCAN_STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
 /** Delay between sequential publishes to avoid API rate limiting / path conflicts. */
 const PUBLISH_DELAY_MS = 8_000;
-/** Stop publishing and save progress. Modal's hard stop is 8 minutes. */
-const CYCLE_CUTOFF_MS = 6 * 60 * 1000;
+/** Stop publishing and save progress. Modal's hard stop is 15 minutes. */
+const CYCLE_CUTOFF_MS = 11 * 60 * 1000;
 
 const readScanState = async () => {
   try {
@@ -548,6 +548,21 @@ export const runAutoScanCycle = async ({
         }, reviewPath).catch((err) => logError(`[Auto-Scan] Review card was not saved: ${err.message}`));
         log(`[Auto-Scan] Published: ${metadata.title} → ${records.map((record) => `${record.destination}:${record.status}`).join(", ")}`);
       } catch (err) {
+        const deadlineStop = /send its email/i.test(String(err?.message || ""));
+        if (deadlineStop) {
+          // Treat like a cutoff so a follow-up container publishes this file and any after it.
+          stoppedForCutoff = true;
+          noteNotUpdated(
+            metadata.title || item.title,
+            sourceLabel(provider, item),
+            "Still waiting. The next container will publish it.",
+          );
+          waitingCount += 1;
+          log(`[Auto-Scan] Cutoff reached during publish. Saving progress and stopping.`);
+          noteWaiting(index + 1);
+          logError(`[Auto-Scan] Failed: ${metadata.title} — ${err.message}`);
+          break;
+        }
         errorCount++;
         noteNotUpdated(metadata.title || item.title, sourceLabel(provider, item), err.message);
         logError(`[Auto-Scan] Failed: ${metadata.title} — ${err.message}`);

@@ -1,7 +1,6 @@
 /**
- * Decides how many upload containers a night needs.
- * One container finishes about three lectures before it must stop for the email.
- * A bigger list is split so Morning, Shubguzari, and Jumuah can upload together.
+ * One upload container per night.
+ * Splitting into parallel containers left incomplete emails and missed follow-ups.
  */
 
 export const publishGroupOf = (item, metadata = {}) => {
@@ -12,25 +11,14 @@ export const publishGroupOf = (item, metadata = {}) => {
   return "other";
 };
 
+/** Always one container when there is work. */
 export const containersForCounts = (counts = {}) => {
   const morning = Number(counts.morning) || 0;
   const shubguzari = Number(counts.shubguzari) || 0;
   const jumuah = Number(counts.jumuah) || 0;
   const other = Number(counts.other) || 0;
   const total = morning + shubguzari + jumuah + other;
-  if (total <= 0) return [];
-  if (total <= 3) return ["all"];
-  if (total <= 10) {
-    const split = [];
-    if (morning + jumuah + other > 0) split.push("main");
-    if (shubguzari > 0) split.push("shubguzari");
-    return split.length ? split : ["all"];
-  }
-  const split = [];
-  if (morning + other > 0) split.push("morning");
-  if (shubguzari > 0) split.push("shubguzari");
-  if (jumuah > 0) split.push("jumuah");
-  return split.length ? split : ["all"];
+  return total > 0 ? ["all"] : [];
 };
 
 export const itemInContainer = (group, container) => {

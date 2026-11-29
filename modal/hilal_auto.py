@@ -11,12 +11,12 @@ It uses the saved MEGA session from the volume. It does not receive or
 store the MEGA email or password. Set MEGA_SESSION_PULL_SECRET to the same
 value on Railway so this container can copy that session.
 A due publish run counts unpublished lectures from about the last 31 days
-only (no backdated backlog), then starts one or more upload containers.
-Each upload container stops itself with time left to report, and starts
-another container when recent files are still waiting (at most three passes).
+only (no backdated backlog), then starts one upload container.
+That container publishes, sends the published email, and exits — no parallel
+containers and no follow-up spawn after the email.
 At 23:30 SAST a short check sends the published email if it never went out,
-and starts again only a container that stopped with lectures still waiting.
-Modal kills a container at 10 minutes.
+and may start the single container once more if lectures are still waiting.
+Modal kills a container at 15 minutes.
 
 Deploy from the repo root, with Modal_C tokens in .env:
 
@@ -165,15 +165,15 @@ def _run_worker(env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
 
 @app.function(
     image=image,
-    timeout=10 * 60,
+    timeout=15 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],
     volumes={"/app/data": data_volume},
-    max_containers=3,
+    max_containers=1,
 )
 def publish_batch(group: str = "all", pass_number: int = 1):
-    """Publish one programme group. Start another pass when files are still waiting."""
+    """Publish tonight's lectures in one container, then exit after the email."""
     completed = _run_worker({
         **os.environ,
         "HILAL_RUN_NOW": "1",
@@ -182,9 +182,7 @@ def publish_batch(group: str = "all", pass_number: int = 1):
         "MEGA_REFRESHER": "0",
     })
     data_volume.commit()
-    if completed.returncode == 75 and pass_number < 3:
-        publish_batch.spawn(group=group, pass_number=pass_number + 1)
-        return
+    # Do not spawn a second container. Leftovers wait for 23:30 or the next night.
     if completed.returncode not in (0, 75):
         raise SystemExit(completed.returncode)
 
@@ -192,7 +190,7 @@ def publish_batch(group: str = "all", pass_number: int = 1):
 @app.function(
     image=image,
     schedule=modal.Cron("0 11,23 * * *", timezone="Africa/Johannesburg"),
-    timeout=10 * 60,
+    timeout=15 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],
@@ -234,7 +232,7 @@ def auto_process(run_now: bool = False):
 @app.function(
     image=image,
     schedule=modal.Cron("30 23 * * *", timezone="Africa/Johannesburg"),
-    timeout=10 * 60,
+    timeout=15 * 60,
     cpu=1.0,
     memory=2048,
     secrets=[worker_secret],

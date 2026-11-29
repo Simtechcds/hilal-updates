@@ -28,9 +28,9 @@ import { clearMegaSession, readMegaSession, writeMegaSession } from "./mega-sess
 import { log, logError } from "./worker-logger.js";
 import { withDeadline } from "./run-deadline.js";
 
-/** Modal kills the container at 10 minutes. Leave time to send the email first. */
+/** Modal kills the container at 15 minutes. Leave time to send the email first. */
 const EMAIL_RESERVE_MS = 2 * 60 * 1000;
-const MODAL_LIMIT_MS = 10 * 60 * 1000;
+const MODAL_LIMIT_MS = 15 * 60 * 1000;
 
 const LOCK_PATH = resolveFromRoot("data", "auto-scan.lock");
 const STATE_PATH = resolveFromRoot("data", "auto-scan-state.json");
@@ -42,7 +42,7 @@ const groupStatePath = (group) => resolveFromRoot("data", `auto-scan-state-${gro
 const groupReviewPath = (group) => resolveFromRoot("data", `auto-publish-review-${group}.json`);
 const containerStatusPath = (group) => resolveFromRoot("data", `publish-container-${group}.json`);
 const SCHEDULE_BACKUP_PATH = resolveFromRoot("data", "automation-schedule-backup.json");
-const LOCK_STALE_MS = 9 * 60 * 1000;
+const LOCK_STALE_MS = 14 * 60 * 1000;
 const SCHEDULE_SETTING_KEYS = ["scanInterval", "autoProcess", "autoApprove", "paused", "lastRunAt"];
 
 const apiBase = () => (process.env.HILAL_API_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -700,12 +700,12 @@ const main = async () => {
     if (grouped) {
       const plan = planForStatus;
       const waiting = Number(cycle?.waiting) || 0;
-      const finished = waiting === 0 || pass >= 3;
+      // One container only: mark done, mail what published, then shut down.
       await writeContainerStatus(publishGroup, {
         planId: plan.planId || "",
         pass,
         finishedAt: new Date().toISOString(),
-        done: finished,
+        done: true,
         waiting,
       });
       const reviewFile = groupReviewPath(publishGroup);
@@ -719,17 +719,17 @@ const main = async () => {
         planId: plan.planId,
         groups: plan.containers,
         group: publishGroup,
-        done: finished,
+        done: true,
         pass,
         ...publishReportFields(savedReview),
       }).catch((error) => logError(`[Auto-Scan] ${error.message}`));
-      if (finished) {
-        await sendFullNightPublishedEmail(plan).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+      await sendFullNightPublishedEmail(plan).catch((error) => logError(`[Auto-Scan] ${error.message}`));
+      if (waiting > 0) {
+        log(
+          `[Auto-Scan] ${waiting} file${waiting === 1 ? "" : "s"} still waiting. Container stops after the email; 23:30 can finish the rest.`,
+        );
       }
-      if (!finished) {
-        log(`[Auto-Scan] ${waiting} file${waiting === 1 ? "" : "s"} still waiting. Starting another container.`);
-        process.exitCode = 75;
-      }
+      log("[Auto-Scan] Published email sent (or confirmed). Shutting this container down.");
     } else {
       await forwardEmailReport("found", cycle?.found);
       await forwardEmailReport("published", cycle?.published);
@@ -752,6 +752,6 @@ main()
   })
   .finally(() => {
     // A MEGA connection can stay open after the mail is sent. Leave anyway,
-    // or Modal still kills the run at 10 minutes and the email looks lost.
+    // or Modal still kills the run at 15 minutes and the email looks lost.
     setTimeout(() => process.exit(process.exitCode || 0), 250);
   });

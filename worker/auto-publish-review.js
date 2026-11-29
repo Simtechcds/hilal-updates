@@ -189,7 +189,7 @@ export const mergePublishedReport = async (
 
   const run = {
     at: new Date().toISOString(),
-    stoppedForCutoff: left.some((row) => /still waiting/i.test(row.reason || "")),
+    stoppedForCutoff: left.some((row) => /still waiting|stopped so the run can send/i.test(row.reason || "")),
     updated: updatedRows.slice(-RUN_ROW_LIMIT),
     notUpdated: left.slice(0, RUN_ROW_LIMIT),
     pass: Number(pass) || 1,

@@ -9,7 +9,7 @@ const plan = {
   containers: ["all"],
 };
 
-test("a container still inside its 10 minutes is left alone", () => {
+test("a container still inside its 15 minutes is left alone", () => {
   const decision = confirmPlanGroups({
     plan,
     now,
@@ -50,6 +50,24 @@ test("a container that stopped with lectures waiting is started again", () => {
     resend: ["main"],
     running: [],
   });
+});
+
+test("a publish stopped for the email is treated as still waiting", () => {
+  const decision = confirmPlanGroups({
+    plan,
+    now,
+    statuses: {
+      all: { planId: "tonight", pass: 1, startedAt: "2026-11-17T21:00:40.000Z", finishedAt: "2026-11-17T21:08:00.000Z", done: true },
+    },
+    reviews: {
+      all: {
+        run: {
+          notUpdated: [{ title: "After Asr", reason: "Stopped so the run can send its email" }],
+        },
+      },
+    },
+  });
+  assert.deepEqual(decision, { retry: [{ group: "all", pass: 2 }], resend: [], running: [] });
 });
 
 test("a container that never wrote a result is started from the first pass", () => {
