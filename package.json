@@ -10,13 +10,16 @@
     "build:dev": "vite build --mode development",
     "start": "tsx worker/server.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js worker/mega-session.test.js worker/automation-schedule.test.js worker/auto-publish-review.test.js worker/run-deadline.test.js worker/replace-episode.test.js worker/publish-plan.test.js worker/publish-confirm.test.js worker/khatani-dual.test.js worker/publish-window.test.js worker/publish-night-email.test.js src/lib/published-review-split.test.ts",
+    "test": "tsx --test worker/publish-guard.test.js worker/mega-manifest.test.js worker/mega-session.test.js worker/automation-schedule.test.js worker/auto-publish-review.test.js worker/run-deadline.test.js worker/replace-episode.test.js worker/publish-plan.test.js worker/publish-confirm.test.js worker/khatani-dual.test.js worker/publish-window.test.js worker/publish-night-email.test.js worker/publish-mail-destinations.test.js worker/s4-runtime.test.js src/lib/published-review-split.test.ts",
+    "sync:s4": "node scripts/sync-dropbox-ne-to-s4.mjs",
+    "sync:s4:dry": "node scripts/sync-dropbox-ne-to-s4.mjs --dry-run",
     "lint": "eslint .",
     "preview": "vite preview",
     "publish:captivate": "node ./worker/captivate/run.js",
     "auto-scan": "tsx --tsconfig tsconfig.worker.json worker/run-auto-scan.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
     "@radix-ui/react-avatar": "^1.1.10",
     "@radix-ui/react-checkbox": "^1.3.2",
     "@radix-ui/react-dialog": "^1.1.14",

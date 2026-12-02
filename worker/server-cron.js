@@ -24,6 +24,7 @@ import { reportFound, reportPublished } from "./email-report.js";
 import { loadKhataniCatalogue, loadPublishedCatalogue, khataniCatalogueStatus, publishedCatalogueStatus } from "./published-catalogue.js";
 import { autoPublishStep, mailablePublishedItem, mentionInFoundMail, programmeCategory } from "./publish-guard.js";
 import { buildKhataniMetadata, needsKhataniDual } from "./khatani-dual.js";
+import { publishedMailDestinations, serializeMailPubs } from "./publish-mail-destinations.js";
 import { AUTO_PUBLISH_WINDOW_DAYS, lectureStampMs, withinAutoPublishWindow } from "./publish-window.js";
 import { log, logWarn, logError } from "./worker-logger.js";
 import { recordAutoPublished, recordAutoRun } from "./auto-publish-review.js";
@@ -520,21 +521,47 @@ export const runAutoScanCycle = async ({
         }
 
         const records = [...hilalRecords, ...khataniRecords];
-        const mailed = mailablePublishedItem({
-          records: needs.doHilal ? hilalRecords : khataniRecords,
-          publishCaptivate,
-          title: metadata.title,
-          key: audioUrl || dedupeKey,
-        });
-        if (!mailed) {
+        const hilalMailed = needs.doHilal
+          ? mailablePublishedItem({
+              records: hilalRecords,
+              publishCaptivate,
+              title: metadata.title,
+              key: audioUrl || dedupeKey,
+            })
+          : null;
+        const khataniMailed =
+          needs.doKhatani &&
+          mailablePublishedItem({
+            records: khataniRecords,
+            publishCaptivate,
+            title: metadata.title,
+            key: `${audioUrl || dedupeKey}-khatani`,
+          });
+        if (!hilalMailed && !khataniMailed) {
           continue;
         }
+
+        const pubs = serializeMailPubs(
+          publishedMailDestinations({
+            hilalPublished: Boolean(hilalMailed),
+            khataniPublished: Boolean(khataniMailed),
+            hilalCategory: metadata.category,
+            khataniThumbnail: needs.khataniMeta?.thumbnail || "",
+          }),
+        );
+        const mailed = {
+          title: metadata.title,
+          key: audioUrl || dedupeKey,
+          source: `${sourceLabel(provider, item)}${khataniMailed ? " · Khatani" : ""}`,
+          ...(pubs.length ? { pubs } : {}),
+        };
 
         publishedCount++;
         publishedItems.push(mailed);
         updatedReview.push({
           title: metadata.title || item.title,
-          source: `${sourceLabel(provider, item)}${needs.doKhatani ? " · Khatani" : ""}`,
+          source: mailed.source,
+          ...(pubs.length ? { pubs } : {}),
         });
         markProcessed(item, dedupeKey);
         await recordAutoPublished({

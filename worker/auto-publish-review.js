@@ -33,13 +33,23 @@ const writeState = async (filePath, items) => {
   });
 };
 
+const cleanPubs = (pubs) =>
+  (Array.isArray(pubs) ? pubs : [])
+    .map((pub) => ({
+      brand: String(pub?.brand || "").trim().slice(0, 40),
+      thumb: String(pub?.thumb || pub?.thumbPath || "").trim().slice(0, 240),
+    }))
+    .filter((pub) => pub.brand);
+
 const cleanRunRow = (row) => {
   const title = String(row?.title || "").trim().slice(0, 180);
   if (!title) return null;
+  const pubs = cleanPubs(row?.pubs);
   return {
     title,
     source: String(row?.source || "").trim().slice(0, 80),
     reason: String(row?.reason || "").trim().slice(0, 180),
+    ...(pubs.length ? { pubs } : {}),
   };
 };
 
@@ -207,7 +217,12 @@ export const mergePublishedReport = async (
   await writeJson(filePath, { items: storedItems, run, report });
   return {
     mailed,
-    published: run.updated.map((row) => ({ title: row.title, key: row.title, source: row.source || "" })),
+    published: run.updated.map((row) => ({
+      title: row.title,
+      key: row.title,
+      source: row.source || "",
+      ...(Array.isArray(row.pubs) && row.pubs.length ? { pubs: row.pubs } : {}),
+    })),
   };
 };
 

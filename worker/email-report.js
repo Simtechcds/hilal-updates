@@ -93,12 +93,21 @@ const escapeHtml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+const cleanPubs = (pubs) =>
+  (Array.isArray(pubs) ? pubs : [])
+    .map((pub) => ({
+      brand: String(pub?.brand || "").trim().slice(0, 40),
+      thumb: String(pub?.thumb || pub?.thumbPath || "").trim().slice(0, 240),
+    }))
+    .filter((pub) => pub.brand);
+
 const cleanItem = (item) => {
   const title = String(item?.title || "").trim().slice(0, 180);
   const source = String(item?.source || "").trim().slice(0, 80);
   const key = String(item?.key || item?.audioUrl || title).trim().toLowerCase().slice(0, 300);
   if (!title || !key) return null;
-  return { title, source, key };
+  const pubs = cleanPubs(item?.pubs);
+  return { title, source, key, ...(pubs.length ? { pubs } : {}) };
 };
 
 const uniqueItems = (items) => {
@@ -113,6 +122,35 @@ const uniqueItems = (items) => {
   return cleaned;
 };
 
+const thumbCidFor = (thumbPath) => {
+  const base = String(thumbPath || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .toLowerCase();
+  return `pub-thumb-${base || "x"}`;
+};
+
+const pubsHtml = (pubs) => {
+  if (!Array.isArray(pubs) || !pubs.length) return "";
+  const chips = pubs
+    .map((pub) => {
+      const cid = thumbCidFor(pub.thumb);
+      const img = pub.thumb
+        ? `<img src="cid:${cid}" alt="" width="36" height="36" style="display:block;width:36px;height:36px;border-radius:8px;border:0;object-fit:cover;">`
+        : "";
+      return `<td style="padding:0 10px 0 0;vertical-align:middle;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          ${img ? `<td style="padding-right:6px;">${img}</td>` : ""}
+          <td style="font-size:12px;font-weight:700;color:#146C36;white-space:nowrap;">${escapeHtml(pub.brand)} ✓</td>
+        </tr></table>
+      </td>`;
+    })
+    .join("");
+  return `<div style="margin-top:8px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${chips}</tr></table></div>`;
+};
+
 const linesHtml = (items) => {
   const shown = items.slice(0, MAX_LINES);
   const rows = shown
@@ -120,6 +158,7 @@ const linesHtml = (items) => {
       (item) => `<tr><td style="padding:10px 0;border-bottom:1px solid #D5DEE8;">
         <div style="font-size:15px;font-weight:600;color:#1A2744;">${escapeHtml(item.title)}</div>
         ${item.source ? `<div style="margin-top:2px;font-size:12px;color:#5C6B7A;">${escapeHtml(item.source)}</div>` : ""}
+        ${pubsHtml(item.pubs)}
       </td></tr>`,
     )
     .join("");
@@ -153,6 +192,31 @@ const imageFor = (kind) => {
     return { path: PUBLISH_IMAGE_PATH, cid: PUBLISH_CID, name: "02_nuHilal.webp", banner: true };
   }
   return { path: LOGO_PATH, cid: LOGO_CID, name: "hilal-logo.webp", banner: false };
+};
+
+const collectThumbAttachments = async (publishedItems) => {
+  const byCid = new Map();
+  for (const item of publishedItems || []) {
+    for (const pub of item.pubs || []) {
+      const thumb = String(pub.thumb || "").trim();
+      if (!thumb) continue;
+      const cid = thumbCidFor(thumb);
+      if (byCid.has(cid)) continue;
+      try {
+        const content = await fs.readFile(thumb);
+        byCid.set(cid, {
+          filename: thumb.split(/[/\\]/).pop() || `${cid}.webp`,
+          content: content.toString("base64"),
+          content_id: cid,
+          contentId: cid,
+          content_type: "image/webp",
+        });
+      } catch {
+        // Missing thumb file — brand label still shows without the image.
+      }
+    }
+  }
+  return [...byCid.values()];
 };
 
 const buildHtml = async ({ kind, found, published, showEmpty }) => {
@@ -197,17 +261,28 @@ const buildHtml = async ({ kind, found, published, showEmpty }) => {
 </body>
 </html>`;
 
+  const thumbAttachments = kind === "publish" || kind === "updates" ? await collectThumbAttachments(publishedItems) : [];
+
   return {
     html,
     image,
     imageCid: artwork.cid,
     imageName: artwork.name,
+    thumbAttachments,
   };
 };
 
 const textLines = (label, items, emptyText) => {
   if (!items.length) return emptyText ? [`${label}`, emptyText] : [];
-  return [label, ...items.slice(0, MAX_LINES).map((item) => `- ${item.title}${item.source ? ` (${item.source})` : ""}`)];
+  return [
+    label,
+    ...items.slice(0, MAX_LINES).map((item) => {
+      const pubs = Array.isArray(item.pubs) && item.pubs.length
+        ? ` [${item.pubs.map((pub) => `${pub.brand} ✓`).join(" · ")}]`
+        : "";
+      return `- ${item.title}${item.source ? ` (${item.source})` : ""}${pubs}`;
+    }),
+  ];
 };
 
 const sendMail = async ({ kind, subject, found = [], published = [], showEmpty = false }) => {
@@ -220,7 +295,12 @@ const sendMail = async ({ kind, subject, found = [], published = [], showEmpty =
   }
 
   const fromName = fromNameFor(kind);
-  const { html, image, imageCid, imageName } = await buildHtml({ kind, found, published, showEmpty });
+  const { html, image, imageCid, imageName, thumbAttachments } = await buildHtml({
+    kind,
+    found,
+    published,
+    showEmpty,
+  });
   const text = [
     ...textLines("New", found, showEmpty ? "Nothing new." : ""),
     ...textLines("Published", published, showEmpty ? "Nothing published." : ""),
@@ -236,17 +316,20 @@ const sendMail = async ({ kind, subject, found = [], published = [], showEmpty =
     html,
     text,
   };
+  const attachments = [];
   if (image) {
-    payload.attachments = [
-      {
-        filename: imageName,
-        content: image.toString("base64"),
-        content_id: imageCid,
-        contentId: imageCid,
-        content_type: "image/webp",
-      },
-    ];
+    attachments.push({
+      filename: imageName,
+      content: image.toString("base64"),
+      content_id: imageCid,
+      contentId: imageCid,
+      content_type: "image/webp",
+    });
   }
+  if (Array.isArray(thumbAttachments) && thumbAttachments.length) {
+    attachments.push(...thumbAttachments);
+  }
+  if (attachments.length) payload.attachments = attachments;
 
   await postToResend(key, payload);
   return true;

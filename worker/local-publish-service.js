@@ -12,6 +12,8 @@ import { fetchRemoteAudioBuffer } from "./fetch-remote-audio.js";
 import { readPreparedAudio, getPreparedAudioPath, savePreparedAudio } from "./prepared-audio-store.js";
 import { AUDIO_OUTPUT_BITRATE_KBPS } from "./audio-output-config.js";
 import { buildOutputAudioFileName } from "./output-audio-filename.js";
+import { s4FolderForPublish } from "./s4-runtime.js";
+import { mirrorTaggedAudioToS4 } from "./s4-upload-service.js";
 
 const sanitizeSlug = (value) =>
   String(value ?? "audio")
@@ -378,6 +380,26 @@ const executeSinglePublish = async ({
           }
 
           console.log(`[Cloud Drive] Upload successful: ${uploadResult.fileShareLink}`);
+
+          // Mirror the same tagged file into MEGA S4 (Hilal / Khatani folders).
+          const s4Folder = s4FolderForPublish({
+            isKhatani: String(reviewItemId).endsWith("-khatani"),
+            archiveFolder: targetFolder,
+          });
+          const s4Result = await mirrorTaggedAudioToS4({
+            audioFilePath: tempFilePath,
+            folder: s4Folder,
+            fileName: outputFileName,
+            replaceExisting,
+            previousFileName,
+          });
+          if (s4Result?.key) {
+            uploadResult.s4Key = s4Result.key;
+            uploadResult.s4Bucket = s4Result.bucket;
+            console.log(`[Cloud Drive] S4 mirror: s3://${s4Result.bucket}/${s4Result.key}`);
+          } else if (s4Result?.error) {
+            uploadResult.s4Error = s4Result.error;
+          }
         } finally {
           // Always clean up temp file — even if upload failed
           await fs.unlink(tempFilePath).catch(() => {});

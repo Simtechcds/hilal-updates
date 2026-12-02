@@ -11,7 +11,14 @@ test("the night list merges every container without duplicating titles", () => {
     main: {
       run: {
         updated: [
-          { title: "21 November 2026 - Morning", source: "Masjid Site" },
+          {
+            title: "21 November 2026 - Morning",
+            source: "Masjid Site · Khatani",
+            pubs: [
+              { brand: "Hilal", thumb: "/tmp/hilal.webp" },
+              { brand: "Khatani", thumb: "/tmp/khatani.webp" },
+            ],
+          },
           { title: "21 November 2026 - Morning", source: "MEGA" },
         ],
       },
@@ -32,6 +39,10 @@ test("the night list merges every container without duplicating titles", () => {
       "20 November 2026 - After Asr",
       "20 November 2026 - After Maghrib",
     ],
+  );
+  assert.deepEqual(
+    published[0].pubs.map((pub) => pub.brand),
+    ["Hilal", "Khatani"],
   );
 });
 
