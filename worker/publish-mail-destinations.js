@@ -83,3 +83,95 @@ export const serializeMailPubs = (pubs = []) =>
       thumb: String(pub?.thumbPath || pub?.thumb || "").trim().slice(0, 240),
     }))
     .filter((pub) => pub.brand);
+
+const brandKey = (brand) => String(brand || "").trim().toLowerCase();
+
+/** Merge brand chips; keep the richest thumb per brand (Hilal + Khatani together). */
+export const mergeMailPubs = (...lists) => {
+  const byBrand = new Map();
+  for (const list of lists) {
+    for (const pub of serializeMailPubs(list)) {
+      const key = brandKey(pub.brand);
+      if (!key) continue;
+      const prev = byBrand.get(key);
+      if (!prev || (pub.thumb && !prev.thumb)) byBrand.set(key, pub);
+    }
+  }
+  const order = ["hilal", "khatani"];
+  return [...byBrand.values()].sort((a, b) => {
+    const ai = order.indexOf(brandKey(a.brand));
+    const bi = order.indexOf(brandKey(b.brand));
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+  });
+};
+
+const sourceImpliesKhatani = (source = "") => /khatani/i.test(String(source || ""));
+
+/**
+ * Ensure dual lectures keep both Hilal + Khatani chips on the published email.
+ * Rebuilds missing brands from source / category when a merge dropped one side.
+ */
+export const enrichPublishedMailItem = (item = {}) => {
+  const title = String(item?.title || "").trim();
+  if (!title) return null;
+  const source = String(item?.source || "").trim();
+  const category = String(item?.category || item?.hilalCategory || "").trim();
+  const existing = serializeMailPubs(item?.pubs);
+  const brands = new Set(existing.map((pub) => brandKey(pub.brand)));
+  const wantsKhatani =
+    Boolean(item?.khataniPublished) ||
+    sourceImpliesKhatani(source) ||
+    brands.has("khatani");
+  const wantsHilal =
+    item?.hilalPublished !== false &&
+    (Boolean(item?.hilalPublished) || brands.has("hilal") || wantsKhatani || existing.length === 0);
+
+  if (!wantsHilal && !wantsKhatani && !existing.length) {
+    return {
+      title,
+      key: String(item?.key || title).trim(),
+      source,
+      ...(category ? { category } : {}),
+    };
+  }
+
+  const rebuilt = serializeMailPubs(
+    publishedMailDestinations({
+      hilalPublished: wantsHilal || brands.has("hilal"),
+      khataniPublished: wantsKhatani,
+      hilalCategory: category || title,
+      khataniThumbnail: item?.khataniThumbnail || category || title,
+    }),
+  );
+  const pubs = mergeMailPubs(existing, rebuilt);
+  return {
+    title,
+    key: String(item?.key || title).trim(),
+    source,
+    ...(category ? { category } : {}),
+    ...(pubs.length ? { pubs } : {}),
+  };
+};
+
+/** Prefer the row that already lists both destinations when titles collide. */
+export const preferRicherPublishedRow = (current, incoming) => {
+  if (!current) return enrichPublishedMailItem(incoming);
+  if (!incoming) return enrichPublishedMailItem(current);
+  const merged = enrichPublishedMailItem({
+    ...current,
+    ...incoming,
+    source: incoming.source || current.source,
+    category: incoming.category || current.category,
+    pubs: mergeMailPubs(current.pubs, incoming.pubs),
+    hilalPublished:
+      Boolean(current.hilalPublished) ||
+      Boolean(incoming.hilalPublished) ||
+      mergeMailPubs(current.pubs, incoming.pubs).some((pub) => brandKey(pub.brand) === "hilal"),
+    khataniPublished:
+      Boolean(current.khataniPublished) ||
+      Boolean(incoming.khataniPublished) ||
+      sourceImpliesKhatani(incoming.source || current.source) ||
+      mergeMailPubs(current.pubs, incoming.pubs).some((pub) => brandKey(pub.brand) === "khatani"),
+  });
+  return merged;
+};

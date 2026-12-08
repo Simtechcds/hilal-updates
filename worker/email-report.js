@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
 import { readRequestBody, sendError, sendJson } from "./api-utils.mjs";
+import { enrichPublishedMailItem, preferRicherPublishedRow } from "./publish-mail-destinations.js";
 import { log, logError } from "./worker-logger.js";
 
 const STATE_PATH = resolveFromRoot("data", "email-report-state.json");
@@ -93,33 +94,22 @@ const escapeHtml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-const cleanPubs = (pubs) =>
-  (Array.isArray(pubs) ? pubs : [])
-    .map((pub) => ({
-      brand: String(pub?.brand || "").trim().slice(0, 40),
-      thumb: String(pub?.thumb || pub?.thumbPath || "").trim().slice(0, 240),
-    }))
-    .filter((pub) => pub.brand);
-
 const cleanItem = (item) => {
-  const title = String(item?.title || "").trim().slice(0, 180);
-  const source = String(item?.source || "").trim().slice(0, 80);
-  const key = String(item?.key || item?.audioUrl || title).trim().toLowerCase().slice(0, 300);
-  if (!title || !key) return null;
-  const pubs = cleanPubs(item?.pubs);
-  return { title, source, key, ...(pubs.length ? { pubs } : {}) };
+  const enriched = enrichPublishedMailItem(item);
+  if (!enriched?.title) return null;
+  const key = String(item?.key || item?.audioUrl || enriched.title).trim().toLowerCase().slice(0, 300);
+  if (!key) return null;
+  return { ...enriched, key };
 };
 
 const uniqueItems = (items) => {
-  const seen = new Set();
-  const cleaned = [];
+  const byKey = new Map();
   for (const item of items || []) {
     const next = cleanItem(item);
-    if (!next || seen.has(next.key)) continue;
-    seen.add(next.key);
-    cleaned.push(next);
+    if (!next) continue;
+    byKey.set(next.key, preferRicherPublishedRow(byKey.get(next.key), next));
   }
-  return cleaned;
+  return [...byKey.values()];
 };
 
 const thumbCidFor = (thumbPath) => {

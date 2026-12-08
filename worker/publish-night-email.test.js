@@ -14,6 +14,7 @@ test("the night list merges every container without duplicating titles", () => {
           {
             title: "21 November 2026 - Morning",
             source: "Masjid Site · Khatani",
+            category: "Morning",
             pubs: [
               { brand: "Hilal", thumb: "/tmp/hilal.webp" },
               { brand: "Khatani", thumb: "/tmp/khatani.webp" },
@@ -40,6 +41,37 @@ test("the night list merges every container without duplicating titles", () => {
       "20 November 2026 - After Maghrib",
     ],
   );
+  assert.deepEqual(
+    published[0].pubs.map((pub) => pub.brand),
+    ["Hilal", "Khatani"],
+  );
+});
+
+test("Hilal-only first still becomes dual when a later Khatani row arrives", () => {
+  const published = nightPublishedFromReviews({
+    all: {
+      run: {
+        updated: [
+          {
+            title: "01 December 2026 - Morning Discourses - Moulana A.S Khatani",
+            source: "Masjid Site",
+            category: "Morning",
+            pubs: [{ brand: "Hilal", thumb: "/tmp/hilal.webp" }],
+          },
+          {
+            title: "01 December 2026 - Morning Discourses - Moulana A.S Khatani",
+            source: "Masjid Site · Khatani",
+            category: "Morning",
+            pubs: [
+              { brand: "Hilal", thumb: "/tmp/hilal.webp" },
+              { brand: "Khatani", thumb: "/tmp/khatani.webp" },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(published.length, 1);
   assert.deepEqual(
     published[0].pubs.map((pub) => pub.brand),
     ["Hilal", "Khatani"],

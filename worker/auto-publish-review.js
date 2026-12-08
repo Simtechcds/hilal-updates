@@ -5,6 +5,7 @@
  */
 
 import { readJson, resolveFromRoot, writeJson } from "./captivate/shared.js";
+import { preferRicherPublishedRow, serializeMailPubs } from "./publish-mail-destinations.js";
 
 export const AUTO_PUBLISH_REVIEW_PATH = resolveFromRoot("data", "auto-publish-review.json");
 const REVIEW_LIMIT = 200;
@@ -33,24 +34,36 @@ const writeState = async (filePath, items) => {
   });
 };
 
-const cleanPubs = (pubs) =>
-  (Array.isArray(pubs) ? pubs : [])
-    .map((pub) => ({
-      brand: String(pub?.brand || "").trim().slice(0, 40),
-      thumb: String(pub?.thumb || pub?.thumbPath || "").trim().slice(0, 240),
-    }))
-    .filter((pub) => pub.brand);
-
 const cleanRunRow = (row) => {
   const title = String(row?.title || "").trim().slice(0, 180);
   if (!title) return null;
-  const pubs = cleanPubs(row?.pubs);
+  const pubs = serializeMailPubs(row?.pubs);
   return {
     title,
     source: String(row?.source || "").trim().slice(0, 80),
     reason: String(row?.reason || "").trim().slice(0, 180),
+    category: String(row?.category || "").trim().slice(0, 80),
     ...(pubs.length ? { pubs } : {}),
   };
+};
+
+const upsertUpdatedRow = (rows, incoming) => {
+  const title = String(incoming?.title || "").trim();
+  if (!title) return rows;
+  const index = rows.findIndex((row) => row.title === title);
+  if (index < 0) {
+    rows.push(incoming);
+    return rows;
+  }
+  const richer = preferRicherPublishedRow(rows[index], incoming);
+  rows[index] = {
+    ...rows[index],
+    ...incoming,
+    source: richer?.source || incoming.source || rows[index].source,
+    category: richer?.category || incoming.category || rows[index].category,
+    pubs: richer?.pubs || incoming.pubs || rows[index].pubs,
+  };
+  return rows;
 };
 
 export const summarizeDestinations = (records) =>
@@ -120,11 +133,8 @@ export const recordAutoRun = async (
   const state = await readState(filePath);
   const incomingUpdated = updated.map(cleanRunRow).filter(Boolean);
   const kept = append && state.run ? [...(state.run.updated || [])] : [];
-  const seen = new Set(kept.map((row) => row.title));
   for (const row of incomingUpdated) {
-    if (seen.has(row.title)) continue;
-    seen.add(row.title);
-    kept.push(row);
+    upsertUpdatedRow(kept, row);
   }
   const run = {
     at: new Date().toISOString(),
@@ -173,20 +183,18 @@ export const mergePublishedReport = async (
   }
 
   const updatedRows = samePlan ? [...(state.run?.updated || [])] : [];
-  const seen = new Set(updatedRows.map((row) => row.title));
   const incomingUpdated = updated.map(cleanRunRow).filter(Boolean);
   for (const row of incomingUpdated) {
-    if (seen.has(row.title)) continue;
-    seen.add(row.title);
-    updatedRows.push(row);
+    upsertUpdatedRow(updatedRows, row);
   }
+  const updatedTitles = new Set(updatedRows.map((row) => row.title));
 
   const incomingLeft = notUpdated.map(cleanRunRow).filter(Boolean);
   const left = [];
   const leftSeen = new Set();
   const previousLeft = samePlan ? state.run?.notUpdated || [] : [];
   for (const row of [...previousLeft, ...incomingLeft]) {
-    if (!row?.title || seen.has(row.title) || leftSeen.has(row.title)) continue;
+    if (!row?.title || updatedTitles.has(row.title) || leftSeen.has(row.title)) continue;
     leftSeen.add(row.title);
     left.push(row);
   }
@@ -217,12 +225,17 @@ export const mergePublishedReport = async (
   await writeJson(filePath, { items: storedItems, run, report });
   return {
     mailed,
-    published: run.updated.map((row) => ({
-      title: row.title,
-      key: row.title,
-      source: row.source || "",
-      ...(Array.isArray(row.pubs) && row.pubs.length ? { pubs: row.pubs } : {}),
-    })),
+    published: run.updated
+      .map((row) =>
+        preferRicherPublishedRow(null, {
+          title: row.title,
+          key: row.title,
+          source: row.source || "",
+          category: row.category || "",
+          pubs: row.pubs,
+        }),
+      )
+      .filter(Boolean),
   };
 };
 

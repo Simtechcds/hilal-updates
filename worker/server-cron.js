@@ -553,6 +553,7 @@ export const runAutoScanCycle = async ({
           title: metadata.title,
           key: audioUrl || dedupeKey,
           source: `${sourceLabel(provider, item)}${khataniMailed ? " · Khatani" : ""}`,
+          category: metadata.category || "",
           ...(pubs.length ? { pubs } : {}),
         };
 
@@ -561,6 +562,7 @@ export const runAutoScanCycle = async ({
         updatedReview.push({
           title: metadata.title || item.title,
           source: mailed.source,
+          category: metadata.category || "",
           ...(pubs.length ? { pubs } : {}),
         });
         markProcessed(item, dedupeKey);

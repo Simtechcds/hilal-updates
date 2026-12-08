@@ -4,26 +4,23 @@
  * still has an older mail rule.
  */
 
+import { enrichPublishedMailItem, preferRicherPublishedRow } from "./publish-mail-destinations.js";
+
 export const nightPublishedFromReviews = (reviews = {}) => {
   const byTitle = new Map();
   for (const review of Object.values(reviews)) {
     for (const row of Array.isArray(review?.run?.updated) ? review.run.updated : []) {
       const title = String(row?.title || "").trim();
-      if (!title || byTitle.has(title)) continue;
-      const pubs = Array.isArray(row?.pubs)
-        ? row.pubs
-            .map((pub) => ({
-              brand: String(pub?.brand || "").trim(),
-              thumb: String(pub?.thumb || pub?.thumbPath || "").trim(),
-            }))
-            .filter((pub) => pub.brand)
-        : [];
-      byTitle.set(title, {
+      if (!title) continue;
+      const next = enrichPublishedMailItem({
         title,
         key: title,
-        source: String(row?.source || "").trim(),
-        ...(pubs.length ? { pubs } : {}),
+        source: row?.source,
+        category: row?.category,
+        pubs: row?.pubs,
       });
+      if (!next) continue;
+      byTitle.set(title, preferRicherPublishedRow(byTitle.get(title), next));
     }
   }
   return [...byTitle.values()];
