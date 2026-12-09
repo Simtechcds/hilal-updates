@@ -24,14 +24,14 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          "Inter",
+          "Manrope",
+          "Sora",
           "-apple-system",
           "BlinkMacSystemFont",
-          "SF Pro Display",
           "Segoe UI",
-          "Roboto",
           "sans-serif",
         ],
+        display: ["Sora", "Manrope", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

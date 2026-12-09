@@ -1,6 +1,7 @@
 import { Bell, CheckCircle2, Cloud, Eye, HelpCircle, RadioTower, Settings, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GLASS_BORDER, GLASS_SURFACE } from "@/lib/constants";
+import { IHILAL_SITE_URL, MASJID_SITE_URL, UPDATES_SITE_URL } from "@/lib/site";
 
 const helpCardClassName = cn("rounded-3xl border-2 p-5 shadow-md", GLASS_SURFACE, GLASS_BORDER);
 const helpBulletClassName = "flex items-start gap-3 text-sm leading-6 text-foreground/80";
@@ -94,6 +95,17 @@ export const HelpContent = () => {
             <p className="mt-1 max-w-3xl text-sm leading-6 text-foreground/75">
               This page is the in-app guide for admins and users. Use it to understand where audio comes from, how it moves through the queues, and where to check when something looks wrong.
             </p>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+              <a href={UPDATES_SITE_URL} className="text-primary hover:underline" target="_blank" rel="noreferrer">
+                updates.ihilal.durban
+              </a>
+              <a href={IHILAL_SITE_URL} className="text-primary hover:underline" target="_blank" rel="noreferrer">
+                ihilal.durban
+              </a>
+              <a href={MASJID_SITE_URL} className="text-primary hover:underline" target="_blank" rel="noreferrer">
+                alhilal.co.za
+              </a>
+            </div>
           </div>
         </div>
       </div>

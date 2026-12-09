@@ -1,4 +1,5 @@
 import { safeStorage } from "@/lib/safe-storage";
+import { IHILAL_SITE_URL } from "@/lib/site";
 
 export type CloudDriveConfig = {
   provider: string;
@@ -27,7 +28,7 @@ export const defaultCloudDriveConfig: CloudDriveConfig = {
 export const defaultPodcastFeedConfig: PodcastFeedConfig = {
   provider: "Captivate",
   feedUrl: "https://feeds.captivate.fm/miscellaneous/",
-  websiteUrl: "https://www.ihilal.durban",
+  websiteUrl: IHILAL_SITE_URL,
   author: "Musjid Al Hilal",
 };
 

@@ -3,7 +3,7 @@ import {
   ChevronLeft, ChevronRight, Menu, X, Layers, Zap, ListMusic, ClipboardList, ClipboardCheck, Bell, Inbox, LogOut, KeyRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import masjidLogo from "@/assets/masjid-logo.webp";
+import masjidLogo from "@/assets/hilal_app_logo_lg.webp";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -213,7 +213,7 @@ function SidebarContent({
           {!collapsed && (
             <div className="overflow-hidden flex-1">
               <h1 className="font-bold text-base gradient-text whitespace-nowrap leading-tight">Masjid Al Hilal</h1>
-              <p className="text-[11px] text-muted-foreground">Audio Manager</p>
+              <p className="text-[11px] text-muted-foreground">iHilal Updates</p>
             </div>
           )}
           {onClose && (

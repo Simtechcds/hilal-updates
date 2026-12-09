@@ -11,11 +11,7 @@ const configuredApiSecret = (viteEnv?.VITE_API_SECRET as string | undefined)?.tr
 const isStaticFrontendHost = () => {
   if (typeof window === "undefined") return false;
   const host = window.location.hostname.toLowerCase();
-  return (
-    host === "updates.ihilal.durban" ||
-    host.endsWith(".lovable.app") ||
-    host.endsWith(".lovableproject.com")
-  );
+  return host === "updates.ihilal.durban" || host === "www.ihilal.durban" || host === "ihilal.durban";
 };
 
 const resolveApiBaseUrl = () => {
@@ -24,7 +20,7 @@ const resolveApiBaseUrl = () => {
     return explicit;
   }
 
-  // Lovable / static hosts serve only index.html — always call Railway.
+  // Static hosts serve only index.html — always call Railway.
   if (viteEnv?.PROD || isStaticFrontendHost()) {
     return DEFAULT_PRODUCTION_API_BASE_URL;
   }

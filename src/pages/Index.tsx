@@ -136,7 +136,6 @@ const Index = () => {
     mode,
     nextBg,
     prevBg,
-    selectIndex,
     syncToTimeMode,
     toggleSlideshowMode,
     toastMessage,
@@ -739,7 +738,6 @@ const Index = () => {
         mode={mode}
         onNext={nextBg}
         onPrev={prevBg}
-        onSelect={selectIndex}
         onSyncTime={syncToTimeMode}
         onToggleSlideshow={toggleSlideshowMode}
         toastMessage={toastMessage}

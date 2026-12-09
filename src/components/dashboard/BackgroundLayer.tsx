@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BACKGROUND_IMAGES, type BackgroundImageItem } from "@/config/background-images";
 import type { BgMode } from "@/hooks/use-background-manager";
 import { ChevronLeft, ChevronRight, Clock, ImageIcon, Play, Pause } from "lucide-react";
@@ -9,7 +9,6 @@ interface BackgroundLayerProps {
   mode: BgMode;
   onNext: () => void;
   onPrev: () => void;
-  onSelect: (index: number) => void;
   onSyncTime: () => void;
   onToggleSlideshow: () => void;
   toastMessage: string | null;
@@ -21,15 +20,24 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
   mode,
   onNext,
   onPrev,
-  onSelect,
   onSyncTime,
   onToggleSlideshow,
   toastMessage,
 }) => {
-  // Handle click anywhere on background area to switch to next wallpaper
+  // Keep only the outgoing layer mounted so we cross-fade without downloading all eight.
+  const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null);
+  const shownIndexRef = useRef(bgIndex);
+
+  useEffect(() => {
+    if (shownIndexRef.current === bgIndex) return;
+    setOutgoingIndex(shownIndexRef.current);
+    shownIndexRef.current = bgIndex;
+    const timer = window.setTimeout(() => setOutgoingIndex(null), 1050);
+    return () => window.clearTimeout(timer);
+  }, [bgIndex]);
+
   const handleBackgroundClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      // Don't trigger if user clicked an interactive control or child container
       const target = e.target as HTMLElement;
       if (
         target.closest("button") ||
@@ -47,28 +55,34 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
     [onNext],
   );
 
+  const layerIndexes =
+    outgoingIndex !== null && outgoingIndex !== bgIndex
+      ? [outgoingIndex, bgIndex]
+      : [bgIndex];
+
   return (
     <>
-      {/* Background Container - Stacked images for smooth cross-fade */}
       <div
         className="fixed inset-0 z-0 cursor-pointer select-none overflow-hidden"
         onClick={handleBackgroundClick}
         title="Click background to switch wallpaper"
       >
-        {BACKGROUND_IMAGES.map((img, idx) => (
-          <div
-            key={img.id}
-            className="absolute inset-0 transition-opacity duration-1000 ease-in-out"
-            style={{
-              backgroundImage: `url(${img.url})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              opacity: idx === bgIndex ? 1 : 0,
-              pointerEvents: idx === bgIndex ? "auto" : "none",
-            }}
-          />
-        ))}
-        {/* Soft dark overlay for crisp text contrast */}
+        {layerIndexes.map((idx) => {
+          const img = BACKGROUND_IMAGES[idx];
+          return (
+            <div
+              key={img.id}
+              className="absolute inset-0 transition-opacity duration-1000 ease-in-out"
+              style={{
+                backgroundImage: `url(${img.url})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                opacity: idx === bgIndex ? 1 : 0,
+                pointerEvents: idx === bgIndex ? "auto" : "none",
+              }}
+            />
+          );
+        })}
         <div className="absolute inset-0 bg-background/20 backdrop-brightness-[0.97]" />
       </div>
 

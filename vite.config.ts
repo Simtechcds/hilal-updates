@@ -1,7 +1,6 @@
 import { defineConfig, loadEnv, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 
 // Inlined from src/lib/api-client.ts to avoid @/ alias resolution in vite.config
 const DEFAULT_PRODUCTION_API_BASE_URL = "https://hilal-updates-production.up.railway.app";
@@ -9,8 +8,7 @@ const DEFAULT_PRODUCTION_API_BASE_URL = "https://hilal-updates-production.up.rai
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
-  // Lovable secrets often use API_BASE_URL / API_SECRET (no VITE_ prefix allowed).
-  // Bridge them into the client bundle at build time via `define`.
+  // Bridge unprefixed secrets (API_BASE_URL / API_SECRET) into the client bundle.
   const publishApiBaseUrl =
     env.VITE_PUBLISH_API_BASE_URL?.trim() ||
     process.env.API_BASE_URL?.trim() ||
@@ -32,7 +30,7 @@ export default defineConfig(async ({ mode }) => {
   if (mode === "development") {
     try {
       const pluginPath = "./worker/api-plugin.mjs";
-      const mod = await (Function('p', 'return import(p)')(pluginPath));
+      const mod = await (Function("p", "return import(p)")(pluginPath));
       apiPlugin = mod.createApiServerPlugin();
     } catch {
       // Plugin not available during production build — this is expected
@@ -44,11 +42,7 @@ export default defineConfig(async ({ mode }) => {
       host: "::",
       port: 8080,
     },
-    plugins: [
-      react(),
-      mode === "development" && componentTagger(),
-      apiPlugin,
-    ].filter(Boolean),
+    plugins: [react(), apiPlugin].filter(Boolean),
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
